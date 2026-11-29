@@ -9,6 +9,7 @@ const games = [
   {title:'GoldenEye 007', platform:'Xbox Series X|S', _k:'ge', completed:true, dateCompleted:'2023-02-13'},
   {title:'Rare Replay', platform:'Xbox One', _k:'rr'},
   {title:'Unbeaten', platform:'PC', _k:'ub'},
+  {title:'Lone Box', platform:'PC', _k:'lb', completed:true, dateCompleted:'2024-01-01'},
 ];
 const completed = [
   {game:'Half-Life 2: Episode Two', platform:'Xbox 360', collection:'The Orange Box', date:'2009-11-28', genre:'Shooter', _k:'ep2'},
@@ -28,8 +29,8 @@ const run = (code) => vm.runInContext(code, context);
 
 const hist = run('chHistory()');
 assert.deepEqual(JSON.parse(JSON.stringify(hist.map((r) => r.title))),
-  ['Half-Life 2: Episode Two', 'Portal', 'The Orange Box', 'GoldenEye 007'],
-  'entries join in date order, ahead of their box on a shared day; own-row and orphan entries skipped');
+  ['Half-Life 2: Episode Two', 'Portal', 'GoldenEye 007', 'Lone Box'],
+  'entries join in date order and replace their box; own-row and orphan entries skipped; a box without entries still counts');
 const ep2 = hist[0];
 assert.equal(ep2.dateCompleted, '2009-11-28');
 assert.equal(ep2.genre, 'Shooter', 'the entry describes itself');
@@ -45,6 +46,6 @@ assert.equal(cur.cleared.get('11-29')[0].title, 'Portal');
 run('chOpenRow(chHistory()[0])');
 assert.equal(context.opened[1], 'completed');
 assert.equal(context.opened[0], completed[0], 'an entry opens its own Finished Games row');
-run('chOpenRow(chHistory()[2])');
-assert.deepEqual([context.opened[0], context.opened[1]], [games[0], 'games']);
+run('chOpenRow(chHistory()[3])');
+assert.deepEqual([context.opened[0], context.opened[1]], [games[4], 'games']);
 console.log('Challenges: collection entries count as completions passed.');

@@ -447,10 +447,12 @@ const CHALLENGES = [
 let _chHist = null;
 function chHistory() {
   if (_chHist) return _chHist;
-  // Collection entries go ahead of the games rows so that, on a day both land, the game
-  // you actually finished (Portal) takes the credit rather than the box it came in. The
-  // sort is stable, so that order survives it.
-  const done = [...chCollectionEntries(), ...chRows().filter((r) => r.completed)];
+  // A collection whose games are counted one by one isn't also a completion of its own:
+  // marking The Orange Box complete records finishing the games in it, which are already
+  // here. A box with no entries on the Finished Games sheet still counts as itself.
+  const entries = chCollectionEntries();
+  const boxes = new Set(entries.map((r) => r._chParent));
+  const done = [...entries, ...chRows().filter((r) => r.completed && !boxes.has(r))];
   const dated = done.filter((r) => r.dateCompleted)
     .sort((a, b) => (a.dateCompleted < b.dateCompleted ? -1 : a.dateCompleted > b.dateCompleted ? 1 : 0));
   return (_chHist = [...done.filter((r) => !r.dateCompleted), ...dated]);
