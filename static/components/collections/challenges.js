@@ -278,7 +278,7 @@ function renderChallenges() {
     const byCard = chCardIndex();
     for (const el of host.querySelectorAll(".chled-game")) {
       const row = byCard.get(chElKey(el));
-      if (row) el.onclick = () => openDrawer(row, "games");
+      if (row) el.onclick = () => chOpenRow(row);
     }
     $("#chNew").onclick = () => chOpenEditor(null);
     return;
@@ -340,7 +340,7 @@ function renderChallenges() {
   for (const el of host.querySelectorAll(".ch-chip, .chtl-card")) {
     const row = byCard.get(chElKey(el));
     if (!row) continue;
-    el.onclick = () => openDrawer(row, "games");
+    el.onclick = () => chOpenRow(row);
     // It's the grid's card, so it gets the grid's hover-to-play trailer too. Anything less
     // and it would only LOOK like the same card.
     if (el.classList.contains("chtl-card")) wirePreviewFor(el, row);

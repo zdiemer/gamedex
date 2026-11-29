@@ -447,11 +447,74 @@ const CHALLENGES = [
 let _chHist = null;
 function chHistory() {
   if (_chHist) return _chHist;
-  const done = chRows().filter((r) => r.completed);
+  // Collection entries go ahead of the games rows so that, on a day both land, the game
+  // you actually finished (Portal) takes the credit rather than the box it came in. The
+  // sort is stable, so that order survives it.
+  const done = [...chCollectionEntries(), ...chRows().filter((r) => r.completed)];
   const dated = done.filter((r) => r.dateCompleted)
     .sort((a, b) => (a.dateCompleted < b.dateCompleted ? -1 : a.dateCompleted > b.dateCompleted ? 1 : 0));
   return (_chHist = [...done.filter((r) => !r.dateCompleted), ...dated]);
 }
+
+/* Games finished INSIDE a collection: completions too, though they have no games-sheet row.
+
+   A completion counts when the game has its own row on the Games sheet. A compilation is
+   the exception: The Orange Box is one row there, and the Finished Games sheet records
+   Half-Life 2, both Episodes and Portal separately, each on the day it was beaten, with The
+   Orange Box in its Collection column. Episode Two fell on 28 November; going by the games
+   sheet alone, only the box's own date (the 29th) would ever count.
+
+   Each entry becomes a games-shaped row sitting on top of its collection's row (a
+   prototype, not a copy). What the Finished Games row knows about the game itself (title,
+   platform, genre, credits, release, the day it was beaten, how long it took) comes from
+   there. What only the collection's row knows (when and for how much it was bought, when
+   it was added, whether it's playable or translated) comes from the box, which is where
+   that copy of the game really came from.
+
+   An entry with a games-sheet row of its own (GoldenEye 007 out of Rare Replay) is skipped:
+   that row is the completion, and counting both would credit one game twice. So is an
+   entry whose collection has no row to sit on. The parent is matched by folded title,
+   preferring a row on the same platform and accepting a unique row on another. */
+function chCollectionEntries() {
+  const games = chRows();
+  const own = new Set(games.map((r) => r._k).filter(Boolean));
+  const byTitle = new Map();
+  for (const r of games) {
+    const t = relNorm(r.title);
+    if (!byTitle.has(t)) byTitle.set(t, []);
+    byTitle.get(t).push(r);
+  }
+  const out = [];
+  for (const e of ((DATA.sheets.completed || {}).rows || [])) {
+    if (!e.collection || !e.game || (e._k && own.has(e._k))) continue;
+    const cands = byTitle.get(relNorm(e.collection)) || [];
+    const parent = cands.find((r) => r.platform === e.platform) || (cands.length === 1 ? cands[0] : null);
+    if (!parent) continue;
+    const row = Object.create(parent);
+    const set = (k, v) => { if (v !== undefined && v !== null && v !== "") row[k] = v; };
+    Object.assign(row, {
+      title: e.game, completed: true, dateCompleted: e.date || null,
+      _k: e._k || parent._k, _chEntry: e, _chParent: parent,
+    });
+    set("platform", e.platform);
+    set("releaseDate", e.release);
+    set("releaseYear", e.releaseYear);
+    set("releaseRegion", e.region);
+    set("genre", e.genre);
+    set("franchise", e.franchise);
+    set("publisher", e.publisher);
+    set("developer", e.developer);
+    set("rating", e.rating);
+    set("completionTime", e.playTime);
+    set("dateStarted", e.started);
+    out.push(row);
+  }
+  return out;
+}
+
+// Where a game in the history opens. A collection entry opens its own Finished Games row:
+// that's where its review, date and play time live, and the box has a drawer of its own.
+const chOpenRow = (row) => (row && row._chEntry ? openDrawer(row._chEntry, "completed") : openDrawer(row, "games"));
 
 /* A challenge groups a game into one bucket, EXCEPT where the facet is itself
    multi-valued (IGDB themes, game modes): beating one game with three themes
@@ -767,7 +830,8 @@ const chElKey = (el) => `${el.dataset.gk}\u001f${el.dataset.gt}\u001f${el.datase
 // covers on a page, and a .find() apiece is that many passes over all 14k rows.
 function chCardIndex() {
   const byCard = new Map();
-  for (const r of chRows()) if (!byCard.has(chCardKey(r))) byCard.set(chCardKey(r), r);
+  // History rows after the sheet, so a collection entry's cover still opens something.
+  for (const r of [...chRows(), ...chHistory()]) if (!byCard.has(chCardKey(r))) byCard.set(chCardKey(r), r);
   return byCard;
 }
 
