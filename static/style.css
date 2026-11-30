@@ -3511,6 +3511,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ch-bucket:hover .ch-pickone, .ch-pickone:focus-visible { opacity: 1; }
 .ch-pickone:hover { background: var(--accent-soft); border-color: var(--accent); }
 @media (hover: none) { .ch-pickone { opacity: 1; } }
+/* The whole-list roll: one per page, so unlike the per-bucket offer it can afford to be seen. */
+.ch-pickall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; }
 .ch-chips { display: flex; flex-direction: column; gap: 5px; }
 .ch-chip {
   display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; cursor: pointer;

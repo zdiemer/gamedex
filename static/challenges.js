@@ -780,7 +780,9 @@ function chPickCriteria(c, key) {
   if (!field || c.pool || !pickFieldByKey(field)) return null;
   const kids = [
     pickCond("__pk_candidate", ["Yes"]),
-    pickCond(field, [String(key)]),
+    // One bucket, or several: a criterion's values are already "any of", so every bucket
+    // left on the list is the same tree with a longer value list.
+    pickCond(field, [].concat(key).map(String)),
   ];
   // A custom challenge's own criteria are already a tree — fold its top-level kids in
   // rather than nesting a redundant AND inside an AND.
@@ -792,7 +794,15 @@ function chPickCriteria(c, key) {
   return pickGroup("and", kids);
 }
 
-// Hand a bucket to the Pick tab and roll it.
+/* Every bucket still to do that a roll could land in: the ones holding a candidate.
+   Empty for a challenge Pick can't express, or one with nothing left to nominate (One Per
+   Day of the Year, where any game clears any day). */
+function chPickableKeys(res) {
+  const keys = [...res.remaining].filter(([, rows]) => rows.length).map(([k]) => k);
+  return keys.length && chPickCriteria(res.c, keys) ? keys : [];
+}
+
+// Hand a bucket (or a list of them) to the Pick tab and roll it.
 function chPickFromBucket(c, key) {
   const tree = chPickCriteria(c, key);
   if (!tree) return;

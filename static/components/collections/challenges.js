@@ -286,6 +286,7 @@ function renderChallenges() {
 
   const c = all.find((x) => x.id === chState.open) || all[0];
   const res = computeChallenge(c);
+  const rollable = chPickableKeys(res);
   const times = res.paths.length
     ? `<span class="ch-badge">✓ cleared ${res.paths.length}× already</span>` : "";
   // When this path opened. One running from the undated prehistory hasn't got a date to
@@ -321,6 +322,9 @@ function renderChallenges() {
        </div>
        <h2 class="ch-sec">Still to do <span class="muted">${res.remaining.size}</span></h2>
        <p class="ch-hint">${todoHint}</p>
+       ${rollable.length > 1 ? `<button class="btn ch-pickall" id="chPickAll"
+         title="Roll one game from any of the ${rollable.length} buckets still to do">
+         ${icon("i-dice", 15)} Pick me one from any bucket</button>` : ""}
        <div class="ch-buckets">${chBucketList(res, res.remaining)}</div>
        <h2 class="ch-sec">Cleared <span class="muted">${res.cleared.size}</span></h2>
        ${chClearedTimeline(res)}
@@ -330,6 +334,8 @@ function renderChallenges() {
   $("#chBack").onclick = () => { chState.open = null; chState.showAll = null; renderChallenges(); nav(); };
   const edit = $("#chEdit");
   if (edit) edit.onclick = () => chOpenEditor(c.custom);
+  const pickAll = $("#chPickAll");
+  if (pickAll) pickAll.onclick = () => chPickFromBucket(res.c, rollable);
   for (const el of host.querySelectorAll(".ch-pickone")) {
     el.onclick = (e) => { e.stopPropagation(); chPickFromBucket(res.c, el.dataset.pickbk); };
   }

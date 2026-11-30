@@ -316,7 +316,7 @@ const COMPONENT_SOURCES = [
     "name": "chEditorHtml",
     "symbol": "chEditorHtml",
     "file": "components/collections/challenges.js",
-    "line": 351,
+    "line": 357,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -326,7 +326,7 @@ const COMPONENT_SOURCES = [
     "name": "chPreview",
     "symbol": "chPreview",
     "file": "components/collections/challenges.js",
-    "line": 400,
+    "line": 406,
     "category": "Collections & challenges",
     "tab": "groups"
   },
