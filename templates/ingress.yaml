@@ -8,6 +8,12 @@ metadata:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
+    # gamedex is a deliberately public, read-only game-library dashboard with no
+    # forward-auth in front of it. The cluster's ingress ValidatingAdmissionPolicy
+    # (infra/ingress-policy, rule 4) requires every public host to either sit
+    # behind forward-auth or carry this marker declaring the exposure is intended.
+    # Without it the policy warns/audits on every deploy. We assert it here.
+    ingress.zachd/public-unauthenticated: "true"
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   rules:
