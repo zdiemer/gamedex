@@ -34,7 +34,7 @@ import socket
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
 
@@ -42,6 +42,58 @@ log = logging.getLogger("assetcache")
 
 _UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 _TIMEOUT = (5, 30)                  # (connect, read) seconds — PDFs read slower than covers
+_MAX_REDIRECTS = 5                  # cross-origin assets do redirect; cap the chain
+
+
+def _public_ip(addr: str):
+    """The address if it is a genuine public unicast IP, else None. One place
+    for the is-it-safe rule so the pre-flight check and the per-hop re-check
+    agree to the bit."""
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return None
+    if (ip.is_private or ip.is_loopback or ip.is_link_local
+            or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
+        return None
+    return ip
+
+
+class _PinnedAdapter(requests.adapters.HTTPAdapter):
+    """Dial a pre-validated IP while still presenting the real hostname for the
+    Host header, TLS SNI and certificate verification.
+
+    The SSRF guard resolves and vets the host up front, but a plain
+    ``requests.get`` lets urllib3 resolve the name *a second time* at connect —
+    a window an attacker's DNS can answer with a private address
+    (DNS-rebinding). Pinning the connection to the IP we already approved closes
+    that window: the name is never resolved again. One adapter instance per hop,
+    so nothing is shared across threads."""
+
+    def __init__(self, scheme: str, hostname: str, ip: str, **kw):
+        self._https = scheme == "https"
+        self._hostname = hostname
+        self._ip = ip
+        super().__init__(**kw)
+
+    def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+        # SNI + cert hostname must track the real name, not the IP we dial. Only
+        # https pools accept these kwargs, and this adapter is single-scheme.
+        if self._https:
+            pool_kwargs["server_hostname"] = self._hostname
+            pool_kwargs["assert_hostname"] = self._hostname
+        super().init_poolmanager(connections, maxsize, block=block, **pool_kwargs)
+
+    def send(self, request, **kw):
+        parsed = urlsplit(request.url)
+        host_hdr = parsed.netloc            # original host[:port], for the Host header
+        ip = f"[{self._ip}]" if ":" in self._ip else self._ip
+        netloc = ip if parsed.port is None else f"{ip}:{parsed.port}"
+        request.url = urlunsplit(
+            (parsed.scheme, netloc, parsed.path or "/", parsed.query, "")
+        )
+        request.headers["Host"] = host_hdr
+        return super().send(request, **kw)
 
 
 def _sniff(data: bytes) -> str:
@@ -99,26 +151,36 @@ class AssetCache:
         """A public http(s) URL we're willing to fetch. Rejects anything that
         resolves to a private / loopback / link-local / reserved address so the
         proxy can't be pointed back into the cluster."""
+        return self._pin(url) is not None
+
+    def _pin(self, url: str):
+        """Resolve `url`'s host and return ``(parsed, ip)`` to dial, or None.
+
+        Every answer the resolver gives must be a public address — a single
+        private answer rejects the whole name, so a split public/private DNS
+        reply can't sneak a private target past us. The returned IP is the one
+        `_fetch` connects to, so resolution happens exactly once and the name is
+        never looked up again (no DNS-rebinding window)."""
         try:
             p = urlsplit(url)
         except Exception:
-            return False
+            return None
         if p.scheme not in ("http", "https") or not p.hostname:
-            return False
+            return None
         try:
             port = p.port or (443 if p.scheme == "https" else 80)
             infos = socket.getaddrinfo(p.hostname, port, proto=socket.IPPROTO_TCP)
         except Exception:
-            return False
+            return None
+        pinned = None
         for info in infos:
-            try:
-                ip = ipaddress.ip_address(info[4][0])
-            except ValueError:
-                return False
-            if (ip.is_private or ip.is_loopback or ip.is_link_local
-                    or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
-                return False
-        return True
+            if _public_ip(info[4][0]) is None:
+                return None
+            if pinned is None:
+                pinned = info[4][0]
+        if pinned is None:
+            return None
+        return p, pinned
 
     def get(self, url: str):
         """(bytes, media_type) for `url`, fetching and caching on the first miss.
@@ -164,32 +226,58 @@ class AssetCache:
         return data
 
     def _fetch(self, url: str):
-        try:
-            r = requests.get(url, timeout=_TIMEOUT, stream=True,
-                             headers={"User-Agent": _UA})
-        except Exception as e:
-            log.debug("assetcache fetch %s: %s", url, e)
-            return None
-        try:
-            if r.status_code != 200:
+        """Fetch `url`, following redirects *by hand* so every hop is re-vetted.
+
+        `requests`' own redirect handling would chase a 302 to a private address
+        without re-checking, and would re-resolve each host through DNS — two
+        SSRF legs. Instead we validate-and-pin each hop ourselves
+        (`allow_redirects=False`) and only chase a Location that itself resolves
+        wholly-public. The payload cap and type sniff are unchanged."""
+        for _hop in range(_MAX_REDIRECTS + 1):
+            pin = self._pin(url)
+            if pin is None:
+                log.debug("assetcache fetch: refusing non-public/unresolvable %s", url)
                 return None
-            cl = r.headers.get("Content-Length")
-            if cl and cl.isdigit() and int(cl) > self._max_item:
+            parsed, ip = pin
+            sess = requests.Session()
+            sess.mount(f"{parsed.scheme}://{parsed.hostname}",
+                       _PinnedAdapter(parsed.scheme, parsed.hostname, ip))
+            try:
+                r = sess.get(url, timeout=_TIMEOUT, stream=True,
+                             allow_redirects=False, headers={"User-Agent": _UA})
+            except Exception as e:
+                log.debug("assetcache fetch %s: %s", url, e)
+                sess.close()
                 return None
-            buf = bytearray()
-            for chunk in r.iter_content(64 * 1024):
-                buf.extend(chunk)
-                if len(buf) > self._max_item:
-                    return None            # runaway body — drop it
-        except Exception as e:
-            log.debug("assetcache read-body %s: %s", url, e)
-            return None
-        finally:
-            r.close()
-        data = bytes(buf)
-        if _sniff(data) not in self._allowed:
-            return None                    # wrong type (HTML error page, JSON, a PDF where we wanted an image, …)
-        return data
+            try:
+                if r.is_redirect or r.status_code in (301, 302, 303, 307, 308):
+                    loc = r.headers.get("Location")
+                    if not loc:
+                        return None
+                    url = urljoin(url, loc)   # re-vetted + re-pinned on the next loop
+                    continue
+                if r.status_code != 200:
+                    return None
+                cl = r.headers.get("Content-Length")
+                if cl and cl.isdigit() and int(cl) > self._max_item:
+                    return None
+                buf = bytearray()
+                for chunk in r.iter_content(64 * 1024):
+                    buf.extend(chunk)
+                    if len(buf) > self._max_item:
+                        return None            # runaway body — drop it
+            except Exception as e:
+                log.debug("assetcache read-body %s: %s", url, e)
+                return None
+            finally:
+                r.close()
+                sess.close()
+            data = bytes(buf)
+            if _sniff(data) not in self._allowed:
+                return None                    # wrong type (HTML error page, JSON, a PDF where we wanted an image, …)
+            return data
+        log.debug("assetcache fetch: too many redirects for the original URL")
+        return None
 
     def _store(self, path: Path, data: bytes) -> None:
         try:
