@@ -13,6 +13,14 @@ so the next queued game re-ran init at 1/s and stayed throttled. The route rotat
 often (/api/search, /api/seek, /api/bleed, now /api/search/site) — when
 every lookup starts 404ing, pull the site's _next chunks and grep for
 `api/`; the shape has outlived every rename.
+
+Since 2026-12-10 Fastly answers a fake browser User-Agent (a script that cannot
+run JS claiming to be Chrome) with a 200 text/html "Client Challenge" page on
+every route, the API included. An honest UA naming this client gets JSON, the
+same fix howlongtobeatpy shipped in 1.0.25. The init token encodes the UA, so
+init and search must send the same one. Any non-JSON reply raises
+HltbUnexpectedResponse with the status, content type and page title or first
+bytes, so the next change of this kind says what HLTB sent.
 Rate limited to 1/s. Matching reuses the ported MatchValidator.
 """
 
@@ -34,8 +42,25 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.hltb")
 
 _BASE = "https://howlongtobeat.com"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+_UA = "gamedex (+https://github.com/zdiemer/gamedex)"
+
+
+class HltbUnexpectedResponse(RuntimeError):
+    """HLTB answered with something other than JSON (e.g. a bot-challenge page)."""
+
+
+def _json(resp, what):
+    """Parse a JSON reply, or raise an error that says what HLTB sent instead."""
+    ctype = resp.headers.get("Content-Type", "")
+    try:
+        return resp.json()
+    except ValueError:
+        pass
+    text = resp.text or ""
+    m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+    seen = f"page {m.group(1).strip()!r}" if m else repr(text[:120])
+    raise HltbUnexpectedResponse(
+        f"HLTB {what} returned non-JSON: HTTP {resp.status_code} {ctype or 'no content-type'}, {seen}")
 
 
 def _hours(seconds):
@@ -82,7 +107,7 @@ class HltbClient:
                              headers=self._base_headers(), timeout=30)
             self._throttle(r)
             r.raise_for_status()
-            j = r.json()
+            j = _json(r, "init")
             token = j.get("token")
             if not token:
                 raise RuntimeError(f"HLTB init returned no token (keys: {sorted(j)})")
@@ -123,7 +148,7 @@ class HltbClient:
             self._init_session()
             return self._do_search(title, retry=False)
         resp.raise_for_status()
-        return resp.json()
+        return _json(resp, "search")
 
     def match(self, title, platform=None, year=None):
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
