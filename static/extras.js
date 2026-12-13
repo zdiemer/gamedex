@@ -169,6 +169,8 @@ const PREFS_KEYS = {
   // The Pick tab's birthday, ["MM-DD"] or []. A one-item list for the same reason as
   // swipeSettings: it rides this module's mirror and migration rather than a second path.
   birthday: "gamedex.birthday",
+  // Light or dark, ["dark"], or [] to follow the OS (chrome.js). Same one-item shape.
+  theme: "gamedex.theme",
 };
 
 const prefsLocal = (key) => {
@@ -198,6 +200,7 @@ const PREFS_ID = {
   plan: (p) => (p && p.key) || "",
   swipeSettings: () => "only",
   birthday: () => "only",
+  theme: () => "only",
 };
 
 const PREFS_SYNC = {};
@@ -240,6 +243,14 @@ function prefsChanged(key) {
 }
 function prefsRepaint(keys) {
   if (typeof activeTab === "undefined" || !keys.size) return;
+  // The theme is not a repaint of anything you might be typing in, so it goes first.
+  if (keys.has("theme") && typeof applyTheme === "function" && typeof currentTheme === "function") {
+    const t = currentTheme();
+    if (document.documentElement.getAttribute("data-theme") !== t) {
+      applyTheme(t);
+      if (activeTab === "stats" && typeof renderStats === "function") renderStats();
+    }
+  }
   const a = typeof document !== "undefined" ? document.activeElement : null;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   const has = (...k) => k.some((x) => keys.has(x));

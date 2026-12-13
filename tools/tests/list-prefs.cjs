@@ -119,6 +119,13 @@ const P = (track, key) => ({ track, key });
     await desk.save('birthday', []);
     await phone.load();
     assert.deepEqual(phone.get('birthday'), [], 'clearing it clears it everywhere');
+
+    await desk.save('theme', ['dark']);
+    await phone.load();
+    assert.deepEqual(phone.get('theme'), ['dark'], 'the theme follows you');
+    await phone.save('theme', ['light']);
+    await desk.load();
+    assert.deepEqual(desk.get('theme'), ['light'], 'both ways');
   }
 
   // ---- first sync after upgrading: the server stays the truth; local-only lists go up
@@ -126,7 +133,7 @@ const P = (track, key) => ({ track, key });
     const srv = server({ swiped: [], plan: [P('aaa', 'server')] });
     const d = device(srv, { local: {
       'gamedex.swiped': [1, 2], 'gamedex.plan': [P('aaa', 'stale')],
-      'gamedex.pickers': [{ name: 'Short RPGs', fb: 'x' }], 'gamedex.birthday': ['12-05'],
+      'gamedex.pickers': [{ name: 'Short RPGs', fb: 'x' }], 'gamedex.birthday': ['12-05'], 'gamedex.theme': ['light'],
     } });
     await d.load();
     assert.deepEqual(d.get('swiped'), [], 'a cleared server list beats stale local history');
@@ -134,6 +141,7 @@ const P = (track, key) => ({ track, key });
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(srv.value('pickers'), [{ name: 'Short RPGs', fb: 'x' }], 'a list the server never had is uploaded');
     assert.deepEqual(srv.value('birthday'), ['12-05']);
+    assert.deepEqual(srv.value('theme'), ['light'], 'an explicit theme from before is uploaded');
     assert.equal(srv.value('swiped').length, 0, 'the stale history is not');
   }
 
