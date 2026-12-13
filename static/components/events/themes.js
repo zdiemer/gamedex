@@ -250,7 +250,6 @@ function thmRender(host) {
   if (typeof maybeEnrich === "function") {
     maybeEnrich(run.slate.filter(Boolean).map(evRow).filter(Boolean).concat(pool.slice(0, 40)));
   }
-  thmScheduleSync();
 }
 
 /* ---- the landing page --------------------------------------------------------
@@ -326,7 +325,6 @@ function thmLandingRender(host) {
   const resume = document.getElementById("thmResume");
   if (resume) resume.onclick = () => thmGo(current.id);
   if (typeof maybeEnrich === "function") maybeEnrich(recent.map((x) => x.row));
-  thmScheduleSync();
 }
 
 /* ---- the banner ------------------------------------------------------------

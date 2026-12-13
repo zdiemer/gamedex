@@ -46,16 +46,39 @@ log = logging.getLogger("gamedex.prefs")
 #   key is an allowlist entry here and eleven of them to hold eleven small objects is a
 #   schema the server does not want to know about. The client owns the shape and merges
 #   per event on load (events.js).
+# picrossProgress: today's half-solved grid, so a puzzle started on the phone carries on on the
+#   desktop the way Dexle and Hi-Lo already do. {date, cells, solved, game, guessedEarly, at}.
+# birthday: the Pick tab's month and day, as a one-item list ["MM-DD"]. Personal, not a
+#   property of whichever browser you typed it into.
+# dexlePractice / hiloPractice: the endless-practice tallies ({played, won} / {played, best}).
+#   Separate keys so the two games never read-modify-write one shared object.
 # plan: the Plan tab's three queues — [{track, key}] in play order, at most 300 entries.
 #   The order is the only thing that page stores; completion and status are read off the
 #   sheet. A queue is minutes of deciding, and it has to be the same on every device.
 KEYS = {"views", "challenges", "picross", "dexle", "dexleProgress", "hilo",
         "hiloProgress", "dismissed", "swiped", "swipeSettings", "pickers", "pins",
-        "spooktober", "events", "plan"}
+        "spooktober", "events", "plan", "picrossProgress", "birthday", "dexlePractice", "hiloPractice"}
 MAX_BYTES = 256 * 1024      # a pref is a small list of definitions, not a payload
 
 
+class PrefConflict(Exception):
+    """The caller's copy is behind the server's. Carries what the server holds now, so the
+    client can merge it in and retry without a second round trip."""
+
+    def __init__(self, value, rev: int):
+        super().__init__("pref has moved on")
+        self.value = value
+        self.rev = rev
+
+
 class Prefs:
+    """Every row carries `rev`, bumped on each write. A client that sends the rev it last saw
+    (PUT with If-Match) is refused with the current copy if somebody else wrote in between.
+    That is what stops a tab left open on the desktop for a week from silently overwriting
+    everything the phone did in the meantime: the whole-object writes this table takes are
+    last-writer-wins otherwise. Writes without If-Match keep the old unconditional behaviour,
+    because the small array-shaped prefs still use it."""
+
     def __init__(self, db_path: str):
         self._lock = threading.Lock()
         self._db = sqlite3.connect(db_path, check_same_thread=False)
@@ -63,6 +86,9 @@ class Prefs:
             "CREATE TABLE IF NOT EXISTS prefs("
             " key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)"
         )
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(prefs)")}
+        if "rev" not in cols:
+            self._db.execute("ALTER TABLE prefs ADD COLUMN rev INTEGER NOT NULL DEFAULT 0")
         self._db.commit()
 
     def get_all(self) -> dict:
@@ -76,17 +102,44 @@ class Prefs:
                 continue          # a corrupt row must not take the whole response down
         return out
 
-    def put(self, key: str, value) -> None:
+    def get(self, key: str) -> tuple[object, int]:
+        """(value, rev) for one key. A key never written is (None, 0)."""
+        if key not in KEYS:
+            raise ValueError(f"unknown pref key: {key}")
+        with self._lock:
+            row = self._db.execute("SELECT value, rev FROM prefs WHERE key=?", (key,)).fetchone()
+        if not row:
+            return None, 0
+        try:
+            return json.loads(row[0]), int(row[1] or 0)
+        except Exception:
+            return None, int(row[1] or 0)
+
+    def put(self, key: str, value, expected_rev: int | None = None) -> int:
+        """Store a pref and return its new rev. With expected_rev, refuse (PrefConflict) unless
+        the stored rev still matches — 0 meaning "I believe nothing is stored yet"."""
         if key not in KEYS:
             raise ValueError(f"unknown pref key: {key}")
         blob = json.dumps(value, separators=(",", ":"))
         if len(blob) > MAX_BYTES:
             raise ValueError("pref too large")
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with self._lock:
+            row = self._db.execute("SELECT value, rev FROM prefs WHERE key=?", (key,)).fetchone()
+            cur = int(row[1] or 0) if row else 0
+            if expected_rev is not None and expected_rev != cur:
+                try:
+                    held = json.loads(row[0]) if row else None
+                except Exception:
+                    held = None
+                raise PrefConflict(held, cur)
+            rev = cur + 1
             self._db.execute(
-                "INSERT INTO prefs(key, value, updated_at) VALUES(?,?,?)"
-                " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
-                (key, blob, datetime.now(timezone.utc).isoformat(timespec="seconds")),
+                "INSERT INTO prefs(key, value, updated_at, rev) VALUES(?,?,?,?)"
+                " ON CONFLICT(key) DO UPDATE SET value=excluded.value,"
+                " updated_at=excluded.updated_at, rev=excluded.rev",
+                (key, blob, now, rev),
             )
             self._db.commit()
-        log.info("prefs: saved %s (%d bytes)", key, len(blob))
+        log.info("prefs: saved %s rev %d (%d bytes)", key, rev, len(blob))
+        return rev

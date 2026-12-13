@@ -18,13 +18,26 @@ const completedFranchises = () => (_completedFranchises ||=
 const pickYear = () => new Date().getFullYear();
 
 // The month/day you were born. Read from the sheet's own data would be nice, but
-// there's nowhere to put it — so it's a setting, remembered per browser.
+// there's nowhere to put it — so it's a setting. It used to be remembered per browser; it
+// is a fact about you, so it now rides prefs (extras.js) as a one-item list, ["MM-DD"],
+// and this key is that pref's local mirror.
 const BIRTHDAY_KEY = "gamedex.birthday";
-const birthday = () => localStorage.getItem(BIRTHDAY_KEY) || "";     // "MM-DD"
+// The per-browser era stored the bare "MM-DD". Rewrite it in the mirror's shape before boot
+// reads prefs, so loadPrefs (extras.js) finds it and migrates it up like any other pref.
+try {
+  const raw = localStorage.getItem(BIRTHDAY_KEY);
+  if (raw && /^\d\d-\d\d$/.test(raw)) localStorage.setItem(BIRTHDAY_KEY, JSON.stringify([raw]));
+} catch (_) {}
+const birthday = () => {                                             // "MM-DD"
+  try {
+    const v = JSON.parse(localStorage.getItem(BIRTHDAY_KEY) || "[]")[0];
+    return typeof v === "string" && /^\d\d-\d\d$/.test(v) ? v : "";
+  } catch (_) { return ""; }
+};
 
 // The dice-roll reveal between "Pick for me" and the card. On by default; the
-// checkbox in the controls row writes "0" to turn it off, per browser — same
-// shape as the birthday and theme settings. Reduced-motion always wins.
+// checkbox in the controls row writes "0" to turn it off, per browser — like the
+// theme, it is about this screen rather than about you. Reduced-motion always wins.
 const PICK_ANIM_KEY = "gamedex.pickAnim";
 const pickAnimOn = () => localStorage.getItem(PICK_ANIM_KEY) !== "0";
 const pickReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1081,8 +1094,7 @@ function wirePickBuilder() {
   const bd = $("#pkBday");
   if (bd) bd.onchange = (ev) => {
     const v = ev.target.value;                     // yyyy-mm-dd; only MM-DD is used
-    if (v) localStorage.setItem(BIRTHDAY_KEY, v.slice(5, 10));
-    else localStorage.removeItem(BIRTHDAY_KEY);
+    prefsSave("birthday", v ? [v.slice(5, 10)] : []);
     pickState.picked = null;
     pkb.repaint();
   };

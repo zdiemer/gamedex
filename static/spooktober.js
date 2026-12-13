@@ -41,7 +41,6 @@ const SPOOK = {
   mode: "fill",       // "fill" — walk on to the next empty night; "swap" — stay on this one
   q: "",              // the picker's search box
   all: false,         // picker is showing the whole collection, not just the horror pool
-  loaded: false,      // the server's copy is loading or has landed successfully
   // Two one-shot animation flags. Both are read by the NEXT render and cleared by it, so a
   // repaint that wasn't an open or a roll — picking a game, typing, toggling "any game" —
   // doesn't replay the movement.
@@ -154,76 +153,74 @@ function spookPrune(file) {
   return file;
 }
 
-async function spookSave() {
-  const all = spookPrune(spookTidyPins(spookFile()));
-  try { localStorage.setItem(SPOOK_LOCAL, JSON.stringify(all)); } catch (_) { /* private mode */ }
-  // Signed out, the server refuses the write (prefs are admin-only, by design). Their
-  // calendar is real, it just lives in this browser — don't attempt a write to apologise for.
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
-  try {
-    const r = await fetch("api/prefs/spooktober", {
-      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(all),
-    });
-    if (!r.ok) throw new Error(await r.text());
-  } catch (_) {
-    if (typeof showToast === "function") showToast("Saved on this device, couldn't reach the server");
-  }
-}
-
-/* On boot (and on first visit to the page): the server's copy wins per NIGHT, not per
-   calendar. Merging night-by-night means a calendar half-built on the phone and half on
-   the desktop ends up whole, instead of whichever device saved last winning outright. */
-async function spookLoadPrefs() {
-  if (SPOOK.loaded) return;
-  // Signed out there is nothing up there to merge — /api/prefs answers {} to the public on
-  // purpose — and boot already spends one request on it (loadPrefs, extras.js). Don't spend
-  // a second one to be told the same thing.
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
-  SPOOK.loaded = true;          // also deduplicates requests while the first is in flight
-  let raw = null;
-  try {
-    const r = await fetch("api/prefs");
-    if (!r.ok) throw new Error(`api/prefs returned ${r.status}`);
-    const j = await r.json();
-    raw = (j.prefs || {}).spooktober;
-  } catch (_) {
-    SPOOK.loaded = false;       // keep the local mirror; retry on the next visit/render
-    return;
-  }
-  const remote = spookMigrate(raw);      // the server may still be holding a v1 file
-  const file = spookFile();
-  let changed = false;
+/* The very first sync on a device that predates the three-way merge (prefSync, events.js):
+   the server's copy fills in per NIGHT, not per calendar, so a calendar half-built on the
+   phone and half on the desktop ends up whole. Pins union, and the pace is taken from the
+   server only if this browser never set one. From then on the shared merge applies, which
+   also carries removals — an unpinned night, a cleared one, a pace changed back. */
+function spookLegacyMerge(file, remote) {
   for (const [year, nights] of Object.entries(remote.cal)) {
     if (!nights || typeof nights !== "object") continue;
     const mine = file.cal[year] || (file.cal[year] = {});
-    for (const [day, key] of Object.entries(nights)) {
-      if (!(day in mine)) { mine[day] = key; changed = true; }
-    }
+    for (const [day, key] of Object.entries(nights)) if (!(day in mine)) mine[day] = key;
   }
-  // Pins union rather than replace, for the same reason the nights merge one at a time: a
-  // pin is you saying "keep this one", and the safe way to reconcile two devices that each
-  // said it about different nights is to honour both. Unpinning on one device and not the
-  // other loses that argument — but re-rolling a night you meant to keep is the worse half.
   for (const [year, days] of Object.entries(remote.pins)) {
     if (!Array.isArray(days)) continue;
     const mine = file.pins[year] || (file.pins[year] = []);
-    for (const d of days) if (!mine.includes(+d)) { mine.push(+d); changed = true; }
+    for (const d of days) if (!mine.includes(+d)) mine.push(+d);
   }
-  // The pace is one number, not a set of nights, so there is nothing to merge night by night:
-  // take the server's if this browser has never set one, and otherwise leave the local answer
-  // alone — whoever last touched the dropdown on THIS device meant it.
-  if (!spookPace(file.hpd) && spookPace(remote.hpd)) { file.hpd = spookPace(remote.hpd); changed = true; }
-  try { localStorage.setItem(SPOOK_LOCAL, JSON.stringify(file)); } catch (_) {}
-  // A phone can hold the only copy after an offline/failed save. Reading the server
-  // alone never repairs that: upload the merged file when local nights or pins are
-  // missing remotely, so a fresh browser can finally see them too.
-  const unsynced = Object.entries(file.cal).some(([year, nights]) =>
-    Object.keys(nights).some((day) => !(day in (remote.cal[year] || {}))))
-    || Object.entries(file.pins).some(([year, days]) =>
-      days.some((day) => !(remote.pins[year] || []).includes(+day)));
-  if (unsynced) await spookSave();
-  if (changed && activeTab === "spooktober") renderSpooktober();
-  else if (changed && activeTab === "home" && typeof patchSpookBanner === "function") patchSpookBanner();
+  if (!spookPace(file.hpd) && spookPace(remote.hpd)) file.hpd = spookPace(remote.hpd);
+  return file;
+}
+
+/* Built on first use rather than at parse time: prefSync lives in events.js, which loads
+   first in the page, but this file should not stop parsing if that ever changes. */
+let SPOOK_SYNC_ = null;
+const spookSync = () => SPOOK_SYNC_ || (typeof prefSync === "function" ? (SPOOK_SYNC_ = prefSync({
+  key: "spooktober",
+  meta: "gamedex.spooktober.sync",
+  ttl: 30000,
+  get: () => spookFile(),
+  set: (f) => {
+    SPOOK.cal = spookMigrate(f);
+    try { localStorage.setItem(SPOOK_LOCAL, JSON.stringify(SPOOK.cal)); } catch (_) {}
+  },
+  blank: spookBlank,
+  normalize: spookMigrate,                 // the server may still be holding a v1 file
+  legacy: (mine, theirs) => spookLegacyMerge(spookMigrate(mine), theirs),
+  changed: () => {
+    // A repaint while the picker's search box has the caret would take it away.
+    const a = typeof document !== "undefined" ? document.activeElement : null;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest("#spooktober")) return;
+    if (activeTab === "spooktober") renderSpooktober();
+    else if (activeTab === "home" && typeof patchSpookBanner === "function") patchSpookBanner();
+  },
+})) : null);
+
+function spookSave() {
+  const all = spookPrune(spookTidyPins(spookFile()));
+  try { localStorage.setItem(SPOOK_LOCAL, JSON.stringify(all)); } catch (_) { /* private mode */ }
+  // Signed out, the server refuses the write (prefs are admin-only, by design). Their
+  // calendar is real, it just lives in this browser; prefSync doesn't ask.
+  const sync = spookSync();
+  return sync ? sync.push() : Promise.resolve();
+}
+
+/* On boot (in season), on opening the page, and on coming back to the app. */
+function spookLoadPrefs(force = false) {
+  const sync = spookSync();
+  return sync ? sync.pull(force) : Promise.resolve(false);
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined" && window.addEventListener) {
+  const refresh = () => {
+    if (typeof activeTab !== "undefined" && (activeTab === "spooktober"
+      || (activeTab === "home" && spookInSeason()))) spookLoadPrefs(true);
+  };
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
 }
 
 // This year's nights, created on demand — an empty year should not be written to the

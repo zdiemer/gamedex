@@ -422,17 +422,40 @@ def api_prefs_get(user: dict | None = Depends(current_user)):
     return {"prefs": PREFS.get_all() if user else {}}
 
 
+@app.get("/api/prefs/{key}")
+def api_pref_get(key: str, user: dict = Depends(require_admin)):
+    """One pref with its revision, for clients that sync an object and need to know which
+    copy they last saw (events.js). Cheaper than /api/prefs, which ships every key."""
+    try:
+        value, rev = PREFS.get(key)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"value": value, "rev": rev}
+
+
 @app.put("/api/prefs/{key}")
 async def api_prefs_put(key: str, request: Request, user: dict = Depends(require_admin)):
+    # If-Match carries the rev the client last synced. Absent, the write is unconditional
+    # (the array-shaped prefs in extras.js); present and stale, it is refused with 409 and
+    # the server's current copy, which the client merges and sends again.
+    expected = None
+    tag = (request.headers.get("if-match") or "").strip()
+    if tag:
+        try:
+            expected = int(tag.removeprefix("W/").strip('"'))
+        except ValueError:
+            return JSONResponse({"error": "If-Match must be a pref revision"}, status_code=400)
     try:
         value = await request.json()
     except Exception:
         return JSONResponse({"error": "body must be JSON"}, status_code=400)
     try:
-        PREFS.put(key, value)
+        rev = PREFS.put(key, value, expected_rev=expected)
+    except prefs_mod.PrefConflict as c:
+        return JSONResponse({"error": "conflict", "value": c.value, "rev": c.rev}, status_code=409)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
-    return {"ok": True}
+    return {"ok": True, "rev": rev}
 
 
 # ---------- writes from the web (staged edits) ----------

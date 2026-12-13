@@ -181,24 +181,247 @@ function evWireBanner(scope) {
   if (typeof wireSpookBanner === "function") wireSpookBanner(scope);
 }
 
+/* ---- sync -----------------------------------------------------------------
+   An object pref that follows you between devices, shared by every event here and by
+   Spooktober. It replaced a load-once, write-the-whole-file arrangement that looked like
+   sync and wasn't, in three ways:
+
+     · A tab left open pulled the server's copy once, at boot, and then wrote its whole
+       stale file on every tap. The phone opened door 13; the desktop, open since Tuesday,
+       opened door 14 and quietly put door 13 back.
+     · The merges only ever ADDED: a slot cleared, a door swapped, a month redrawn, a
+       verdict undone, a snooze lifted — none of those could reach another device, because
+       "the other copy has something mine doesn't" was the only question asked.
+     · Nothing pulled again, so a device that stayed open never heard about anything.
+
+   Now every save says which server revision it was based on (If-Match). The server refuses
+   one that is behind, with its current copy, and the merge is three-way: the copy both
+   sides last agreed on (`base`, kept in localStorage beside the data) tells a removal on
+   one side apart from an addition on the other, so deletions and edits travel as well as
+   additions. A pull with nothing unsynced here takes the server's copy outright. Pulls
+   happen on boot, on opening an event, on returning to the app, and on a timer while an
+   event page is open. */
+const evJ = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const evIsObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+
+function evEq(a, b) {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => evEq(x, b[i]));
+  if (!evIsObj(a) || !evIsObj(b)) return false;
+  const ka = Object.keys(a).filter((k) => a[k] !== undefined);
+  const kb = Object.keys(b).filter((k) => b[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => evEq(a[k], b[k]));
+}
+
+/* Three-way merge of JSON. Whatever only one side changed since `base` takes that side's
+   value, deletions included; objects that both changed merge key by key. Where both sides
+   changed the same value, this device wins: it is the edit the person just made here. */
+function evMerge3(base, mine, theirs) {
+  if (evEq(mine, theirs)) return evJ(mine);
+  if (evEq(mine, base)) return evJ(theirs);
+  if (evEq(theirs, base)) return evJ(mine);
+  if (evIsObj(mine) && evIsObj(theirs)) {
+    const b = evIsObj(base) ? base : {};
+    const out = {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = evMerge3(b[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs)) {
+    return evMergeList(Array.isArray(base) ? base : [], mine, theirs);
+  }
+  return evJ(mine);
+}
+
+/* Lists come in three kinds here, and the data says which:
+     sets of plain values   opened doors, lit candles, pinned nights, seen keys — what one
+                            side added or removed is applied to the other
+     records with a `key`   Under Three's cleared list — matched by key, merged field-wise
+     fixed positions        Hearth's shelf, Two-Player's nights (nulls in them, or objects
+                            without a key) — merged slot by slot */
+function evMergeList(base, mine, theirs) {
+  const lists = [base, mine, theirs];
+  const plain = (x) => x !== null && typeof x !== "object";
+  if (lists.every((l) => l.every(plain))) {
+    const id = (x) => JSON.stringify(x);
+    const b = new Set(base.map(id)), m = new Set(mine.map(id));
+    const out = theirs.filter((x) => !(b.has(id(x)) && !m.has(id(x))));
+    const have = new Set(out.map(id));
+    for (const x of mine) if (!b.has(id(x)) && !have.has(id(x))) { out.push(x); have.add(id(x)); }
+    return out;
+  }
+  const keyed = (l) => l.every((x) => evIsObj(x) && typeof x.key === "string" && x.key)
+    && new Set(l.map((x) => x.key)).size === l.length;
+  if (lists.every(keyed)) {
+    const by = (l) => new Map(l.map((x) => [x.key, x]));
+    const b = by(base), m = by(mine), t = by(theirs);
+    const out = [];
+    for (const k of new Set([...t.keys(), ...m.keys()])) {
+      const v = evMerge3(b.get(k), m.get(k), t.get(k));
+      if (v !== undefined) out.push(v);
+    }
+    return out;
+  }
+  if (mine.length === theirs.length) return mine.map((_, i) => evMerge3(base[i], mine[i], theirs[i]));
+  return evJ(mine);
+}
+
+/* One synced pref. The caller owns the data and hands over accessors:
+     key      the prefs key on the server
+     meta     localStorage key for { rev, base } — the last copy both sides agreed on
+     get/set  read and replace the whole local object (set also writes the local mirror)
+     blank    what "nothing here yet" looks like, so an empty file is never uploaded
+     normalize(remote)        → a valid object or null (the server may hold an old shape)
+     legacy(mine, theirs)     → merged; the first sync on a device that predates `base`
+     after(out, base, mine, theirs) → fix-ups a generic merge cannot know about
+     strip(doc) / keep(out, mine)   remove / restore parts that stay on this device
+     changed(first)          repaint after a pull or a conflict brought something in */
+function prefSync(o) {
+  const S = { rev: null, base: undefined, at: 0, tried: 0, pull: null, push: null, again: false };
+  try {
+    const m = JSON.parse(localStorage.getItem(o.meta) || "null");
+    if (m && typeof m.rev === "number" && m.base !== undefined) { S.rev = m.rev; S.base = m.base; }
+  } catch (_) {}
+  const persist = () => {
+    try { localStorage.setItem(o.meta, JSON.stringify({ rev: S.rev, base: S.base })); } catch (_) {}
+  };
+  const admin = () => typeof IS_ADMIN === "undefined" || !!IS_ADMIN;
+  const shared = (doc) => (o.strip ? o.strip(evJ(doc)) : doc);
+  const unsynced = (doc) => (S.base === undefined
+    ? !evEq(shared(doc), shared(o.blank()))
+    : !evEq(shared(doc), shared(S.base)));
+  const norm = (v) => (v == null ? null : (o.normalize ? o.normalize(v) : v));
+
+  // Fold the server's copy (at `rev`) into the local one. Returns whether local changed.
+  function adopt(theirs, rev) {
+    if (S.rev != null && rev < S.rev) return false;        // an older answer arriving late
+    const mine = o.get();
+    let next;
+    if (S.base === undefined) {
+      next = o.legacy ? o.legacy(evJ(mine), evJ(theirs)) : evJ(theirs);
+    } else if (!unsynced(mine)) {
+      next = evJ(theirs);
+    } else {
+      next = evMerge3(S.base, mine, theirs);
+      if (o.after) next = o.after(next, S.base, mine, theirs) || next;
+    }
+    if (o.keep) next = o.keep(next, mine) || next;
+    S.base = evJ(theirs); S.rev = rev; persist();
+    if (evEq(next, mine)) return false;
+    o.set(next);
+    return true;
+  }
+
+  function push() {
+    if (!admin()) return Promise.resolve();
+    S.again = true;
+    if (S.push) return S.push;
+    S.push = (async () => {
+      for (let tries = 0; S.again && tries < 8; tries++) {
+        S.again = false;
+        const body = evJ(o.get());
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (S.rev != null) headers["If-Match"] = String(S.rev);
+          const r = await fetch(`api/prefs/${o.key}`, { method: "PUT", headers, body: JSON.stringify(body) });
+          if (r.status === 409) {
+            // Someone else saved first. Take their copy in, then send the merge.
+            const j = await r.json();
+            const theirs = norm(j.value);
+            if (theirs == null) { S.rev = j.rev; S.base = undefined; persist(); }
+            else if (adopt(theirs, j.rev) && o.changed) o.changed(false);
+            S.again = true;
+            continue;
+          }
+          if (!r.ok) throw new Error(await r.text());
+          const j = await r.json();
+          if (typeof j.rev === "number") { S.rev = j.rev; S.base = body; persist(); }
+        } catch (_) {
+          // Offline or the server is down. The edit is in the local mirror, and `base` is
+          // untouched, so the next pull or save sees it as unsynced and sends it.
+          S.again = false;
+          if (typeof showToast === "function") showToast("Saved on this device, couldn't reach the server");
+          return;
+        }
+      }
+    })().finally(() => {
+      S.push = null;
+      if (S.again) push();               // a save landed after the loop's last check
+    });
+    return S.push;
+  }
+
+  /* force: fetch even if the last pull was recent. Without it a pull younger than `ttl` is
+     skipped, so rendering a page on every tap does not mean a request on every tap. */
+  function pull(force = false) {
+    if (!admin()) return Promise.resolve(false);
+    if (S.pull) return S.pull;
+    // Measured from the last ATTEMPT, so an offline device whose failed pull repaints the
+    // page does not pull again from inside that repaint, forever.
+    if (!force && S.tried && Date.now() - S.tried < (o.ttl || 30000)) return Promise.resolve(false);
+    S.tried = Date.now();
+    let outcome = null;
+    S.pull = (async () => {
+      let j;
+      try {
+        const r = await fetch(`api/prefs/${o.key}`, { cache: "no-store" });
+        if (!r.ok) throw new Error(`api/prefs/${o.key} returned ${r.status}`);
+        j = await r.json();
+      } catch (_) {
+        // Offline: the local mirror stands in. A page that was waiting on this first answer
+        // (24 Doors holds its Draw button) still needs to hear that none is coming.
+        if (!S.at) outcome = { first: true };
+        S.tried = Date.now() - (o.ttl || 30000) + 5000;     // retry sooner than a success would
+        return false;
+      }
+      const first = !S.at;
+      S.at = Date.now();
+      const theirs = norm(j && j.value);
+      const rev = j && typeof j.rev === "number" ? j.rev : 0;
+      let changed = false;
+      if (theirs == null) {
+        // The server has never held this pref. Anything here is new to it.
+        if (S.rev == null || rev >= S.rev) { S.rev = rev; S.base = undefined; persist(); }
+      } else {
+        changed = adopt(theirs, rev);
+      }
+      if (unsynced(o.get())) push();
+      if (changed || first) outcome = { first };
+      return changed;
+    })().finally(() => {
+      S.pull = null;
+      // After clearing S.pull, so a repaint asking pending() gets the settled answer.
+      if (outcome && o.changed) o.changed(outcome.first);
+    });
+    return S.pull;
+  }
+
+  return {
+    pull, push,
+    loaded: () => S.at > 0,
+    pending: () => admin() && !S.at && !!S.pull,
+  };
+}
+
 /* ---- state ----------------------------------------------------------------
    One prefs key for all of them ("events"), because a pref key is an allowlist entry on
    the server and twelve of those to store twelve small objects is a schema, not a feature.
-   The client holds the whole file and each event owns one branch of it. */
+   The client holds the whole file and each event owns one branch of it. An event may name
+   `localKeys` in its branch that stay on this device (which theme is open, where the Class
+   of dial points), and an `after` hook for merge rules a generic merge cannot know. */
 const EV_LOCAL = "gamedex.events";
 const EV_V = 1;
 let EV_FILE = null;
-let EV_LOADED = false;
-let EV_LOAD_TASK = null;
-let EV_SAVE_TASK = null;
-let EV_SAVE_AGAIN = false;
+
+const evValidFile = (raw) => (evIsObj(raw) && evIsObj(raw.ev) ? raw : null);
 
 function evFile() {
   if (EV_FILE) return EV_FILE;
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(EV_LOCAL) || "null"); } catch (_) {}
-  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !raw.ev) raw = { v: EV_V, ev: {} };
-  return (EV_FILE = raw);
+  return (EV_FILE = evValidFile(raw) || { v: EV_V, ev: {} });
 }
 
 // An event's own branch, created on demand. Never write to the returned object without
@@ -210,79 +433,106 @@ function evState(id) {
   return f.ev[id];
 }
 
-function evSave() {
-  const f = evFile();
-  try { localStorage.setItem(EV_LOCAL, JSON.stringify(f)); } catch (_) { /* private mode */ }
-  // Signed out the server refuses the write by design (prefs are the owner's). Their events
-  // are real, they just live in this browser — don't fire a request to be told so.
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return Promise.resolve();
+const evWriteLocal = () => {
+  try { localStorage.setItem(EV_LOCAL, JSON.stringify(evFile())); } catch (_) { /* private mode */ }
+};
 
-  /* Roll, then pin is two taps and therefore two saves. Independent PUTs can finish in the
-     opposite order and leave the server with the earlier, unpinned slate. Keep one writer
-     and, if state changes while it is in flight, follow it with the newest whole file. */
-  EV_SAVE_AGAIN = true;
-  if (EV_SAVE_TASK) return EV_SAVE_TASK;
-  const flush = async () => {
-    do {
-      EV_SAVE_AGAIN = false;
-      const body = JSON.stringify(evFile());
-      try {
-        const r = await fetch("api/prefs/events", {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body,
-        });
-        if (!r.ok) throw new Error(await r.text());
-      } catch (_) {
-        if (typeof showToast === "function") showToast("Saved on this device, couldn't reach the server");
-      }
-    } while (EV_SAVE_AGAIN);
-  };
-  EV_SAVE_TASK = flush().finally(() => {
-    EV_SAVE_TASK = null;
-    // A save can land after the loop's last condition but before finally runs.
-    if (EV_SAVE_AGAIN) evSave();
-  });
-  return EV_SAVE_TASK;
+function evEachLocal(f, fn) {
+  for (const [id, branch] of Object.entries((f && f.ev) || {})) {
+    const keys = (evById(id) || {}).localKeys;
+    if (keys && evIsObj(branch)) for (const k of keys) fn(id, branch, k);
+  }
 }
 
-/* On boot and on an explicit refresh: merge the server's copy in, per event, using whatever rule that event gave.
-   Without a rule the server's branch wins only where this browser has nothing, which is the
-   conservative answer — it can never delete work you did here. */
-function evLoadPrefs(force = false) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return Promise.resolve();
-  if (!force && EV_LOADED) return Promise.resolve();
-  if (EV_LOAD_TASK) return EV_LOAD_TASK;
-
-  EV_LOAD_TASK = (async () => {
-    let remote = null;
-    try {
-      const r = await fetch("api/prefs");
-      if (!r.ok) throw new Error(`api/prefs returned ${r.status}`);
-      const j = await r.json();
-      remote = (j.prefs || {}).events;
-      EV_LOADED = true;
-    } catch (_) {
-      return;                         // offline: the local mirror stands in
-    }
-    if (!remote || typeof remote !== "object" || !remote.ev) return;
-    const f = evFile();
-    let changed = false;
-    for (const [id, theirs] of Object.entries(remote.ev)) {
-      if (!theirs || typeof theirs !== "object") continue;
+const EV_SYNC = prefSync({
+  key: "events",
+  meta: "gamedex.events.sync",
+  ttl: 30000,
+  get: () => evFile(),
+  set: (f) => { EV_FILE = f; evWriteLocal(); },
+  blank: () => ({ v: EV_V, ev: {} }),
+  normalize: evValidFile,
+  strip: (f) => { evEachLocal(f, (id, b, k) => { delete b[k]; }); return f; },
+  keep: (out, mine) => {
+    evEachLocal(mine, (id, b, k) => {
+      if (!(k in b)) return;
+      if (!evIsObj(out.ev[id])) out.ev[id] = {};
+      out.ev[id][k] = evJ(b[k]);
+    });
+    return out;
+  },
+  // A device's first sync since `base` existed: each event's own additive rule, exactly as
+  // before. It runs once per device; the merged file is uploaded and is the base from then.
+  legacy: (mine, theirs) => {
+    for (const [id, t] of Object.entries(theirs.ev || {})) {
+      if (!evIsObj(t)) continue;
       const ev = evById(id);
-      const mine = f.ev[id];
-      if (!mine) { f.ev[id] = theirs; changed = true; continue; }
+      const m = mine.ev[id];
+      if (!m) { mine.ev[id] = t; continue; }
       if (ev && typeof ev.merge === "function") {
-        if (ev.merge(mine, theirs)) changed = true;
-      } else {
-        for (const [k, v] of Object.entries(theirs)) if (!(k in mine)) { mine[k] = v; changed = true; }
+        try { ev.merge(m, t); } catch (_) { mine.ev[id] = t; }   // a malformed branch: take the server's
+      } else for (const [k, v] of Object.entries(t)) if (!(k in m)) m[k] = v;
+    }
+    return mine;
+  },
+  after: (out, base, mine, theirs) => {
+    for (const id of Object.keys(out.ev || {})) {
+      const ev = evById(id);
+      if (ev && typeof ev.after === "function" && evIsObj(out.ev[id])) {
+        const at = (f) => (evIsObj(f) && evIsObj(f.ev) && evIsObj(f.ev[id]) ? f.ev[id] : {});
+        ev.after(out.ev[id], at(base), at(mine), at(theirs));
       }
     }
-    if (!changed) return;
-    try { localStorage.setItem(EV_LOCAL, JSON.stringify(f)); } catch (_) {}
-    if (evIsTab(activeTab)) evRenderPage(activeTab);
-    else if (activeTab === "home") evPatchBanner();
-  })().finally(() => { EV_LOAD_TASK = null; });
-  return EV_LOAD_TASK;
+    return out;
+  },
+  changed: () => evRepaint(),
+});
+
+function evSave() {
+  evWriteLocal();
+  // Signed out the server refuses the write by design (prefs are the owner's). Their events
+  // are real, they just live in this browser — don't fire a request to be told so.
+  return EV_SYNC.push();
+}
+
+// On boot, on opening an event, and on coming back to the app (below).
+function evLoadPrefs(force = false) {
+  return EV_SYNC.pull(force);
+}
+const evSyncPending = () => EV_SYNC.pending();
+
+// Something from another device arrived. Repaint what shows it — unless the person is typing
+// into this page (Two-Player's names, a picker search), where a repaint would eat the caret.
+// The data is already merged; the next render shows it.
+function evRepaint() {
+  if (typeof activeTab === "undefined") return;
+  if (evIsTab(activeTab) && !(EV.byId[activeTab] || {}).external) {
+    const a = typeof document !== "undefined" ? document.activeElement : null;
+    const host = typeof $ === "function" ? $("#event") : null;
+    if (a && host && host.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    evRenderPage(activeTab);
+  } else if (activeTab === "events") {
+    if (typeof evRenderAdmin === "function") evRenderAdmin();
+  } else if (activeTab === "home" && typeof evPatchBanner === "function") evPatchBanner();
+}
+
+// Is anything on screen reading event state? Then it is worth asking the server.
+const evWatching = () => typeof activeTab !== "undefined" && (
+  (evIsTab(activeTab) && !(EV.byId[activeTab] || {}).external)
+  || activeTab === "events" || (activeTab === "home" && !!evTopBanner()));
+
+/* Coming back to the app is when another device is most likely to have done something —
+   the phone was in your pocket while you used the desktop. And while an event page stays
+   open, ask every so often: two screens side by side should not need a reload to agree. */
+if (typeof window !== "undefined" && typeof document !== "undefined" && window.addEventListener) {
+  const refresh = () => { if (evWatching()) evLoadPrefs(true); };
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible" && evWatching() && activeTab !== "home") evLoadPrefs(true);
+  }, 20000);
 }
 
 /* ---- pools -----------------------------------------------------------------

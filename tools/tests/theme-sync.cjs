@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const read = (name) => readAppSource(path.join(__dirname, "../../static", name), "utf8");
 
+let rev = 0;
 function themeContext(local, getRemote) {
   const storage = new Map([["gamedex.events", JSON.stringify(local)]]);
   const context = vm.createContext({
@@ -17,7 +18,8 @@ function themeContext(local, getRemote) {
     _enrichEpoch: 0,
     DATA: { sheets: { games: { rows: [] } } }, ENRICH: {},
     criticOf: () => null,
-    fetch: async () => ({ ok: true, json: async () => ({ prefs: getRemote() }) }),
+    // GET api/prefs/events → { value, rev }. Each remote swap is a new server revision.
+    fetch: async () => ({ ok: true, json: async () => ({ value: getRemote().events, rev: ++rev }) }),
   });
   vm.runInContext(read("events.js"), context);
   vm.runInContext(read("themes.js"), context);
@@ -48,13 +50,15 @@ function themeContext(local, getRemote) {
   } } } };
   await vm.runInContext("evLoadPrefs()", context);
   assert.equal(vm.runInContext("evState('themes').runs.cyberpunk.slate[0]", context), "phone-a",
-    "a normal second load remains cached");
+    "a second load inside the freshness window is not repeated");
   await vm.runInContext("evLoadPrefs(true)", context);
   assert.equal(vm.runInContext("evState('themes').runs.cyberpunk.slate[0]", context), "fresh-a",
     "a forced refresh imports a newer phone run");
   assert.deepEqual(JSON.parse(vm.runInContext(
     "JSON.stringify(evState('themes').runs.cyberpunk.pinned)", context)), ["fresh-b"],
     "forced refresh imports pin removals and additions as part of the run");
+  assert.equal(vm.runInContext("evState('themes').open", context), "ports",
+    "a synced refresh still leaves the open theme alone");
 
   let releaseFirst;
   const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
@@ -68,9 +72,9 @@ function themeContext(local, getRemote) {
       if (options?.method === "PUT") {
         writes.push(JSON.parse(options.body));
         if (writes.length === 1) await firstGate;
-        return { ok: true };
+        return { ok: true, status: 200, json: async () => ({ ok: true, rev: writes.length }) };
       }
-      return { ok: true, json: async () => ({ prefs: {} }) };
+      return { ok: true, json: async () => ({ value: null, rev: 0 }) };
     },
   });
   vm.runInContext(read("events.js"), queueContext);

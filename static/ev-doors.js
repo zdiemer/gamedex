@@ -60,6 +60,12 @@ const doorsYearState = () => {
 };
 const doorsDrawn = () => Object.keys(doorsYearState().doors).length > 0;
 const doorsIsOpen = (n) => doorsYearState().opened.includes(+n);
+// Opened doors whose game the sheet now marks completed. Read off the sheet every time, so
+// finishing a game anywhere — this app on another device, the spreadsheet — shows up here.
+const doorsFinished = () => {
+  const st = doorsYearState();
+  return st.opened.filter((n) => { const r = st.doors[String(n)] && evRow(st.doors[String(n)]); return !!(r && r.completed); }).length;
+};
 
 // Which doors the date allows. In December it is "up to today"; before December, none;
 // after, all of them — the calendar becomes a record the moment the month is over.
@@ -140,6 +146,20 @@ evRegister({
     { i: "i-star", x: 60, y: 62, s: 18, lift: 8, d: 260, o: .7 },
   ],
   blank: () => ({ years: {} }),
+  /* After a three-way merge (events.js). Swaps are a count, and a count spent on two
+     devices at once merges to whichever side was lower, which hands back a token: base 2,
+     one spent here and one there, is 0 left, not 1. Swapped DOORS need nothing — the
+     doors merge one by one, so a swap here and a swap there both stand. */
+  after: (out, base, mine, theirs) => {
+    for (const [y, o] of Object.entries(out.years || {})) {
+      const b = (base.years || {})[y], m = (mine.years || {})[y], t = (theirs.years || {})[y];
+      if (!b || !m || !t || ![b, m, t].every((x) => typeof x.swaps === "number")) continue;
+      if (m.swaps < b.swaps && t.swaps < b.swaps) {
+        o.swaps = Math.max(0, b.swaps - (b.swaps - m.swaps) - (b.swaps - t.swaps));
+      }
+    }
+  },
+  // The first sync on a device that predates the three-way merge; additive by design.
   merge: (mine, theirs) => {
     let changed = false;
     for (const [y, t] of Object.entries(theirs.years || {})) {
@@ -163,17 +183,18 @@ evRegister({
       ? `December is ${evPlural(st.days, "day", "days")} away. Draw ${DOORS_N} doors and don't look.`
       : "The calendar hasn't been drawn yet. Draw it, then open today's door.";
     if (st.phase === "before") return `Sealed and waiting. The first door opens in ${evPlural(st.days, "day", "days")}.`;
-    if (st.phase === "after") return `${evPlural(s.opened.length, "door", "doors")} opened. The whole month is unlocked now.`;
+    if (st.phase === "after") return `${evPlural(s.opened.length, "door", "doors")} opened, ${doorsFinished()} finished. The whole month is unlocked now.`;
     const today = s.doors[String(st.day)];
     const row = today ? evRow(today) : null;
-    if (row && doorsIsOpen(st.day)) return `Door ${st.day}: ${String(row.title || "")}.`;
+    if (row && doorsIsOpen(st.day)) return `Door ${st.day}: ${String(row.title || "")}${row.completed ? ", finished" : ""}.`;
     return `Door ${st.day} is closed. ${evPlural(s.opened.length, "door", "doors")} opened so far.`;
   },
   meter: () => {
     const s = doorsYearState();
     if (!doorsDrawn()) return null;
+    const done = doorsFinished();
     return { pct: Math.round((s.opened.length / 25) * 100),
-             text: `${s.opened.length} of 25 opened · ${evPlural(s.swaps, "swap", "swaps")} left` };
+             text: `${s.opened.length} of 25 opened${done ? ` · ${done} finished` : ""} · ${evPlural(s.swaps, "swap", "swaps")} left` };
   },
   render: doorsRender,
   reset: () => {},

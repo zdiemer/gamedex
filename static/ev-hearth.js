@@ -98,6 +98,14 @@ evRegister({
     { i: "i-moon", x: 60, y: 14, s: 20, lift: 13, d: 220, o: .75 },
   ],
   blank: () => ({ shelf: new Array(HEARTH_N).fill(null), lit: [] }),
+  /* After a three-way merge (events.js) the shelf merges slot by slot, so a game moved on
+     one device and placed on the other can end up in two slots. Keep the first. */
+  after: (out) => {
+    if (!Array.isArray(out.shelf)) return;
+    const seen = new Set();
+    out.shelf = out.shelf.map((k) => (k && seen.has(k) ? null : (k && seen.add(k), k)));
+  },
+  // The first sync on a device that predates the three-way merge; additive by design.
   merge: (mine, theirs) => {
     let changed = false;
     (theirs.shelf || []).forEach((k, i) => {

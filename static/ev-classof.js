@@ -68,7 +68,9 @@ evRegister({
     { i: "i-star", x: 57, y: 12, s: 16, lift: 16, d: 190, o: .5 },
   ],
   blank: () => ({ dial: 0 }),
-  merge: (mine, theirs) => false,     // where the dial points is a per-device view, not work
+  // Where the dial points is a per-device view, not work: it stays on this device.
+  localKeys: ["dial"],
+  merge: (mine, theirs) => false,
   title: () => classofName(evNow().getFullYear() - CLASSOF_DEFAULT),
   eyebrow: () => `Rolling event · ${CLASSOF_DEFAULT} years on`,
   pitch: () => {
