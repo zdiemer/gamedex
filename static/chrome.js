@@ -178,14 +178,35 @@ $("#sheetBody").addEventListener("click", (e) => {
 });
 
 // ---- theme ---------------------------------------------------------------
-// An explicit choice wins and persists; otherwise follow the OS.
+// An explicit choice wins and persists; otherwise follow the OS. The choice is a pref
+// (extras.js), so picking dark on the desktop makes the phone dark too. Stored as a
+// one-item list, ["dark"], because that is the shape every list pref's mirror has.
 const THEME_KEY = "gamedex.theme";
+// The per-browser era stored the bare word. Rewrite it in the mirror's shape before boot
+// reads prefs, so loadPrefs finds it and uploads it like any other pref.
+try {
+  const raw = localStorage.getItem(THEME_KEY);
+  if (raw === "light" || raw === "dark") localStorage.setItem(THEME_KEY, JSON.stringify([raw]));
+} catch (_) {}
+function themeChoice() {
+  try {
+    const v = JSON.parse(localStorage.getItem(THEME_KEY) || "[]")[0];
+    return v === "light" || v === "dark" ? v : null;
+  } catch (_) { return null; }
+}
 // data-theme is ALWAYS set explicitly. Leaving it off means "dark" to the CSS
 // but "whatever the OS says" to JS, and the two disagree the moment the OS
 // prefers light — the toggle then computes light→dark and appears to do nothing.
 function currentTheme() {
-  return localStorage.getItem(THEME_KEY)
+  return themeChoice()
     || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+}
+// Make an explicit choice: saved (and synced when signed in), applied, charts recoloured.
+function setThemeChoice(t) {
+  if (typeof prefsSave === "function") prefsSave("theme", [t]);
+  else try { localStorage.setItem(THEME_KEY, JSON.stringify([t])); } catch (_) {}
+  applyTheme(t);
+  if (activeTab === "stats" && typeof renderStats === "function") renderStats();   // recolour the charts' text
 }
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
@@ -205,10 +226,7 @@ applyTheme(currentTheme());
 {
   const seg = $("#themeToggle");
   if (seg) seg.addEventListener("click", () => {
-    const t = currentTheme() === "dark" ? "light" : "dark";
-    localStorage.setItem(THEME_KEY, t);
-    applyTheme(t);
-    if (activeTab === "stats") renderStats();     // recolour the charts' text
+    setThemeChoice(currentTheme() === "dark" ? "light" : "dark");
   });
 }
 

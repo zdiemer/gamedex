@@ -47,8 +47,8 @@ class PrefRevisionTest(unittest.TestCase):
         self.assertEqual(p.put("events", {"new": True}, expected_rev=0), 1)
 
     def test_new_keys_are_allowed_and_unknown_refused(self):
-        for k in ("picrossProgress", "birthday", "dexlePractice", "hiloPractice"):
-            self.p.put(k, [] if k == "birthday" else {})
+        for k in ("picrossProgress", "birthday", "dexlePractice", "hiloPractice", "theme"):
+            self.p.put(k, [] if k in ("birthday", "theme") else {})
         with self.assertRaises(ValueError):
             self.p.put("nope", {})
         with self.assertRaises(ValueError):

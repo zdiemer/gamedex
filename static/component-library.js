@@ -26,7 +26,6 @@ window.addEventListener("message", event => {
     COMPONENT_LIBRARY.id = componentLibraryId(message.id);
     syncURL(false);
   } else if (message?.type === "component-library-theme" && ["light", "dark"].includes(message.theme)) {
-    localStorage.setItem(THEME_KEY, message.theme);
-    applyTheme(message.theme);
+    setThemeChoice(message.theme);
   }
 });
