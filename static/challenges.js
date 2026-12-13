@@ -1020,8 +1020,8 @@ function chWouldClear(row) {
    It then runs through exactly the same computeChallenge as the built-ins — same
    clearing rules, same candidate pool, same progress, same replayed paths.
 
-   Stored in localStorage: gamedex has no accounts, and this is a personal goal
-   rather than shared data. Same place the saved views live.
+   Stored the way saved views are: prefs on the server when signed in, mirrored in
+   localStorage (extras.js), so a challenge follows you between devices.
    =========================================================================== */
 
 const CH_CUSTOM_KEY = "gamedex.challenges";

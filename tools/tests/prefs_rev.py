@@ -23,6 +23,8 @@ class PrefRevisionTest(unittest.TestCase):
         self.assertEqual(self.p.put("events", {"a": 2}), 2)      # no If-Match: old behaviour
         self.assertEqual(self.p.get("events"), ({"a": 2}, 2))
         self.assertEqual(self.p.get_all()["events"], {"a": 2})
+        self.p.put("plan", [])
+        self.assertEqual(self.p.get_all_with_revs(), ({"events": {"a": 2}, "plan": []}, {"events": 2, "plan": 1}))
 
     def test_stale_write_is_refused_with_current_copy(self):
         self.assertEqual(self.p.put("events", {"from": "phone"}, expected_rev=0), 1)

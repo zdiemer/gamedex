@@ -134,15 +134,15 @@ function applyCoverAccent(row) {
   });
 }
 
-/* ---- prefs: saved views + custom challenges, server-side --------------------
+/* ---- prefs: saved views, challenges, pickers, pins, Plan, swipe history ------
    These lived in localStorage, which means they existed on exactly one browser:
    a challenge built on the desktop was invisible on the phone, and clearing site
    data threw the work away.
 
-   The server is now the source of truth, with localStorage kept as a MIRROR —
-   this is a PWA, so it has to keep working offline, and a failed write should
-   never be a lost edit. Reads come from the mirror (synchronous, which is what
-   every call site already assumes); writes go to both.
+   The server holds them, with localStorage kept as a MIRROR — this is a PWA, so it
+   has to keep working offline, and a failed write should never be a lost edit.
+   Reads come from the mirror (synchronous, which is what every call site already
+   assumes); writes go to both, and sync below keeps the two honest.
    -------------------------------------------------------------------------- */
 
 // Literal, not the consts: challenges.js loads AFTER this file, so referencing
@@ -179,60 +179,128 @@ const prefsMirror = (key, val) => {
   try { localStorage.setItem(PREFS_KEYS[key], JSON.stringify(val)); } catch (_) {}
 };
 
-// Write-through. The mirror updates first so the UI is never waiting on a
-// round-trip, then the server catches up.
-async function prefsSave(key, val) {
-  prefsMirror(key, val);
-  // Anonymous visitors keep views/challenges local-only — the server refuses their
-  // writes (admin-only), and that refusal is by design, not an error to apologise for.
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
-  try {
-    const r = await fetch(`api/prefs/${key}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(val),
-    });
-    if (!r.ok) throw new Error(await r.text());
-  } catch (e) {
-    // Offline, or the backend is down. The edit is safe locally and will be
-    // pushed the next time anything saves; say so rather than pretend.
-    if (typeof showToast === "function") showToast("Saved on this device, couldn't reach the server");
-  }
+/* Every one of these is a list, and sync is the same engine the seasonal events use
+   (prefSync, events.js): each write says which server revision it was based on and is
+   refused if another device wrote since, and the merge is three-way against the copy both
+   last agreed on. Before this, a write sent the whole list unconditionally and the server
+   was only read at boot — a Plan tab left open on the desktop for a day would reorder the
+   queue back to how it was and undo every game the phone had added.
+
+   What makes two items "the same item" differs per list, and the merge needs to know:
+   a view by where it points, a challenge by its id, a picker by its name, a pin by its
+   track (one per track), a plan entry by its game (one per game). The single-value lists
+   are one item. dismissed and swiped are plain ids and merge as sets. */
+const PREFS_ID = {
+  views: (v) => [v && v.tab, v && v.name, v && v.query].join("\u0000"),
+  challenges: (c) => (c && c.id != null ? c.id : JSON.stringify(c)),
+  pickers: (p) => (p && p.name != null ? p.name : JSON.stringify(p)),
+  pins: (p) => (p && p.slot) || "",
+  plan: (p) => (p && p.key) || "",
+  swipeSettings: () => "only",
+  birthday: () => "only",
+};
+
+const PREFS_SYNC = {};
+function prefsSync(key) {
+  if (PREFS_SYNC[key]) return PREFS_SYNC[key];
+  if (typeof prefSync !== "function") return null;        // events.js loads first in the page
+  const id = PREFS_ID[key];
+  return (PREFS_SYNC[key] = prefSync({
+    key,
+    meta: PREFS_KEYS[key] + ".sync",
+    ttl: 30000,
+    get: () => prefsLocal(key),
+    set: (v) => prefsMirror(key, v),
+    blank: () => [],
+    normalize: (v) => (Array.isArray(v) ? v : null),
+    // A device's first sync since revisions: the server was always the truth on boot,
+    // even when cleared, and that stays the rule for this one merge.
+    legacy: (mine, theirs) => theirs,
+    merge: id ? (base, mine, theirs) => evMergeById(Array.isArray(base) ? base : [], mine, theirs, id) : null,
+    changed: () => prefsChanged(key),
+  }));
 }
 
-// On boot: the server wins, except where this browser has something the server
-// has never seen (the localStorage era), which gets pushed up once.
-async function loadPrefs() {
-  let remote = {};
-  try {
-    const r = await fetch("api/prefs");
-    if (r.ok) remote = (await r.json()).prefs || {};
-  } catch (_) {
-    return;                    // offline: carry on with whatever is in the mirror
-  }
-  for (const key of Object.keys(PREFS_KEYS)) {
-    const server = remote[key];
-    const local = prefsLocal(key);
-    if (Object.prototype.hasOwnProperty.call(remote, key)) {
-      prefsMirror(key, Array.isArray(server) ? server : []); // server is the truth, even when cleared
-    } else if (local.length) {
-      await prefsSave(key, local);              // migrate this browser's history up
-      log("prefs: migrated " + local.length + " " + key + " from localStorage");
-    }
-  }
-  if (typeof renderViews === "function") renderViews();
-  if (activeTab === "challenges" && typeof renderChallenges === "function") renderChallenges();
+// Write-through. The mirror updates first so the UI is never waiting on a round-trip,
+// then the server catches up. Anonymous visitors keep these local-only — the server
+// refuses their writes (admin-only), and prefSync doesn't ask.
+function prefsSave(key, val) {
+  prefsMirror(key, val);
+  const sync = prefsSync(key);
+  return sync ? sync.push() : Promise.resolve();
+}
+
+/* Repaint what shows a pref that just changed under it. During a load several can land at
+   once, so they are collected and painted together. Skipped while the caret is in a field:
+   the data is merged already, and the next render shows it. */
+let PREFS_BATCH = null;
+function prefsChanged(key) {
+  if (PREFS_BATCH) { PREFS_BATCH.add(key); return; }
+  prefsRepaint(new Set([key]));
+}
+function prefsRepaint(keys) {
+  if (typeof activeTab === "undefined" || !keys.size) return;
+  const a = typeof document !== "undefined" ? document.activeElement : null;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  const has = (...k) => k.some((x) => keys.has(x));
+  if (has("views") && typeof renderViews === "function") renderViews();
+  if (activeTab === "challenges" && has("challenges") && typeof renderChallenges === "function") renderChallenges();
   // Landing straight on ?tab=pick renders the tab before this lands, and the saved-picker
   // bar reads the mirror synchronously — so without this it paints an empty bar and keeps
   // it until you touch something.
-  if (activeTab === "pick" && typeof renderPicker === "function") renderPicker();
-  // Same for Plan: a direct link paints the queues from the local mirror before the
-  // server's list arrives, so an empty mirror shows three empty lanes until you touch
-  // something.
-  if (activeTab === "plan" && typeof renderPlan === "function") renderPlan();
-  // Dismissed recommendations are account preferences too. A direct link can
-  // render from the local mirror before the server's newer list arrives.
-  if (activeTab === "swipe" && typeof renderSwipe === "function") renderSwipe();
-  else if (activeTab === "recs" && typeof renderAll === "function") renderAll();
+  if (activeTab === "pick" && has("pickers", "birthday") && typeof renderPicker === "function") renderPicker();
+  // Same for Plan, whose lanes also show the pinned "now playing" games.
+  if (activeTab === "plan" && has("plan", "pins") && typeof renderPlan === "function") renderPlan();
+  // Dismissed recommendations are account preferences too.
+  if (activeTab === "swipe" && has("swiped", "swipeSettings", "dismissed") && typeof renderSwipe === "function") renderSwipe();
+  else if (activeTab === "recs" && has("dismissed") && typeof renderAll === "function") renderAll();
+}
+
+/* On boot, on coming back to the app, and every so often on a page that shows these:
+   one request for all of them, each fed to its own sync. A list this browser has and the
+   server has never seen (the localStorage era) is pushed up by its sync. */
+let PREFS_LOAD = null, PREFS_LOADED_AT = 0;
+function loadPrefs(force = false) {
+  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return Promise.resolve();
+  if (PREFS_LOAD) return PREFS_LOAD;
+  if (!force && PREFS_LOADED_AT && Date.now() - PREFS_LOADED_AT < 30000) return Promise.resolve();
+  PREFS_LOAD = (async () => {
+    let j;
+    try {
+      const r = await fetch("api/prefs", { cache: "no-store" });
+      if (!r.ok) return;
+      j = await r.json();
+    } catch (_) {
+      return;                    // offline: carry on with whatever is in the mirror
+    }
+    PREFS_LOADED_AT = Date.now();
+    const remote = (j && j.prefs) || {}, revs = (j && j.revs) || {};
+    PREFS_BATCH = new Set();
+    try {
+      for (const key of Object.keys(PREFS_KEYS)) {
+        const sync = prefsSync(key);
+        if (!sync) continue;
+        const held = Object.prototype.hasOwnProperty.call(remote, key);
+        sync.feed({ value: held ? remote[key] : null, rev: held ? (+revs[key] || 0) : 0 });
+      }
+    } finally {
+      const keys = PREFS_BATCH;
+      PREFS_BATCH = null;
+      prefsRepaint(keys);
+    }
+  })().finally(() => { PREFS_LOAD = null; });
+  return PREFS_LOAD;
+}
+
+const PREFS_TABS = new Set(["plan", "pick", "swipe", "recs", "challenges"]);
+if (typeof window !== "undefined" && typeof document !== "undefined" && window.addEventListener) {
+  window.addEventListener("focus", () => loadPrefs(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") loadPrefs(true);
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible" && typeof activeTab !== "undefined"
+      && PREFS_TABS.has(activeTab)) loadPrefs(true);
+  }, 30000);
 }
 const log = (m) => console.info("[gamedex] " + m);

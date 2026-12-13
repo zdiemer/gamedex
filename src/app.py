@@ -419,7 +419,11 @@ def api_change_password(body: PwChange, request: Request,
 def api_prefs_get(user: dict | None = Depends(current_user)):
     # The prefs (saved views, challenges, the picross streak) are the admin's own —
     # hide them from the public so an anonymous browser keeps its local-only copy.
-    return {"prefs": PREFS.get_all() if user else {}}
+    # revs: each key's revision, for clients that write back with If-Match (extras.js).
+    if not user:
+        return {"prefs": {}, "revs": {}}
+    prefs, revs = PREFS.get_all_with_revs()
+    return {"prefs": prefs, "revs": revs}
 
 
 @app.get("/api/prefs/{key}")

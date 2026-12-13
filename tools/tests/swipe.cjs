@@ -134,7 +134,7 @@ console.log("Swipe: tracked-only sheet rows stay out of the deck");
         writes.push(JSON.parse(options.body));
         return { ok: true, text: async () => "" };
       }
-      return { ok: true, json: async () => ({ prefs: { swiped: [] } }) };
+      return { ok: true, json: async () => ({ prefs: { swiped: [] }, revs: { swiped: 3 } }) };
     },
     $: () => null,
     console,
@@ -142,7 +142,9 @@ console.log("Swipe: tracked-only sheet rows stay out of the deck");
     IS_ADMIN: true,
     SPECIAL_TABS: [],
     tabState: {},
+    TAB_RESET: {}, sessionStorage: { getItem: () => null },
   });
+  vm.runInContext(readAppSource("static/events.js", "utf8"), prefContext);
   vm.runInContext(readAppSource("static/extras.js", "utf8"), prefContext);
   await vm.runInContext("loadPrefs()", prefContext);
   assert.deepEqual(JSON.parse(storage.get("gamedex.swiped")), [], "a cleared server pref beats stale local history");

@@ -92,15 +92,21 @@ class Prefs:
         self._db.commit()
 
     def get_all(self) -> dict:
+        return self.get_all_with_revs()[0]
+
+    def get_all_with_revs(self) -> tuple[dict, dict]:
+        """Every pref, and every pref's rev — so a client syncing several keys can do it in
+        one request and still send If-Match on each write."""
         with self._lock:
-            rows = self._db.execute("SELECT key, value FROM prefs").fetchall()
-        out = {}
-        for k, v in rows:
+            rows = self._db.execute("SELECT key, value, rev FROM prefs").fetchall()
+        out, revs = {}, {}
+        for k, v, rev in rows:
             try:
                 out[k] = json.loads(v)
             except Exception:
                 continue          # a corrupt row must not take the whole response down
-        return out
+            revs[k] = int(rev or 0)
+        return out, revs
 
     def get(self, key: str) -> tuple[object, int]:
         """(value, rev) for one key. A key never written is (None, 0)."""
