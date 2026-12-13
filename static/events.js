@@ -254,18 +254,42 @@ function evMergeList(base, mine, theirs) {
   }
   const keyed = (l) => l.every((x) => evIsObj(x) && typeof x.key === "string" && x.key)
     && new Set(l.map((x) => x.key)).size === l.length;
-  if (lists.every(keyed)) {
-    const by = (l) => new Map(l.map((x) => [x.key, x]));
-    const b = by(base), m = by(mine), t = by(theirs);
-    const out = [];
-    for (const k of new Set([...t.keys(), ...m.keys()])) {
-      const v = evMerge3(b.get(k), m.get(k), t.get(k));
-      if (v !== undefined) out.push(v);
-    }
-    return out;
-  }
+  if (lists.every(keyed)) return evMergeById(base, mine, theirs, (x) => x.key);
   if (mine.length === theirs.length) return mine.map((_, i) => evMerge3(base[i], mine[i], theirs[i]));
   return evJ(mine);
+}
+
+/* A list whose items have an identity — a saved view's name, a plan entry's game, a pin's
+   track. Each item merges three ways on its own, so an edit, an add and a delete from either
+   side all land. Order matters to some of these (the Plan queue IS an order), so it follows
+   whichever side actually reordered since `base`, and the other side's new items go in just
+   before the item that followed them there — or at the end, if nothing did. */
+function evMergeById(base, mine, theirs, id) {
+  const by = (l) => { const m = new Map(); for (const x of l) m.set(String(id(x)), x); return m; };
+  const B = by(base), M = by(mine), T = by(theirs);
+  const items = new Map();
+  for (const k of new Set([...T.keys(), ...M.keys()])) {
+    const v = evMerge3(B.get(k), M.get(k), T.get(k));
+    if (v !== undefined) items.set(k, v);
+  }
+  const ids = (l) => [...new Set(l.map((x) => String(id(x))))];
+  const mineOrder = ids(mine), theirOrder = ids(theirs);
+  // Did this device move anything that was already there? Compare the shared items only.
+  const reordered = !evEq(mineOrder.filter((k) => B.has(k)), ids(base).filter((k) => M.has(k)));
+  const [first, second] = reordered ? [mineOrder, theirOrder] : [theirOrder, mineOrder];
+  const out = first.filter((k) => items.has(k));
+  const placed = new Set(out);
+  second.forEach((k, i) => {
+    if (placed.has(k) || !items.has(k)) return;
+    let at = out.length;                            // before its nearest placed successor
+    for (let j = i + 1; j < second.length; j++) {
+      const p = out.indexOf(second[j]);
+      if (p >= 0) { at = p; break; }
+    }
+    out.splice(at, 0, k);
+    placed.add(k);
+  });
+  return out.map((k) => items.get(k));
 }
 
 /* One synced pref. The caller owns the data and hands over accessors:
@@ -277,7 +301,10 @@ function evMergeList(base, mine, theirs) {
      legacy(mine, theirs)     → merged; the first sync on a device that predates `base`
      after(out, base, mine, theirs) → fix-ups a generic merge cannot know about
      strip(doc) / keep(out, mine)   remove / restore parts that stay on this device
-     changed(first)          repaint after a pull or a conflict brought something in */
+     merge(base, mine, theirs) → merged; replaces the generic evMerge3 (lists with an identity)
+     changed(first)          repaint after a pull or a conflict brought something in
+   pull() fetches api/prefs/<key>; feed({value, rev}) takes an answer fetched some other way
+   (extras.js reads every list pref in one /api/prefs request). */
 function prefSync(o) {
   const S = { rev: null, base: undefined, at: 0, tried: 0, pull: null, push: null, again: false };
   try {
@@ -304,7 +331,7 @@ function prefSync(o) {
     } else if (!unsynced(mine)) {
       next = evJ(theirs);
     } else {
-      next = evMerge3(S.base, mine, theirs);
+      next = o.merge ? o.merge(S.base, mine, theirs) : evMerge3(S.base, mine, theirs);
       if (o.after) next = o.after(next, S.base, mine, theirs) || next;
     }
     if (o.keep) next = o.keep(next, mine) || next;
@@ -353,6 +380,31 @@ function prefSync(o) {
     return S.push;
   }
 
+  // A server answer {value, rev}, however it was fetched.
+  function receive(j) {
+    const first = !S.at;
+    S.at = S.tried = Date.now();
+    const theirs = norm(j && j.value);
+    const rev = j && typeof j.rev === "number" ? j.rev : 0;
+    let changed = false;
+    if (theirs == null) {
+      // The server has never held this pref. Anything here is new to it.
+      if (S.rev == null || rev >= S.rev) { S.rev = rev; S.base = undefined; persist(); }
+    } else {
+      changed = adopt(theirs, rev);
+    }
+    if (unsynced(o.get())) push();
+    return { changed, first };
+  }
+
+  // feed: for a caller that fetched the value itself. Repaints like a pull would.
+  function feed(j) {
+    if (!admin()) return false;
+    const r = receive(j);
+    if ((r.changed || r.first) && o.changed) o.changed(r.first);
+    return r.changed;
+  }
+
   /* force: fetch even if the last pull was recent. Without it a pull younger than `ttl` is
      skipped, so rendering a page on every tap does not mean a request on every tap. */
   function pull(force = false) {
@@ -376,20 +428,9 @@ function prefSync(o) {
         S.tried = Date.now() - (o.ttl || 30000) + 5000;     // retry sooner than a success would
         return false;
       }
-      const first = !S.at;
-      S.at = Date.now();
-      const theirs = norm(j && j.value);
-      const rev = j && typeof j.rev === "number" ? j.rev : 0;
-      let changed = false;
-      if (theirs == null) {
-        // The server has never held this pref. Anything here is new to it.
-        if (S.rev == null || rev >= S.rev) { S.rev = rev; S.base = undefined; persist(); }
-      } else {
-        changed = adopt(theirs, rev);
-      }
-      if (unsynced(o.get())) push();
-      if (changed || first) outcome = { first };
-      return changed;
+      const r = receive(j);
+      if (r.changed || r.first) outcome = { first: r.first };
+      return r.changed;
     })().finally(() => {
       S.pull = null;
       // After clearing S.pull, so a repaint asking pending() gets the settled answer.
@@ -399,7 +440,7 @@ function prefSync(o) {
   }
 
   return {
-    pull, push,
+    pull, push, feed,
     loaded: () => S.at > 0,
     pending: () => admin() && !S.at && !!S.pull,
   };
