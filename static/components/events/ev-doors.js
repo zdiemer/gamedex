@@ -11,8 +11,10 @@ function doorsHtml(n) {
   const unlocked = doorsUnlocked(n);
   const gift = n === 25;
   const today = evPhase(EV.byId.doors).day === n;
+  // Finished is the sheet's to say, not the door's: the game behind it is marked completed.
+  const done = !!(open && row.completed);
   const cls = ["ev-door", open ? "open" : "shut", unlocked ? "unlocked" : "locked",
-               today ? "today" : "", gift ? "gift" : ""].filter(Boolean).join(" ");
+               today ? "today" : "", gift ? "gift" : "", done ? "done" : ""].filter(Boolean).join(" ");
   const num = `<span class="ev-door-n">${n}${today ? "<em>today</em>" : ""}</span>`;
   if (!key) {
     return `<div class="${cls}">${num}<span class="ev-door-empty">${icon("i-gift", 22)}</span></div>`;
@@ -29,7 +31,7 @@ function doorsHtml(n) {
     </div>`;
   }
   return `<div class="${cls}">${num}
-    ${evTileHtml(row, { sub: `${row.platform || ""}${row.estimatedTime ? " · " + evHours(row.estimatedTime) : ""}` })}
+    ${evTileHtml(row, { done, sub: `${row.platform || ""}${row.estimatedTime ? " · " + evHours(row.estimatedTime) : ""}` })}
   </div>`;
 }
 
@@ -37,10 +39,17 @@ function doorsRender(host) {
   const ev = EV.byId.doors;
   const st = doorsYearState();
   const drawn = doorsDrawn();
-  const opened = st.opened.length;
-  const acts = drawn
+  const finished = doorsFinished();
+  /* Until this device has heard from the server it does not know whether the month was
+     already drawn somewhere else — and drawing here would put a second December on top
+     of the real one. The pull is one small request; the button waits for it. */
+  const syncing = evSyncPending();
+  const acts = syncing && !drawn
+    ? `<button class="btn" disabled>${icon("i-refresh", 15)} Syncing…</button>`
+    : drawn
     ? `<button class="btn ghost" id="doorsRedraw">${icon("i-dice", 15)} Draw a new month</button>
-       <span class="ev-tokens">${icon("i-refresh", 13)} ${evPlural(st.swaps, "swap", "swaps")} left</span>`
+       <span class="ev-tokens">${icon("i-refresh", 13)} ${evPlural(st.swaps, "swap", "swaps")} left</span>
+       ${finished ? `<span class="ev-tokens done">${icon("i-check", 13)} ${finished} finished</span>` : ""}`
     : `<button class="btn" id="doorsDraw">${icon("i-dice", 15)} Draw the month</button>`;
   const pool = doorsPool().length;
 

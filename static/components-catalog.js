@@ -1661,7 +1661,7 @@ const COMPONENT_SOURCES = [
     "name": "doorsRender",
     "symbol": "doorsRender",
     "file": "components/events/ev-doors.js",
-    "line": 36,
+    "line": 38,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -1871,9 +1871,32 @@ const COMPONENT_SOURCES = [
     "name": "evTileHtml",
     "symbol": "evTileHtml",
     "file": "components/events/events.js",
-    "line": 161,
+    "line": 179,
     "category": "Events & themes",
-    "tab": "events"
+    "tab": "events",
+    "contract": {
+      "summary": "Render one game as a seasonal-event tile: cover, title and a sub line, that\nopens the game's drawer. Used by ten of the twelve event pages, which is why it isn't\nnine slightly different tiles.",
+      "params": [
+        "{Object|null} row - A games-sheet row; null renders an empty placeholder.",
+        "{Object} [opts={}] - Optional presentation.",
+        "{string} [opts.sub=row.platform] - Plain text under the title.",
+        "{string} [opts.cls=\"\"] - Extra classes: \"sm\" or \"big\".",
+        "{string} [opts.emptyText=\"Empty\"] - Placeholder text when row is null (trusted markup).",
+        "{boolean} [opts.done=false] - Mark the game finished: a check line, and the tile\nsteps back (green edge, faded cover) the way a finished Themes slot does."
+      ],
+      "returns": "{string} Tile HTML.",
+      "requires": [
+        "escapeHtml, icon, coverSrc, ENRICH, evKey, and the .ev-tile styles in style.css."
+      ],
+      "events": [
+        "Carries data-evopen with the row key; evWireTiles(host) opens the drawer on click."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Title, sub line, key and cover URL are escaped; emptyText is inserted as-is.",
+      "examples": [
+        "host.innerHTML = evTileHtml(row, { done: !!row.completed, sub: row.platform });\nevWireTiles(host);"
+      ]
+    }
   },
   {
     "id": "components-events-events-js-evRenderAdmin-90ffce393f",
@@ -1881,7 +1904,7 @@ const COMPONENT_SOURCES = [
     "name": "evRenderAdmin",
     "symbol": "evRenderAdmin",
     "file": "components/events/events.js",
-    "line": 180,
+    "line": 200,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2053,7 +2076,7 @@ const COMPONENT_SOURCES = [
     "name": "thmRecentHtml",
     "symbol": "thmRecentHtml",
     "file": "components/events/themes.js",
-    "line": 260,
+    "line": 259,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2063,7 +2086,7 @@ const COMPONENT_SOURCES = [
     "name": "thmLandingRender",
     "symbol": "thmLandingRender",
     "file": "components/events/themes.js",
-    "line": 279,
+    "line": 278,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2073,7 +2096,7 @@ const COMPONENT_SOURCES = [
     "name": "thmBannerHtml",
     "symbol": "thmBannerHtml",
     "file": "components/events/themes.js",
-    "line": 337,
+    "line": 335,
     "category": "Events & themes",
     "tab": "events"
   },

@@ -2088,30 +2088,6 @@ function thmRecentFinished(limit = THM_RECENT_MAX) {
     .sort((a, b) => date(b.row).localeCompare(date(a.row)))
     .slice(0, limit);
 }
-const THM_SYNC_MS = 15000;
-let THM_SYNC_TIMER = null;
-
-function thmScheduleSync() {
-  if (typeof setTimeout !== "function") return;
-  if (THM_SYNC_TIMER) clearTimeout(THM_SYNC_TIMER);
-  THM_SYNC_TIMER = setTimeout(async () => {
-    THM_SYNC_TIMER = null;
-    if (typeof activeTab === "undefined" || activeTab !== "themes") return;
-    await evLoadPrefs(true);
-    if (activeTab === "themes" && !THM_SYNC_TIMER) thmScheduleSync();
-  }, THM_SYNC_MS);
-}
-
-if (typeof window !== "undefined" && typeof document !== "undefined") {
-  const refreshThemes = () => {
-    if (typeof activeTab !== "undefined" && activeTab === "themes") evLoadPrefs(true);
-  };
-  window.addEventListener("focus", refreshThemes);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshThemes();
-  });
-}
-
 function thmChoiceMeta(t) {
   const run = thmState().runs[t.id];
   if (!run || !Array.isArray(run.slate) || !run.slate.some(Boolean)) {
@@ -2165,10 +2141,12 @@ evRegister({
     write: (p) => { if (THM_VIEW.id) p.set("th", THM_VIEW.id); },
   },
   blank: () => ({ runs: {}, open: THEMES[0].id }),
-  /* A slate and its pins are one decision, so sync them as one run. Every mutation stamps
-     `updated`; the newer device wins the whole run, which also lets an unpin propagate.
-     Legacy runs use roll count and then the server as their migration tie-break. `open`
-     stays local: which theme this browser is viewing is this browser's business. */
+  // Which theme this browser is viewing is this browser's business (events.js keeps it).
+  localKeys: ["open"],
+  /* Day-to-day sync is the framework's three-way merge (events.js). This is only the
+     first sync on a device that predates it: a slate and its pins are one decision, so
+     the newer device wins the whole run. Legacy runs use roll count and then the server
+     as their migration tie-break. */
   merge: (mine, theirs) => {
     let changed = false;
     if (!mine.runs) { mine.runs = {}; changed = true; }
@@ -2230,6 +2208,5 @@ evRegister({
     EVP.slot = null; EVP.q = ""; EVP.all = false;
     THM_BROWSER.dialog?.close();
     THM_BROWSER.open = false; THM_BROWSER.q = "";
-    if (THM_SYNC_TIMER) { clearTimeout(THM_SYNC_TIMER); THM_SYNC_TIMER = null; }
   },
 });

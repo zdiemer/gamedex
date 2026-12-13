@@ -100,6 +100,7 @@ async function hlLoadPrefs() {
     const prefs = j.prefs || {};
     const s = prefs.hilo;
     hlRemoteProgress = prefs.hiloProgress || null;
+    hlMergePractice(prefs.hiloPractice || { played: 0, best: 0 });
     if (s && typeof s === "object") {
       hlPrefs = s;
       try { localStorage.setItem(HL_LOCAL, JSON.stringify(s)); } catch (_) {}
@@ -131,6 +132,22 @@ function hlBumpPracticeTally(score) {
   const t = hlPracticeTally();
   t.played += 1; t.best = Math.max(t.best, score);
   try { localStorage.setItem("gamedex.hilo.practice", JSON.stringify(t)); } catch (_) {}
+  hlPushPractice(t);
+}
+// The tally follows you between devices (prefs: hiloPractice). Both fields only grow, so two
+// copies merge by taking the larger of each.
+function hlPushPractice(t) {
+  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  fetch("api/prefs/hiloPractice", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(t),
+  }).catch(() => { /* the device mirror still counts it */ });
+}
+function hlMergePractice(remote) {
+  if (!remote || typeof remote !== "object") return;
+  const mine = hlPracticeTally();
+  const t = { played: Math.max(+mine.played || 0, +remote.played || 0), best: Math.max(+mine.best || 0, +remote.best || 0) };
+  try { localStorage.setItem("gamedex.hilo.practice", JSON.stringify(t)); } catch (_) {}
+  if (t.played > (+remote.played || 0) || t.best > (+remote.best || 0)) hlPushPractice(t);
 }
 
 // A run reads left-to-right like a Wordle receipt: green calls, followed by the red

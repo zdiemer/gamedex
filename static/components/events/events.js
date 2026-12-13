@@ -156,19 +156,39 @@ function evWirePicker(host, repaint, used) {
 
 /* ---- small shared pieces ---------------------------------------------------- */
 
-// One game, as a tile with its cover. Used by ten of the twelve pages, which is why it
-// isn't nine slightly different tiles.
+/**
+ * @component Render one game as a seasonal-event tile: cover, title and a sub line, that
+ * opens the game's drawer. Used by ten of the twelve event pages, which is why it isn't
+ * nine slightly different tiles.
+ * @param {Object|null} row - A games-sheet row; null renders an empty placeholder.
+ * @param {Object} [opts={}] - Optional presentation.
+ * @param {string} [opts.sub=row.platform] - Plain text under the title.
+ * @param {string} [opts.cls=""] - Extra classes: "sm" or "big".
+ * @param {string} [opts.emptyText="Empty"] - Placeholder text when row is null (trusted markup).
+ * @param {boolean} [opts.done=false] - Mark the game finished: a check line, and the tile
+ * steps back (green edge, faded cover) the way a finished Themes slot does.
+ * @returns {string} Tile HTML.
+ * @requires escapeHtml, icon, coverSrc, ENRICH, evKey, and the .ev-tile styles in style.css.
+ * @events Carries data-evopen with the row key; evWireTiles(host) opens the drawer on click.
+ * @cleanup No listeners or resources are allocated by the builder.
+ * @escaping Title, sub line, key and cover URL are escaped; emptyText is inserted as-is.
+ * @example
+ * host.innerHTML = evTileHtml(row, { done: !!row.completed, sub: row.platform });
+ * evWireTiles(host);
+ */
 function evTileHtml(row, opts = {}) {
   if (!row) return `<span class="ev-tile empty">${opts.emptyText || "Empty"}</span>`;
   const cs = typeof coverSrc === "function" ? coverSrc(ENRICH[row._k], "cover_big") : "";
   const cover = cs
     ? `<img class="ev-cover" loading="lazy" decoding="async" src="${escapeHtml(cs)}" alt="">`
     : `<span class="ev-cover ph">${icon("i-library", 22)}</span>`;
-  return `<button class="ev-tile${opts.cls ? " " + opts.cls : ""}" data-evopen="${escapeHtml(evKey(row))}"
-      title="Open ${escapeHtml(String(row.title || ""))}">
+  const cls = ["ev-tile", opts.cls || "", opts.done ? "done" : ""].filter(Boolean).join(" ");
+  return `<button class="${cls}" data-evopen="${escapeHtml(evKey(row))}"
+      title="Open ${escapeHtml(String(row.title || ""))}${opts.done ? " (finished)" : ""}">
     ${cover}
     <span class="ev-tile-t">${escapeHtml(String(row.title || ""))}</span>
     <span class="ev-tile-s">${escapeHtml(opts.sub != null ? opts.sub : String(row.platform || ""))}</span>
+    ${opts.done ? `<span class="ev-tile-done">${icon("i-check", 11)} Finished</span>` : ""}
   </button>`;
 }
 

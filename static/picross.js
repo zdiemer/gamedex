@@ -14,8 +14,9 @@
      - A clue greys out when its line is satisfied, which is the single biggest quality-of-life
        feature a nonogram can have.
 
-   Progress is kept per day in localStorage, so a half-solved grid survives a reload. The
-   streak lives in prefs (server-side), so it follows me between devices. */
+   Progress is kept per day in localStorage, so a half-solved grid survives a reload, and in
+   prefs (picrossProgress) when signed in, so a grid started on the phone carries on on the
+   desktop the way Dexle's guesses and Hi-Lo's run already do. The streak lives in prefs too. */
 
 const PX = {
   date: null, w: 0, h: 0, rows: [], cols: [],
@@ -25,21 +26,59 @@ const PX = {
 };
 
 const pxKey = () => `picross:${PX.date}`;
+let pxRemoteProgress = null;       // the server's copy of today's grid, from pxLoadPrefs
+let pxPushTimer = null;
+
+// One PUT per pause rather than one per stroke: a minute of solving is not sixty requests.
+// A solve goes at once, and a pending write is flushed if the page is put away.
+function pxPushProgress(s, now = false) {
+  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  pxRemoteProgress = s;
+  if (pxPushTimer) clearTimeout(pxPushTimer);
+  pxPushTimer = setTimeout(pxFlushProgress, now ? 0 : 1500);
+}
+function pxFlushProgress(keepalive = false) {
+  if (!pxPushTimer) return;
+  clearTimeout(pxPushTimer);
+  pxPushTimer = null;
+  fetch("api/prefs/picrossProgress", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pxRemoteProgress), keepalive,
+  }).catch(() => { /* the device mirror still has it */ });
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") pxFlushProgress(true);
+  });
+}
+
 const pxSave = () => {
-  try {
-    localStorage.setItem(pxKey(), JSON.stringify({
-      cells: PX.cells, solved: PX.solved, game: PX.game, guessedEarly: PX.guessedEarly,
-    }));
-  } catch (_) { /* private mode: the puzzle just won't survive a reload */ }
+  const s = { date: PX.date, cells: PX.cells, solved: PX.solved, game: PX.game,
+              guessedEarly: PX.guessedEarly, at: Date.now() };
+  try { localStorage.setItem(pxKey(), JSON.stringify(s)); }
+  catch (_) { /* private mode: the server copy can still keep the grid */ }
+  pxPushProgress(s, PX.solved);
 };
+const pxProgressValid = (s) => !!(s && s.date === PX.date && Array.isArray(s.cells)
+  && s.cells.length === PX.w * PX.h);
+// This device's copy or the server's, whichever was touched last. A reset is a touch too,
+// which is why it saves a blank board rather than deleting one.
 const pxLoad = () => {
-  try {
-    const s = JSON.parse(localStorage.getItem(pxKey()) || "null");
-    if (!s || !Array.isArray(s.cells)) return false;
-    PX.cells = s.cells; PX.solved = !!s.solved; PX.game = s.game || null;
-    PX.guessedEarly = !!s.guessedEarly;
-    return true;
-  } catch (_) { return false; }
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(pxKey()) || "null"); } catch (_) {}
+  if (local && !local.date) local.date = PX.date;         // saved before the date was in it
+  local = pxProgressValid(local) ? local : null;
+  const remote = pxProgressValid(pxRemoteProgress) ? pxRemoteProgress : null;
+  const s = remote && (!local || (+remote.at || 0) > (+local.at || 0)) ? remote : local;
+  if (!s) return false;
+  PX.cells = s.cells; PX.solved = !!s.solved; PX.game = s.game || null;
+  PX.guessedEarly = !!s.guessedEarly;
+  try { localStorage.setItem(pxKey(), JSON.stringify(s)); } catch (_) {}
+  // This device had the newer grid (played offline, or before signing in): send it up.
+  if (s === local && remote !== local && (!remote || (+local.at || 0) > (+remote.at || 0))) {
+    pxPushProgress(local, true);
+  }
+  return true;
 };
 
 /* ---- streak -----------------------------------------------------------------
@@ -58,6 +97,7 @@ async function pxLoadPrefs() {
   try {
     const j = await (await fetch("api/prefs")).json();
     const s = (j.prefs || {}).picross;
+    pxRemoteProgress = (j.prefs || {}).picrossProgress || null;
     if (s && typeof s === "object") {
       pxPrefs = s;
       try { localStorage.setItem(PX_LOCAL, JSON.stringify(s)); } catch (_) {}
@@ -293,7 +333,7 @@ function wirePicross(host) {
     if (PX.solved && !(await uiConfirm({ title: "Reset puzzle", body: "Reset today's puzzle? The board goes back to blank. Your streak is kept.", ok: "Reset", danger: true }))) return;
     PX.cells = new Array(PX.w * PX.h).fill(0);
     PX.solved = false; PX.game = null; PX.guessedEarly = false;
-    try { localStorage.removeItem(pxKey()); } catch (_) {}
+    pxSave();                      // a blank board, newer than the solve, so every device resets
     renderPicross();
   };
   const go = host.querySelector("#pxGuessGo");

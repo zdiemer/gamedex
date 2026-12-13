@@ -166,6 +166,9 @@ const PREFS_KEYS = {
   // the only thing that page records; completion and status are read off the sheet. A
   // queue is a decision, not a view, so it follows you between devices.
   plan: "gamedex.plan",
+  // The Pick tab's birthday, ["MM-DD"] or []. A one-item list for the same reason as
+  // swipeSettings: it rides this module's mirror and migration rather than a second path.
+  birthday: "gamedex.birthday",
 };
 
 const prefsLocal = (key) => {

@@ -102,6 +102,7 @@ async function dxLoadPrefs() {
     const prefs = j.prefs || {};
     const s = prefs.dexle;
     dxRemoteProgress = prefs.dexleProgress || null;
+    dxMergePractice(prefs.dexlePractice || { played: 0, won: 0 });
     if (s && typeof s === "object") {
       dxPrefs = s;
       try { localStorage.setItem(DX_LOCAL, JSON.stringify(s)); } catch (_) {}
@@ -150,6 +151,22 @@ function dxBumpPracticeTally(won) {
   const t = dxPracticeTally();
   t.played += 1; if (won) t.won += 1;
   try { localStorage.setItem("gamedex.dexle.practice", JSON.stringify(t)); } catch (_) {}
+  dxPushPractice(t);
+}
+// The tally follows you between devices (prefs: dexlePractice). Each field only grows, so two
+// copies merge by taking the larger of each.
+function dxPushPractice(t) {
+  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  fetch("api/prefs/dexlePractice", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(t),
+  }).catch(() => { /* the device mirror still counts it */ });
+}
+function dxMergePractice(remote) {
+  if (!remote || typeof remote !== "object") return;
+  const mine = dxPracticeTally();
+  const t = { played: Math.max(+mine.played || 0, +remote.played || 0), won: Math.max(+mine.won || 0, +remote.won || 0) };
+  try { localStorage.setItem("gamedex.dexle.practice", JSON.stringify(t)); } catch (_) {}
+  if (t.played > (+remote.played || 0) || t.won > (+remote.won || 0)) dxPushPractice(t);
 }
 
 function dxStartPractice() {
