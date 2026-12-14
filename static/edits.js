@@ -2,7 +2,8 @@
 
 /* Writes from the web (see src/edits.py).
 
-   Three surfaces, all admin-only, all optimistic-but-honest:
+   Three surfaces, open to any signed-in account and always writing to THAT account's
+   library (src/libraries.py), all optimistic-but-honest:
 
      * the quick-log strip in the drawer — status, rating, hours, owned, finished;
      * "Add a game", which searches IGDB so the metadata arrives with the pick and

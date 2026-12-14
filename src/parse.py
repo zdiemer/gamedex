@@ -404,6 +404,13 @@ def _inject_release_year(sheet: dict, src_key: str):
             row["releaseYear"] = int(v[:4])
 
 
+def empty_dataset() -> dict:
+    """The shape parse_workbook returns for a workbook with no rows: every sheet present,
+    with its columns, so a library that starts from nothing renders like any other."""
+    return {key: {"columns": _columns_for(_SCHEMA_BY_KEY[key]), "rows": []}
+            for key in _SHEET_ORDER}
+
+
 def parse_workbook(data: bytes) -> dict:
     """Parse xlsx bytes -> {games|onOrder|completed: {columns, rows}}."""
     import io

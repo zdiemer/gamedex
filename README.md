@@ -16,9 +16,11 @@
 
 # gamedex
 
-A tiny, unauthenticated webapp that mirrors the **Games Master List** workbook
-from Dropbox and makes it searchable with facets. Whenever the spreadsheet is
-edited on any machine, the change flows through to the site on the next poll.
+A webapp that mirrors the **Games Master List** workbook from Dropbox and makes
+it searchable with facets. Whenever the spreadsheet is edited on any machine, the
+change flows through to the site on the next poll. Signed out, that collection is
+the public showcase; anyone can also **sign up for a library of their own** (see
+[Accounts](#accounts)).
 
 - **Source:** a Dropbox **shared link** (folder or file). The app polls it on an
   interval and re-parses only when the file content changes.
@@ -176,6 +178,35 @@ background to build a complete dataset — off by default to respect rate limits
 Endpoints: `POST /api/enrichment` (batch of matchKeys → light covers/facets),
 `GET /api/enrichment/detail?key=` (full detail for the drawer),
 `GET /api/enrichment/stats`. Each served row carries a `_k` matchKey.
+
+## Accounts
+
+Anyone can sign up (username, email, password). Each account gets its own library
+and the instance owner keeps the Dropbox-backed one. See `src/libraries.py` for the
+layout and `src/accounts.py` for roles and tokens.
+
+- **Roles.** `admin` is the owner: their library is the workbook, and only they can
+  make writes that change what everyone sees (a shared enrichment mapping, shelf box
+  art, the Dropbox refresh) or read private infrastructure (NAS, RomM, linked
+  platform accounts). `user` owns a library and nothing else.
+- **A library** is a folder per account under `/data/users/<id>/`: an optional
+  imported workbook in the owner's column layout, plus that account's own
+  `edits.sqlite` (games added from IGDB or a CSV import, quick-log edits) and
+  `prefs.sqlite` (views, streaks, Plan, swipes). Enrichment is shared, keyed by match
+  key, so a game two people own is fetched once. The daily puzzles are drawn from the
+  owner's library, so everyone plays the same one.
+- **Sign-up needs mail.** It opens only when `signup.enabled` is on AND ZeptoMail is
+  configured (`zeptomail.password` in values.local, `mail.from` and `publicBaseUrl` in
+  values.yaml). Accounts must confirm their address before signing in; unconfirmed ones
+  are removed after a week. Password reset and email change go through the same relay.
+  Links carry their single-use token in the URL fragment, so it never reaches a server
+  log.
+- **Limits.** Logins, sign-ups, reset emails, IGDB searches and imports are throttled
+  per client and per account (`src/throttle.py`); a non-owner library holds at most
+  `signup.maxLibraryRows` rows.
+- **Import.** A CSV with Title and Platform columns (other trackers' exports mostly
+  work), or an `.xlsx` in this site's own layout. Account → Download my data exports
+  everything; Delete account removes the folder.
 
 ## Editing from the web
 

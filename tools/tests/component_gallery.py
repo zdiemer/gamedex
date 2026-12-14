@@ -24,10 +24,13 @@ class GalleryAccessTest(unittest.TestCase):
         nodes = [n for n in tree.body if isinstance(n, (ast.ClassDef, ast.FunctionDef))
                  and n.name in {'RevalidatingStatic', 'current_user'}]
         accounts = SimpleNamespace(resolve_session=lambda token:
-                                   {'user_id': 1} if token == 'valid-test-session' else None)
+                                   {'user_id': 1, 'role': 'admin'} if token == 'valid-test-session'
+                                   else {'user_id': 2, 'role': 'user'} if token == 'user-test-session'
+                                   else None)
         ns = dict(StaticFiles=StaticFiles, Request=Request, JSONResponse=JSONResponse,
                   RedirectResponse=RedirectResponse, Response=Response, Path=Path,
-                  catalogue_script=catalogue_script, run_in_threadpool=run_in_threadpool, ACCOUNTS=accounts, SESSION_COOKIE='gamedex_session')
+                  catalogue_script=catalogue_script, run_in_threadpool=run_in_threadpool, ACCOUNTS=accounts, SESSION_COOKIE='gamedex_session',
+                  accounts_mod=SimpleNamespace(ROLE_ADMIN='admin'))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), 'app.py', 'exec'), ns)
         self.handler = ns['RevalidatingStatic']
         app = Starlette(routes=[Mount('/', self.handler(directory='static', html=True))])
@@ -39,7 +42,8 @@ class GalleryAccessTest(unittest.TestCase):
                      '/x/../components.html', '/x/%2e%2e/components.html']:
             with self.subTest(path=path):
                 self.client.cookies.clear()
-                for token in [None, 'expired-test-session', 'valid-test-session', None]:
+                # A signed-in account that isn't the admin is refused like the public.
+                for token in [None, 'expired-test-session', 'user-test-session', 'valid-test-session', None]:
                     self.client.cookies.clear()
                     if token:
                         self.client.cookies.set('gamedex_session', token)

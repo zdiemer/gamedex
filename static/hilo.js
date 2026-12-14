@@ -63,7 +63,7 @@ async function hlSave() {
   const s = hlProgressSnapshot();
   try { localStorage.setItem(hlKey(), JSON.stringify(s)); }
   catch (_) { /* private mode: the server copy can still keep the run */ }
-  if (typeof IS_ADMIN !== "undefined" && IS_ADMIN) {
+  if (typeof IS_USER !== "undefined" && IS_USER) {
     hlRemoteProgress = s;
     try {
       await fetch("api/prefs/hiloProgress", {
@@ -115,7 +115,7 @@ async function hlBumpRecord(score) {
   s.last = HL.date; s.lastScore = score;
   hlPrefs = s;
   try { localStorage.setItem(HL_LOCAL, JSON.stringify(s)); } catch (_) {}
-  if (typeof IS_ADMIN === "undefined" || IS_ADMIN) {
+  if (typeof IS_USER === "undefined" || IS_USER) {
     try {
       await fetch("api/prefs/hilo", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s),
@@ -137,7 +137,7 @@ function hlBumpPracticeTally(score) {
 // The tally follows you between devices (prefs: hiloPractice). Both fields only grow, so two
 // copies merge by taking the larger of each.
 function hlPushPractice(t) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  if (typeof IS_USER !== "undefined" && !IS_USER) return;
   fetch("api/prefs/hiloPractice", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(t),
   }).catch(() => { /* the device mirror still counts it */ });

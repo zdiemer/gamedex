@@ -25,6 +25,7 @@ import re
 import time
 import threading
 import zlib
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -43,6 +44,8 @@ import dexle as dexle_mod
 import edits as edits_mod
 import hilo as hilo_mod
 import itad as itad_mod
+import libraries as libraries_mod
+import mailer as mailer_mod
 import manualcover as manualcover_mod
 import picross as picross_mod
 import platformdb as platformdb_mod
@@ -61,6 +64,7 @@ import og as og_mod
 import screenscraper as screenscraper_mod
 import shelf as shelf_mod
 import translations as translations_mod
+from throttle import Throttle
 
 from arcadedb import ArcadeDbClient
 from catalogue import Catalogue
@@ -119,16 +123,24 @@ TRANSLATION_SOURCES = os.environ.get("TRANSLATION_SOURCES", "rhdi,plaza")
 TRANSLATION_DETAIL_BUDGET = int(os.environ.get("TRANSLATION_DETAIL_BUDGET", "400"))
 TRANSLATION_MATCH_BUDGET = int(os.environ.get("TRANSLATION_MATCH_BUDGET", "60"))
 
-# Single-admin login. The account is seeded once from the environment (first boot
+# Accounts. The owner (admin) is seeded once from the environment (first boot
 # only); everything after is the in-app change-password screen. COOKIE_SECURE is
 # on by default (prod is HTTPS via Traefik) but can be flipped off for a plain-http
 # local port-forward.
+#
+# Sign-ups need BOTH SIGNUP_ENABLED and a configured mailer (mailer.py): an account
+# that can't receive its verification link can't be used, and one that can't get a
+# reset link can't be recovered, so the flag alone never opens the door.
 ACCOUNTS_DB = os.environ.get("ACCOUNTS_DB", "/data/accounts.sqlite")
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "zachd")
 ADMIN_INITIAL_PASSWORD = os.environ.get("ADMIN_INITIAL_PASSWORD", "")
 SESSION_COOKIE = "gamedex_session"
 SESSION_TTL_DAYS = 30
 COOKIE_SECURE = _on("COOKIE_SECURE", "true")
+SIGNUP_ENABLED = _on("SIGNUP_ENABLED", "false")
+USERS_DIR = Path(os.environ.get("USERS_DIR", "/data/users"))
+USER_LIBRARY_MAX_ROWS = int(os.environ.get("USER_LIBRARY_MAX_ROWS", "10000"))
+MAILER = mailer_mod.Mailer.from_env()
 
 # Enricher is optional — only when IGDB creds are present. HLTB (playtimes) and
 # Metacritic (critic scores) are secondary sources, on unless disabled.
@@ -281,7 +293,7 @@ async def lifespan(_: FastAPI):
     # Seed the one admin account on first boot only (bootstrap is a no-op once a
     # user exists). With no initial password the account never gets created, so
     # login can't succeed and every write stays closed — fails shut, like NAS_TOKEN.
-    ACCOUNTS.purge_expired()
+    _purge_accounts()
     if ADMIN_INITIAL_PASSWORD:
         if ACCOUNTS.bootstrap(ADMIN_USERNAME, ADMIN_INITIAL_PASSWORD):
             logging.getLogger("gamedex").info("accounts: seeded admin %r", ADMIN_USERNAME)
@@ -316,6 +328,12 @@ async def lifespan(_: FastAPI):
             "Translation Watch enabled (sources=%s, seeded=%s)",
             TRANSLATION_SOURCES, translations.seeded)
     PSYNC.start()
+    # Open every account's library in the background, so their games keep enriching
+    # while they're away, then sweep expired sessions and unverified sign-ups daily.
+    threading.Thread(target=_accounts_housekeeping, name="accounts", daemon=True).start()
+    logging.getLogger("gamedex").info(
+        "accounts: sign-ups %s (flag=%s, mail=%s)", "OPEN" if signup_open() else "closed",
+        SIGNUP_ENABLED, MAILER.configured)
     yield
     store.stop()
     if enricher:
@@ -325,6 +343,29 @@ async def lifespan(_: FastAPI):
     if translations:
         translations.stop()
     PSYNC.stop()
+
+
+def _purge_accounts():
+    """Expired sessions and tokens, and sign-ups that never confirmed. A removed account's
+    library folder goes with it."""
+    for uid in ACCOUNTS.purge_expired():
+        LIBS.delete(uid)
+        logging.getLogger("gamedex.accounts").info("accounts: removed unverified account %s", uid)
+
+
+_housekeeping_stop = threading.Event()
+
+
+def _accounts_housekeeping():
+    try:
+        LIBS.warm(ACCOUNTS.user_ids())
+    except Exception:
+        logging.getLogger("gamedex.accounts").exception("accounts: library warm failed")
+    while not _housekeeping_stop.wait(6 * 3600):
+        try:
+            _purge_accounts()
+        except Exception:
+            logging.getLogger("gamedex.accounts").exception("accounts: purge failed")
 
 
 app = FastAPI(title="Gamedex", lifespan=lifespan)
@@ -341,12 +382,72 @@ if ROMM.enabled:
     ROMM.start()
 
 
-# Saved views + custom challenges, so they follow you between browsers.
+# Saved views + custom challenges, so they follow you between browsers. This is the
+# OWNER's prefs file; every other account has its own (libraries.py).
 PREFS = prefs_mod.Prefs(os.environ.get("PREFS_DB", "/data/prefs.sqlite"))
 
-# The single admin account + its sessions (see accounts.py). Bootstrapped in
-# lifespan; the account is what turns the write endpoints below from open to gated.
+# Accounts + sessions + one-time tokens (see accounts.py). The owner is bootstrapped
+# in lifespan; everyone else signs up.
 ACCOUNTS = accounts_mod.Accounts(ACCOUNTS_DB)
+
+_owner_cache: dict = {"id": None}
+
+
+def _owner_id() -> int | None:
+    """The owner's user id. Fixed once the owner exists, so it is read once."""
+    if _owner_cache["id"] is None:
+        _owner_cache["id"] = ACCOUNTS.owner_id()
+    return _owner_cache["id"]
+
+
+# Whose games a request sees (see libraries.py). The owner's library is the original
+# workbook + overlay; every other account gets its own folder under USERS_DIR.
+LIBS = libraries_mod.Libraries(
+    USERS_DIR,
+    libraries_mod.OwnerLibrary(store, EDITS, PREFS, enricher),
+    _owner_id, enricher=enricher, max_rows=USER_LIBRARY_MAX_ROWS)
+
+# Refusals for the endpoints a stranger can hammer (see throttle.py). Login is limited
+# per client AND per account name, so neither a spray across accounts nor a focused
+# guess at one gets far. Sign-ups also have a global ceiling, the last line if the
+# client address can be forged.
+_LOGIN_IP = Throttle(30, 15 * 60)
+_LOGIN_ID = Throttle(10, 15 * 60)
+_SIGNUP_IP = Throttle(5, 60 * 60)
+_SIGNUP_ALL = Throttle(60, 60 * 60)
+_MAIL_IP = Throttle(6, 60 * 60)
+_MAIL_TO = Throttle(3, 60 * 60)
+_SEARCH_USER = Throttle(40, 60)
+_IMPORT_USER = Throttle(12, 60 * 60)
+_RESEND_COOLDOWN = 60
+
+
+def _client_ip(request: Request) -> str:
+    """Best guess at the caller. Cloudflare's header first (the tunnel), then the hop
+    Traefik appended to X-Forwarded-For. Both arrive via a proxy we run, but either can
+    be forged on a path that skips it, which is why every limit has a second key."""
+    cf = request.headers.get("cf-connecting-ip")
+    if cf:
+        return cf.strip()
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "?"
+
+
+def _throttled(*checks) -> JSONResponse | None:
+    """Run (Throttle, key) pairs; a 429 with Retry-After for the first that refuses."""
+    for limiter, key in checks:
+        wait = limiter.hit(key)
+        if wait:
+            return JSONResponse({"error": "too many attempts, try again later"},
+                                status_code=429,
+                                headers={"Retry-After": str(int(wait) + 1)})
+    return None
+
+
+def signup_open() -> bool:
+    return SIGNUP_ENABLED and MAILER.configured
 
 
 # ---------- auth ----------
@@ -356,29 +457,75 @@ def current_user(request: Request) -> dict | None:
     return ACCOUNTS.resolve_session(request.cookies.get(SESSION_COOKIE))
 
 
-def require_admin(user: dict | None = Depends(current_user)) -> dict:
-    """Hard gate: 401 unless a valid session is present. There is one role, so a
-    live session IS admin."""
+def require_user(user: dict | None = Depends(current_user)) -> dict:
+    """Hard gate for anything that touches the caller's OWN library: any signed-in,
+    verified account."""
     if user is None:
         raise HTTPException(status_code=401, detail="authentication required")
+    if not user["verified"]:
+        raise HTTPException(status_code=403, detail="confirm your email first")
     return user
 
 
+def require_admin(user: dict | None = Depends(current_user)) -> dict:
+    """Hard gate for writes that change the site for everyone (a shared enrichment
+    mapping, the shelf's box art, the Dropbox refresh) and the owner's private
+    infrastructure (NAS, RomM, linked platform accounts)."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    if user["role"] != accounts_mod.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="admin only")
+    return user
+
+
+def is_owner(user: dict | None) -> bool:
+    """The owner's private reads (NAS paths, RomM links, platform history) are theirs
+    alone. Before sign-ups, 'signed in' meant this; now it has to be asked."""
+    return bool(user) and user["user_id"] == _owner_id()
+
+
+def library_for(user: dict | None = Depends(current_user)):
+    """Reads: your own library when signed in, the owner's showcase when not."""
+    return LIBS.for_user(user)
+
+
+def my_library(user: dict = Depends(require_user)):
+    """Writes: always the caller's own library."""
+    return LIBS.for_user(user)
+
+
+def _set_session(response: Response, user_id: int) -> None:
+    # Always a fresh token — no pre-auth token is ever elevated (fixation).
+    token = ACCOUNTS.create_session(user_id, ttl_days=SESSION_TTL_DAYS)
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_DAYS * 86400,
+                        httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/")
+
+
+def _err(message: str, status: int = 400, **extra) -> JSONResponse:
+    return JSONResponse({"error": message, **extra}, status_code=status)
+
+
 class Login(BaseModel):
-    username: str
+    username: str                 # a username or an email address
     password: str
 
 
 @app.post("/api/login")
-def api_login(body: Login, response: Response):
+def api_login(body: Login, request: Request, response: Response):
+    ident = (body.username or "").strip().lower()
+    stop = _throttled((_LOGIN_IP, _client_ip(request)), (_LOGIN_ID, ident))
+    if stop:
+        return stop
     uid = ACCOUNTS.verify_password(body.username, body.password)
     if uid is None:
-        raise HTTPException(status_code=401, detail="invalid credentials")
-    # Always a fresh token on login — no pre-auth token is ever elevated (fixation).
-    token = ACCOUNTS.create_session(uid, ttl_days=SESSION_TTL_DAYS)
-    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_DAYS * 86400,
-                        httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/")
-    return {"authenticated": True, "username": body.username}
+        return _err("invalid credentials", 401)
+    user = ACCOUNTS.get_user(uid)
+    if not user["verified"]:
+        # The right password, so saying why is no leak. The client offers a resend.
+        return _err("confirm your email first", 403, code="unverified")
+    _LOGIN_ID.reset(ident)
+    _set_session(response, uid)
+    return {"authenticated": True, "username": user["username"]}
 
 
 @app.post("/api/logout")
@@ -392,9 +539,137 @@ def api_logout(request: Request, response: Response):
 
 @app.get("/api/me")
 def api_me(user: dict | None = Depends(current_user)):
+    base = {"signupOpen": signup_open(), "mailEnabled": MAILER.configured}
     if user is None:
-        return {"authenticated": False, "username": None}
-    return {"authenticated": True, "username": user["username"]}
+        return {"authenticated": False, "username": None, **base}
+    lib = LIBS.for_user(user)
+    return {"authenticated": True, "username": user["username"], "email": user["email"],
+            "role": user["role"], "admin": user["role"] == accounts_mod.ROLE_ADMIN,
+            "owner": is_owner(user), "verified": user["verified"],
+            "library": lib.snapshot()["meta"]["library"]["kind"], **base}
+
+
+# ---------- sign-up, verification, recovery ----------
+class Signup(BaseModel):
+    username: str
+    email: str
+    password: str
+
+
+def _send_verification(uid: int) -> None:
+    user = ACCOUNTS.get_user(uid)
+    token = ACCOUNTS.issue_token(uid, accounts_mod.TOKEN_VERIFY)
+    MAILER.send_verification(user["email"], user["username"], token)
+
+
+@app.post("/api/signup")
+def api_signup(body: Signup, request: Request):
+    if not signup_open():
+        return _err("sign-ups aren't open yet", 403, code="closed")
+    stop = _throttled((_SIGNUP_IP, _client_ip(request)), (_SIGNUP_ALL, "*"))
+    if stop:
+        return stop
+    try:
+        uid = ACCOUNTS.create_user(body.username, body.email, body.password)
+    except accounts_mod.AccountError as exc:
+        return _err(str(exc))
+    try:
+        _send_verification(uid)
+    except mailer_mod.MailError:
+        # Roll back rather than leave an account nobody can verify, holding the name
+        # and the address so the retry fails as "taken" (Talaria learnt this one).
+        ACCOUNTS.delete_user(uid)
+        return _err("couldn't send the confirmation email, please try again shortly", 503)
+    return {"ok": True, "email": accounts_mod.normalize_email(body.email)}
+
+
+class TokenBody(BaseModel):
+    token: str
+
+
+@app.post("/api/verify")
+def api_verify(body: TokenBody, response: Response):
+    hit = ACCOUNTS.consume_token(body.token, accounts_mod.TOKEN_VERIFY)
+    if hit is None:
+        return _err("that link has expired or was already used", 400, code="bad_token")
+    uid, _ = hit
+    ACCOUNTS.mark_verified(uid)
+    _set_session(response, uid)            # following the link signs you in
+    return {"ok": True, "username": ACCOUNTS.get_user(uid)["username"]}
+
+
+@app.post("/api/verify/resend")
+def api_verify_resend(body: Login, request: Request):
+    """A fresh confirmation link. Takes the password, so this can't be used to point
+    mail at an address you don't control."""
+    if not MAILER.configured:
+        return _err("email isn't set up yet", 503)
+    ident = (body.username or "").strip().lower()
+    stop = _throttled((_LOGIN_IP, _client_ip(request)), (_LOGIN_ID, ident))
+    if stop:
+        return stop
+    uid = ACCOUNTS.verify_password(body.username, body.password)
+    if uid is None:
+        return _err("invalid credentials", 401)
+    user = ACCOUNTS.get_user(uid)
+    if user["verified"]:
+        return {"ok": True, "verified": True}
+    last = ACCOUNTS.last_token_at(uid, accounts_mod.TOKEN_VERIFY)
+    if last and (time.time() - last.timestamp()) < _RESEND_COOLDOWN:
+        return _err("a link was just sent, check your inbox", 429)
+    try:
+        _send_verification(uid)
+    except mailer_mod.MailError:
+        return _err("couldn't send the email, please try again shortly", 503)
+    return {"ok": True}
+
+
+class Forgot(BaseModel):
+    email: str
+
+
+@app.post("/api/password/forgot")
+def api_password_forgot(body: Forgot, request: Request):
+    """Mail a reset link. Answers the same whether or not the address has an account."""
+    if not MAILER.configured:
+        return _err("email isn't set up yet, so passwords can't be reset", 503)
+    email = accounts_mod.normalize_email(body.email)
+    stop = _throttled((_MAIL_IP, _client_ip(request)), (_MAIL_TO, email))
+    if stop:
+        return stop
+    user = ACCOUNTS.find_by_email(email)
+    if user:
+        last = ACCOUNTS.last_token_at(user["user_id"], accounts_mod.TOKEN_RESET)
+        if not last or (time.time() - last.timestamp()) >= _RESEND_COOLDOWN:
+            token = ACCOUNTS.issue_token(user["user_id"], accounts_mod.TOKEN_RESET)
+            try:
+                MAILER.send_reset(user["email"], user["username"], token)
+            except mailer_mod.MailError:
+                # Same answer either way: a failure here must not confirm the account.
+                pass
+    return {"ok": True}
+
+
+class Reset(BaseModel):
+    token: str
+    password: str
+
+
+@app.post("/api/password/reset")
+def api_password_reset(body: Reset, response: Response):
+    try:
+        accounts_mod.check_password(body.password)
+    except accounts_mod.AccountError as exc:
+        return _err(str(exc))
+    hit = ACCOUNTS.consume_token(body.token, accounts_mod.TOKEN_RESET)
+    if hit is None:
+        return _err("that link has expired or was already used", 400, code="bad_token")
+    uid, _ = hit
+    ACCOUNTS.set_password(uid, body.password)
+    ACCOUNTS.mark_verified(uid)            # they just proved they hold the inbox
+    ACCOUNTS.revoke_user_sessions(uid)     # whoever else was signed in, isn't
+    _set_session(response, uid)
+    return {"ok": True, "username": ACCOUNTS.get_user(uid)["username"]}
 
 
 class PwChange(BaseModel):
@@ -404,44 +679,176 @@ class PwChange(BaseModel):
 
 @app.post("/api/account/password")
 def api_change_password(body: PwChange, request: Request,
-                        user: dict = Depends(require_admin)):
+                        user: dict = Depends(require_user)):
     if ACCOUNTS.verify_password(user["username"], body.current_password) is None:
         raise HTTPException(status_code=403, detail="current password is wrong")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=400, detail="password must be at least 8 characters")
-    ACCOUNTS.set_password(user["user_id"], body.new_password)
+    try:
+        ACCOUNTS.set_password(user["user_id"], body.new_password)
+    except accounts_mod.AccountError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     # Keep this session, drop every other — a password change locks out other devices.
     ACCOUNTS.revoke_user_sessions(user["user_id"], keep=request.cookies.get(SESSION_COOKIE))
     return {"ok": True}
 
 
+class EmailChange(BaseModel):
+    password: str
+    email: str
+
+
+@app.post("/api/account/email")
+def api_change_email(body: EmailChange, request: Request, user: dict = Depends(require_user)):
+    """Send a confirmation link to the NEW address; the old one stays until it's used."""
+    if not MAILER.configured:
+        return _err("email isn't set up yet", 503)
+    stop = _throttled((_MAIL_IP, _client_ip(request)), (_MAIL_TO, f"u{user['user_id']}"))
+    if stop:
+        return stop
+    if ACCOUNTS.verify_password(user["username"], body.password) is None:
+        return _err("your password is wrong", 403)
+    email = accounts_mod.normalize_email(body.email)
+    try:
+        accounts_mod.check_email(email)
+    except accounts_mod.AccountError as exc:
+        return _err(str(exc))
+    other = ACCOUNTS.find_by_email(email)
+    if other and other["user_id"] != user["user_id"]:
+        return _err("an account with that email already exists")
+    token = ACCOUNTS.issue_token(user["user_id"], accounts_mod.TOKEN_EMAIL, {"email": email})
+    try:
+        MAILER.send_email_change(email, user["username"], token)
+    except mailer_mod.MailError:
+        return _err("couldn't send the email, please try again shortly", 503)
+    return {"ok": True, "email": email}
+
+
+@app.post("/api/account/email/confirm")
+def api_confirm_email(body: TokenBody):
+    hit = ACCOUNTS.consume_token(body.token, accounts_mod.TOKEN_EMAIL)
+    if hit is None or not (hit[1] or {}).get("email"):
+        return _err("that link has expired or was already used", 400, code="bad_token")
+    uid, payload = hit
+    try:
+        ACCOUNTS.set_email(uid, payload["email"])
+    except accounts_mod.AccountError as exc:
+        return _err(str(exc))
+    return {"ok": True, "email": payload["email"]}
+
+
+class DeleteAccount(BaseModel):
+    password: str
+
+
+@app.post("/api/account/delete")
+def api_delete_account(body: DeleteAccount, response: Response,
+                       user: dict = Depends(require_user)):
+    """Delete the account and its whole library. Enrichment it caused stays: that cache
+    is about games, not people."""
+    if is_owner(user):
+        return _err("the owner account can't be deleted from the web")
+    if ACCOUNTS.verify_password(user["username"], body.password) is None:
+        return _err("your password is wrong", 403)
+    LIBS.delete(user["user_id"])
+    ACCOUNTS.delete_user(user["user_id"])
+    _invalidate_library_caches(f"u{user['user_id']}")
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@app.get("/api/account/export")
+def api_account_export(user: dict = Depends(require_user), lib=Depends(my_library)):
+    """Everything this account holds, as one JSON download."""
+    if lib.is_owner:
+        body = {"addedRows": lib.edits.added_rows(), "pending": lib.edits.pending(),
+                "prefs": lib.prefs.get_all()}
+    else:
+        body = lib.export()
+    body["account"] = {k: user[k] for k in ("username", "email", "created_at")}
+    return JSONResponse(body, headers={
+        "Content-Disposition": f'attachment; filename="{user["username"]}-export.json"',
+        "Cache-Control": "private, no-store"})
+
+
+# ---------- importing a library ----------
+@app.post("/api/library/workbook")
+async def api_library_workbook(request: Request, user: dict = Depends(require_user)):
+    """Replace your library's base with a workbook in the owner's column layout. The raw
+    .xlsx bytes are the body. Games you added from the web stay on top of it."""
+    lib = LIBS.for_user(user)
+    if lib.is_owner:
+        return _err("the owner's library is the Dropbox workbook")
+    stop = _throttled((_IMPORT_USER, user["user_id"]))
+    if stop:
+        return stop
+    raw = await request.body()
+    try:
+        out = await run_in_threadpool(lib.import_workbook, raw)
+    except libraries_mod.LibraryError as exc:
+        return _err(str(exc))
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, **out}
+
+
+@app.delete("/api/library/workbook")
+def api_library_workbook_delete(lib=Depends(my_library)):
+    if lib.is_owner:
+        return _err("the owner's library is the Dropbox workbook")
+    removed = lib.remove_workbook()
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, "removed": removed}
+
+
+@app.post("/api/library/csv")
+async def api_library_csv(request: Request, user: dict = Depends(require_user)):
+    """Add games from a CSV (the raw text is the body). Title and Platform are required;
+    see libraries.csv_rows for every column it understands."""
+    lib = LIBS.for_user(user)
+    if lib.is_owner:
+        return _err("add to the owner's library through the workbook")
+    stop = _throttled((_IMPORT_USER, user["user_id"]))
+    if stop:
+        return stop
+    raw = await request.body()
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    try:
+        out = await run_in_threadpool(lib.import_csv, text)
+    except libraries_mod.LibraryError as exc:
+        return _err(str(exc))
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, **out}
+
+
 @app.get("/api/prefs")
 def api_prefs_get(user: dict | None = Depends(current_user)):
-    # The prefs (saved views, challenges, the picross streak) are the admin's own —
-    # hide them from the public so an anonymous browser keeps its local-only copy.
+    # Prefs (saved views, challenges, streaks) belong to the signed-in account. The
+    # public gets nothing, so an anonymous browser keeps its local-only copy.
     # revs: each key's revision, for clients that write back with If-Match (extras.js).
-    if not user:
+    if not user or not user["verified"]:
         return {"prefs": {}, "revs": {}}
-    prefs, revs = PREFS.get_all_with_revs()
+    prefs, revs = LIBS.for_user(user).prefs.get_all_with_revs()
     return {"prefs": prefs, "revs": revs}
 
 
 @app.get("/api/prefs/{key}")
-def api_pref_get(key: str, user: dict = Depends(require_admin)):
+def api_pref_get(key: str, lib=Depends(my_library)):
     """One pref with its revision, for clients that sync an object and need to know which
     copy they last saw (events.js). Cheaper than /api/prefs, which ships every key."""
     try:
-        value, rev = PREFS.get(key)
+        value, rev = lib.prefs.get(key)
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     return {"value": value, "rev": rev}
 
 
 @app.put("/api/prefs/{key}")
-async def api_prefs_put(key: str, request: Request, user: dict = Depends(require_admin)):
+async def api_prefs_put(key: str, request: Request, user: dict = Depends(require_user)):
     # If-Match carries the rev the client last synced. Absent, the write is unconditional
     # (the array-shaped prefs in extras.js); present and stale, it is refused with 409 and
     # the server's current copy, which the client merges and sends again.
+    prefs = LIBS.for_user(user).prefs
     expected = None
     tag = (request.headers.get("if-match") or "").strip()
     if tag:
@@ -454,7 +861,7 @@ async def api_prefs_put(key: str, request: Request, user: dict = Depends(require
     except Exception:
         return JSONResponse({"error": "body must be JSON"}, status_code=400)
     try:
-        rev = PREFS.put(key, value, expected_rev=expected)
+        rev = prefs.put(key, value, expected_rev=expected)
     except prefs_mod.PrefConflict as c:
         return JSONResponse({"error": "conflict", "value": c.value, "rev": c.rev}, status_code=409)
     except ValueError as e:
@@ -463,9 +870,10 @@ async def api_prefs_put(key: str, request: Request, user: dict = Depends(require
 
 
 # ---------- writes from the web (staged edits) ----------
-# See edits.py. Everything here is admin-only and lands in SQLite, never in the
-# workbook: the sheet stays the source of truth and these are an overlay on top of
-# it, retired automatically once the spreadsheet catches up.
+# See edits.py. Every write lands in the CALLER's library (libraries.py), never in a
+# workbook. For the owner the sheet stays the source of truth and these are an overlay
+# retired once the spreadsheet catches up; for everyone else the overlay IS the
+# library, apart from an optional imported workbook underneath it.
 
 class FieldEdit(BaseModel):
     key: str                      # the row's match key
@@ -474,27 +882,22 @@ class FieldEdit(BaseModel):
     sheet: str = "games"
 
 
-def _live_data():
-    """The dataset being served right now, or None before the first load."""
-    return store.snapshot()["data"]
-
-
-def _write_through(data):
+def _write_through(lib, data):
     """Re-overlay onto the live dataset so a write is visible before the next poll.
 
     retire=False: these rows already carry the overlay, so they cannot be used to
     judge whether the spreadsheet has caught up (see Edits.apply).
     """
     try:
-        EDITS.apply(data, retire=False)
+        lib.edits.apply(data, retire=False)
     except Exception as exc:
         logging.getLogger("gamedex.edits").warning("write-through failed: %s", exc)
 
 
 @app.get("/api/edits")
-def api_edits_list(user: dict = Depends(require_admin)):
+def api_edits_list(lib=Depends(my_library)):
     """Everything staged, for the reconciliation screen."""
-    pending = EDITS.pending()
+    pending = lib.edits.pending()
     # Pending rows only persist the IGDB id and sheet cells. Resolve the canonical
     # website URL from the already-cached pinned match so the browser never has to
     # guess IGDB's slug from a title.
@@ -505,18 +908,18 @@ def api_edits_list(user: dict = Depends(require_admin)):
             url = (items.get(added.get("matchKey")) or {}).get("url")
             if url:
                 added["igdbUrl"] = url
-    return {"counts": EDITS.counts(), **pending}
+    return {"counts": lib.edits.counts(), **pending}
 
 
 @app.post("/api/edits")
-def api_edit_field(body: FieldEdit, user: dict = Depends(require_admin)):
+def api_edit_field(body: FieldEdit, lib=Depends(my_library)):
     """Stage one cell change — the quick-log verbs in the drawer.
 
     The pre-edit value is read off the live dataset here rather than trusted from
     the browser: it is what retirement and conflict detection are judged against,
     so a stale tab must not be able to set it.
     """
-    data = _live_data()
+    data = lib.data()
     if not data:
         return JSONResponse({"error": "the sheet hasn't loaded yet"}, status_code=503)
     rows = edits_mod.find_rows(data, body.sheet, body.key)
@@ -529,33 +932,35 @@ def api_edit_field(body: FieldEdit, user: dict = Depends(require_admin)):
             # workbook) — change its staged cells in place instead of staging an edit
             # against a sheet row that isn't there.
             row_id = rows[0]["_rowId"]
-            staged = EDITS.update_added(row_id, {body.column: body.value})
+            staged = lib.edits.update_added(row_id, {body.column: body.value})
             value = staged["fields"].get(body.column)
             # The injected row is rebuilt from its stored cells, not patched by the
             # overlay pass below — without this the change would only appear on the
             # next poll (and only in THIS browser meanwhile).
-            EDITS.rewrite_injected(data, row_id, staged["fields"])
+            lib.edits.rewrite_injected(data, row_id, staged["fields"])
         else:
-            value = EDITS.stage_field(body.sheet, body.key, body.column,
+            value = lib.edits.stage_field(body.sheet, body.key, body.column,
                                       body.value, real[0].get(body.column))
     except edits_mod.EditError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    _write_through(data)
+    _write_through(lib, data)
+    _invalidate_library_caches(lib.key)
     # `rows` > 1 means two sheet rows share a match key, so the edit went to both.
     # Say so rather than letting it look like a single-row write.
     return {"ok": True, "value": value, "rows": max(len(real), 1),
-            "counts": EDITS.counts()}
+            "counts": lib.edits.counts()}
 
 
 @app.delete("/api/edits")
 def api_edit_drop(key: str, column: str, sheet: str = "games",
-                  user: dict = Depends(require_admin)):
+                  lib=Depends(my_library)):
     """Discard a staged edit and put the spreadsheet's own value back on screen."""
-    res = EDITS.drop_field(sheet, key, column)
-    data = _live_data()
+    res = lib.edits.drop_field(sheet, key, column)
+    data = lib.data()
     if data and res["dropped"] and res["state"] == "pending":
-        EDITS.restore(data, sheet, key, column, res["base"])
-    return {"ok": True, **res, "counts": EDITS.counts()}
+        lib.edits.restore(data, sheet, key, column, res["base"])
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, **res, "counts": lib.edits.counts()}
 
 
 class AddGame(BaseModel):
@@ -566,7 +971,7 @@ class AddGame(BaseModel):
 
 
 @app.get("/api/igdb/search")
-def api_igdb_search(q: str, user: dict = Depends(require_admin)):
+def api_igdb_search(q: str, user: dict = Depends(require_user)):
     """IGDB candidates for a title, each with the sheet cells it would fill in.
 
     This is the half of "add a game" that stops you typing metadata the internet
@@ -580,6 +985,10 @@ def api_igdb_search(q: str, user: dict = Depends(require_admin)):
     q = (q or "").strip()
     if len(q) < 2:
         return {"query": q, "results": []}
+    # Every search spends the IGDB rate limit the enrichment workers live on.
+    stop = _throttled((_SEARCH_USER, user["user_id"]))
+    if stop:
+        return stop
     try:
         candidates = _igdb.search_candidates(q)
     except Exception as exc:
@@ -605,7 +1014,7 @@ def api_igdb_search(q: str, user: dict = Depends(require_admin)):
 
 
 @app.post("/api/games")
-def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
+def api_add_game(body: AddGame, user: dict = Depends(require_user)):
     """Add a game to the collection: IGDB supplies the metadata, you supply the
     columns only you know, and every other provider matches itself afterwards.
 
@@ -614,7 +1023,8 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     settled by hand once. Then the row is handed to the enricher like any other,
     and HLTB, Metacritic, prices, PCGamingWiki and the rest fan out from it.
     """
-    data = _live_data()
+    lib = LIBS.for_user(user)
+    data = lib.data()
     if not data:
         return JSONResponse({"error": "the sheet hasn't loaded yet"}, status_code=503)
     record = None
@@ -636,7 +1046,7 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     fields = {**edits_mod.fields_from_igdb(record or {}, body.platform),
               **submitted, "platform": body.platform}
     try:
-        key = EDITS.key_for_fields(body.sheet, fields)
+        key = lib.edits.key_for_fields(body.sheet, fields)
     except edits_mod.EditError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     if not key:
@@ -650,60 +1060,66 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     clash = edits_mod.find_rows(data, body.sheet, key)
     if clash:
         return JSONResponse(
-            {"error": "that copy is already in the collection — add a second copy in "
-                      "the spreadsheet, where the rows can be told apart",
+            {"error": ("that copy is already in the collection — add a second copy in "
+                       "the spreadsheet, where the rows can be told apart") if lib.is_owner
+                      else "that copy (same title, platform and year) is already in your library",
              "matchKey": key,
              "existing": {k: v for k, v in clash[0].items() if not k.startswith("_")}},
             status_code=409)
     try:
-        staged = EDITS.add_row(body.sheet, fields, body.igdbId)
+        staged = lib.edits.add_row(body.sheet, fields, body.igdbId)
     except edits_mod.EditError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
-    _write_through(data)
+    _write_through(lib, data)
+    _invalidate_library_caches(lib.key)
     matched = False
     if enricher:
         # sweep=False: this is one new row, not a fresh workbook — the fallback's
         # no_match clear-out would re-crawl the whole unmatched tail.
-        enricher.reindex(data, sweep=False)    # stamps `_k`, registers it in key_meta
-        pin_key, _ = EDITS.igdb_pin_for(staged["rowId"])
-        if pin_key and record:
+        lib.reindex()                          # stamps `_k`, registers it in key_meta
+        pin_key, _ = lib.edits.igdb_pin_for(staged["rowId"])
+        # The pin is SHARED: enrichment is keyed by match key, not by account. The admin
+        # may overwrite one; anyone else only fills a key nobody has matched yet, so a
+        # user can't repoint a game in somebody else's library.
+        may_pin = user["role"] == accounts_mod.ROLE_ADMIN or not enricher.is_matched(pin_key)
+        if pin_key and record and may_pin:
             enricher.set_override(pin_key, record)   # the game YOU chose, pinned manual
             matched = True
         if pin_key:
             enricher.request([pin_key])        # …and every other provider from there
     return {"ok": True, "rowId": staged["rowId"], "matchKey": key,
-            "fields": staged["fields"], "igdbPinned": matched, "counts": EDITS.counts()}
+            "fields": staged["fields"], "igdbPinned": matched, "counts": lib.edits.counts()}
 
 
 @app.patch("/api/games/{row_id}")
-def api_update_staged(row_id: str, body: dict, user: dict = Depends(require_admin)):
+def api_update_staged(row_id: str, body: dict, lib=Depends(my_library)):
     """Change the cells of a row that only exists in the overlay."""
     try:
-        staged = EDITS.update_added(row_id, body or {})
+        staged = lib.edits.update_added(row_id, body or {})
     except edits_mod.EditError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    data = _live_data()
+    data = lib.data()
     if data:
         # The injected row is already in the live dataset; rewrite its cells there
         # rather than waiting for a re-parse to rebuild it.
-        EDITS.rewrite_injected(data, row_id, staged["fields"])
-        if enricher:
-            enricher.reindex(data, sweep=False)   # the title or platform may have moved
-    return {"ok": True, **staged, "counts": EDITS.counts()}
+        lib.edits.rewrite_injected(data, row_id, staged["fields"])
+        lib.reindex()                          # the title or platform may have moved
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, **staged, "counts": lib.edits.counts()}
 
 
 @app.delete("/api/games/{row_id}")
-def api_delete_staged(row_id: str, user: dict = Depends(require_admin)):
+def api_delete_staged(row_id: str, lib=Depends(my_library)):
     """Discard a staged row. Only ever removes a row the web added — a real
     spreadsheet row cannot be deleted from here."""
-    gone = EDITS.delete_added(row_id)
-    data = _live_data()
+    gone = lib.edits.delete_added(row_id)
+    data = lib.data()
     if data and gone:
-        EDITS.remove_injected(data, row_id)
-        if enricher:
-            enricher.reindex(data, sweep=False)
-    return {"ok": True, "deleted": gone, "counts": EDITS.counts()}
+        lib.edits.remove_injected(data, row_id)
+        lib.reindex()
+    _invalidate_library_caches(lib.key)
+    return {"ok": True, "deleted": gone, "counts": lib.edits.counts()}
 
 
 # ---------- the NAS ----------
@@ -730,7 +1146,7 @@ def api_nas(user: dict | None = Depends(current_user)):
     """{match_key: {system, file, size}} plus the platforms we refuse to answer for.
     Admin-only: it leaks NAS file paths and sizes, so the public gets the empty shape
     (which the frontend reads as "no index" — the section and facet just don't render)."""
-    if user is None:
+    if not is_owner(user):
         return {"generatedAt": 0, "unindexed": [], "games": {}}
     return _nas
 
@@ -769,7 +1185,7 @@ def api_romm(user: dict | None = Depends(current_user)):
     a Console Mode link on desktop, or the ROM page on mobile. Empty (not an
     error) when RomM is off. Admin-only: the public gets the "off" shape, so the
     Play buttons simply never appear for them."""
-    if user is None or not ROMM.enabled:
+    if not is_owner(user) or not ROMM.enabled:
         return {"enabled": False, "roms": {}}
     return ROMM.snapshot()
 
@@ -895,7 +1311,7 @@ def api_mine_all(user: dict | None = Depends(current_user)):
     the launch button. This is the account owner's own history (hours,
     achievements, ownership), so it's hidden from the public — an anonymous
     browser gets the disabled shell and shows none of it."""
-    if user is None:
+    if not is_owner(user):
         return {"enabled": False, "items": {}}
     return {"enabled": bool(PLATDB.accounts()), "items": PLATDB.mine_light()}
 
@@ -904,7 +1320,7 @@ def api_mine_all(user: dict | None = Depends(current_user)):
 def api_mine_detail(key: str, user: dict | None = Depends(current_user)):
     """Everything personal about one game, per provider: the full achievement
     list, the screenshots, the review. Owner-only, like /api/mine/all."""
-    if user is None:
+    if not is_owner(user):
         return {"enabled": False, "items": {}}
     out = {}
     for p in platformdb_mod.PROVIDERS:
@@ -928,7 +1344,7 @@ def api_shot(provider: str, id: str, user: dict | None = Depends(current_user)):
     """One personal screenshot, served from the PVC. The path comes off the DB
     row, never the query, so this can't be steered outside SHOTS_DIR. Owner-only —
     these are the account owner's own captures, so the public gets a 404."""
-    if user is None:
+    if not is_owner(user):
         return JSONResponse({"error": "not found"}, status_code=404)
     row = PLATDB.shot_row(provider, id)
     if row is None:
@@ -1015,7 +1431,7 @@ def api_wishlist(user: dict | None = Depends(current_user)):
     client-side — the browser already has them. This is the account owner's own
     platform wishlist (Steam/PSN/…), so it's owner-only — the public gets the
     disabled shell and the merged sheet builds from its own Wishlisted rows."""
-    if user is None:
+    if not is_owner(user):
         return {"enabled": False, "items": []}
     return {"enabled": bool(PLATDB.accounts()), "items": PLATDB.wishlist_all()}
 
@@ -1148,12 +1564,12 @@ GR = gr_mod.GameRankings()
 
 
 @app.get("/api/shelf")
-def api_shelf():
+def api_shelf(lib=Depends(library_for)):
     """The games you can physically pick up. Digital games are not objects and do not
-    go on a shelf."""
-    if not store.ready:
+    go on a shelf. The rows are the caller's; the box art is shared."""
+    if not lib.ready:
         return JSONResponse(status_code=503, content={"status": "loading", "games": []})
-    snap = store.snapshot()
+    snap = lib.snapshot()
     enr = enricher.get_all_light() if enricher else {}
     rows = SHELF.rows(snap["data"]["games"]["rows"], enr)
     return {"games": rows, "wraps": sum(1 for r in rows if r["src"] == "wrap")}
@@ -1249,12 +1665,12 @@ async def api_shelf_upload(request: Request, key: str, kind: str = "wrap", rotat
 
 
 @app.get("/api/gamerankings")
-def api_gamerankings():
+def api_gamerankings(lib=Depends(library_for)):
     """{matchKey: {score, n, url}} — the frozen GameRankings archive, joined to the sheet
     on (title, platform). A fallback critic score for games Metacritic never rated."""
     if not GR.enabled:
         return {}
-    data = store.snapshot()["data"]
+    data = lib.data() or {}
     rows = list(data.get("games", {}).get("rows", [])) + list(data.get("completed", {}).get("rows", []))
     return GR.for_rows(rows)
 
@@ -1574,20 +1990,45 @@ def health():
 # Rows change with the workbook or staged edits; metadata changes during backfills.
 # Cache the compressed row prefix and a copyable compressor state. Finish a copy
 # with current metadata, producing one standard gzip stream without recompressing rows.
-_data_cache: dict = {"ver": None, "rows_key": None, "ts": 0.0, "body": None, "etag": None}
-_data_rows_cache: dict = {"key": None, "body": None, "compressor": None}
-_data_response_lock = threading.Lock()
+# One cache per library, bounded: the owner's is the big one (~8 MB of JSON), and an
+# account that hasn't asked lately can rebuild its own on the next request.
 _DATA_TTL = 20.0
+_DATA_CACHE_MAX = 32
+_data_caches: "OrderedDict[str, dict]" = OrderedDict()
+_data_response_lock = threading.Lock()
+
+
+def _data_cache_for(key: str) -> dict:
+    c = _data_caches.get(key)
+    if c is None:
+        c = {"ver": None, "rows_key": None, "ts": 0.0, "body": None, "etag": None,
+             "rows": {"key": None, "body": None, "compressor": None}}
+        _data_caches[key] = c
+        while len(_data_caches) > _DATA_CACHE_MAX:
+            _data_caches.popitem(last=False)
+    else:
+        _data_caches.move_to_end(key)
+    return c
+
+
+def _invalidate_library_caches(key: str) -> None:
+    """Forget a library's memoized responses after a write that the cache keys can't see
+    (an import replaces the base; an account deletion removes it)."""
+    with _data_response_lock:
+        _data_caches.pop(key, None)
+    _recs.pop(key, None)
 
 
 @app.get("/api/data")
-def data(request: Request):
+def data(request: Request, user: dict | None = Depends(current_user)):
+    lib = LIBS.for_user(user)
     with _data_response_lock:
-        snap = store.snapshot()
-        if not store.ready:
+        snap = lib.snapshot()
+        if not lib.ready:
             return JSONResponse(
                 status_code=503,
                 content={"status": "loading", "meta": snap["meta"], "sheets": {}},
+                headers={"Cache-Control": "private, no-cache", "Vary": "Cookie"},
             )
         ver = (
             snap["meta"].get("sourceHash"),
@@ -1598,10 +2039,11 @@ def data(request: Request):
         # own leg of the key — and it bypasses the TTL rather than riding it. The TTL is
         # there to stop a running backfill re-serialising 8 MB per request; an edit you
         # just made is not a statistic, and waiting 20s to see it is a bug.
-        edver = EDITS.version()
+        edver = lib.edits.version()
         rows_key = (ver[0], edver, id(snap["data"]))
         now = time.monotonic()
-        c = _data_cache
+        c = _data_cache_for(lib.key)
+        rc = c["rows"]
         if (c["body"] is not None and c["rows_key"] == rows_key
                 and (c["ver"] == ver or now - c["ts"] < _DATA_TTL)):
             body, etag = c["body"], c["etag"]
@@ -1614,34 +2056,41 @@ def data(request: Request):
             # defeating the point of the cache key.
             meta["catalogue"] = catalogue.stats() if catalogue else {"enabled": False}
             # Rides along so the nav badge knows its unseen-alert count without a second
-            # request — same reasoning as the catalogue generation above.
-            meta["translations"] = translations.stats() if translations else {"enabled": False}
+            # request — same reasoning as the catalogue generation above. The alerts are
+            # the owner's (see api_translations), so nobody else gets a badge for them.
+            tstats = translations.stats() if translations else {"enabled": False}
+            if translations and not lib.is_owner:
+                tstats = dict(tstats, alerts=0, unseen=0)
+            meta["translations"] = tstats
             # How much of what you're looking at hasn't been keyed into the spreadsheet
             # yet — the badge on the pending-edits screen, and the public's "0".
-            meta["edits"] = EDITS.counts()
-            if _data_rows_cache["key"] != rows_key:
+            meta["edits"] = lib.edits.counts()
+            if rc["key"] != rows_key:
                 rows_json = json.dumps(snap["data"], separators=(",", ":"), ensure_ascii=False,
                                        allow_nan=False, default=str).encode("utf-8")
                 compressor = zlib.compressobj(level=6, wbits=31)
                 rows_body = compressor.compress(b'{"sheets":' + rows_json)
-                _data_rows_cache.update(key=rows_key, body=rows_body, compressor=compressor)
+                rc.update(key=rows_key, body=rows_body, compressor=compressor)
             meta_json = json.dumps(meta, separators=(",", ":"), ensure_ascii=False,
                                    allow_nan=False, default=str).encode("utf-8")
-            compressor = _data_rows_cache["compressor"].copy()
-            body = (_data_rows_cache["body"]
+            compressor = rc["compressor"].copy()
+            body = (rc["body"]
                     + compressor.compress(b',"meta":' + meta_json + b'}') + compressor.flush())
             etag = '"d-%s"' % hashlib.sha256(body).hexdigest()
             c.update(ver=ver, rows_key=rows_key, ts=now, body=body, etag=etag)
+        # The body depends on who is asking, so no shared cache may keep it, and a browser
+        # must not answer one account's request with another's copy.
+        headers = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Cookie"}
         # A repeat visit re-downloaded all 1.2 MB of this for want of five lines. The sheet
         # changes when the spreadsheet does — minutes to days apart — so the common case is a
         # 304 and no body at all.
         if request.headers.get("if-none-match") == etag:
-            return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+            return Response(status_code=304, headers=headers)
         # Pre-gzipped: declare it so the gzip middleware leaves it alone and the browser inflates
         # it transparently (every browser sends Accept-Encoding: gzip).
         return Response(content=body, media_type="application/json",
                         headers={"Content-Encoding": "gzip", "Content-Length": str(len(body)),
-                                 "ETag": etag, "Cache-Control": "no-cache"})
+                                 **headers})
 
 
 class KeyBatch(BaseModel):
@@ -1877,32 +2326,37 @@ def enrichment_override(body: Override, user: dict = Depends(require_admin)):
     return {"status": "matched", "source": src, "record": record}
 
 
-# Cached against the workbook hash: the answer only changes when the sheet does
-# (or when enrichment fills in more similar-games lists, which the count catches, or when
-# a new crawl brings in games the catalogue arm could vote for).
-_recs = {"hash": None, "matched": -1, "gen": -1, "data": None}
+# Cached per library against its source hash and edit version: the answer only changes
+# when the library does (or when enrichment fills in more similar-games lists, which the
+# count catches, or when a new crawl brings in games the catalogue arm could vote for).
+# Bounded, because every account has one.
+_recs: dict = {}
+_RECS_MAX = 64
 
 
 @app.get("/api/recommendations")
-def recommendations():
+def recommendations(lib=Depends(library_for)):
     """"Because you liked …" — see recommend.py. Two lists: `items` are games already in
     the backlog, `catalogue` are games that aren't on the sheet at all."""
-    if not enricher or not store.ready:
+    if not enricher or not lib.ready:
         return {"enabled": False, "items": []}
-    snap = store.snapshot()
-    src_hash = snap["meta"].get("sourceHash")
+    snap = lib.snapshot()
+    src_hash = (snap["meta"].get("sourceHash"), lib.edits.version())
     matched = enricher.stats().get("matched", 0)
     gen = catalogue.generation if catalogue else 0
-    if _recs["data"] and _recs["hash"] == src_hash and _recs["matched"] == matched \
-            and _recs["gen"] == gen:
-        return {"enabled": True, **_recs["data"]}
+    hit = _recs.get(lib.key)
+    if hit and hit["hash"] == src_hash and hit["matched"] == matched and hit["gen"] == gen:
+        return {"enabled": True, **hit["data"]}
     data = recommend.build(
         snap["data"].get("games", {}).get("rows", []),
         enricher.all_records(),
         enricher.normalize,
         catalogue=(catalogue.names() if catalogue and gen else None),
     )
-    _recs.update({"hash": src_hash, "matched": matched, "gen": gen, "data": data})
+    _recs.pop(lib.key, None)
+    while len(_recs) >= _RECS_MAX:
+        _recs.pop(next(iter(_recs)))
+    _recs[lib.key] = {"hash": src_hash, "matched": matched, "gen": gen, "data": data}
     return {"enabled": True, **data}
 
 
@@ -1913,10 +2367,19 @@ _tw_cache = {"hash": None, "polled": None, "data": None}
 
 
 @app.get("/api/translations")
-def api_translations():
-    """Newly English-translated games. `alerts` are the ones you already own."""
+def api_translations(user: dict | None = Depends(current_user)):
+    """Newly English-translated games. `alerts` are the ones the owner already owns: the
+    watcher cross-references the owner's workbook, so other accounts get the feed alone."""
     if not translations:
         return {"enabled": False, "items": [], "alerts": []}
+    if user is not None and not is_owner(user):
+        # The owner's alerts are releases too; fold them into the feed, minus the link
+        # to the owner's row.
+        full = api_translations(None)
+        moved = [{k: v for k, v in a.items() if k != "game"} for a in full.get("alerts", [])]
+        counts = dict(full.get("counts") or {}, alerts=0, unseen=0)
+        return {**full, "alerts": [], "items": moved + list(full.get("items", [])),
+                "counts": counts}
     src_hash = store.snapshot()["meta"].get("sourceHash") if store.ready else None
     polled = translations._kv_int("polled_at", 0)
     if _tw_cache["data"] and _tw_cache["hash"] == src_hash and _tw_cache["polled"] == polled:
@@ -1994,9 +2457,10 @@ def api_catalogue(response: Response):
 
 
 @app.get("/api/value-history")
-def value_history():
-    """Daily snapshots of the collection's total value (see enrich.snapshot_value)."""
-    if not enricher:
+def value_history(user: dict | None = Depends(current_user)):
+    """Daily snapshots of the owner's collection value (see enrich.snapshot_value). Other
+    accounts' libraries have no history yet, so they get the disabled shape."""
+    if not enricher or (user is not None and not is_owner(user)):
         return {"enabled": False, "history": []}
     return {"enabled": True, "history": enricher.value_history()}
 
@@ -2096,7 +2560,8 @@ class RevalidatingStatic(StaticFiles):
         # gallery (including its script), even after a successful admin request.
         gallery = path in {"components.html", "components-gallery.js",
                            "components-gallery.css", "components-catalog.js"}
-        if gallery and current_user(Request(scope)) is None:
+        viewer = current_user(Request(scope)) if gallery else None
+        if gallery and (viewer is None or viewer["role"] != accounts_mod.ROLE_ADMIN):
             return JSONResponse({"detail": "authentication required"}, status_code=401,
                                 headers={"Cache-Control": "private, no-store", "Vary": "Cookie"})
         if path == "components.html" and Request(scope).query_params.get("embedded") != "1":

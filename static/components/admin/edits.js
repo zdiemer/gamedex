@@ -7,7 +7,7 @@
 // Grouped cards have no single row to write to, and a wishlist/recommendation row
 // isn't in the collection at all.
 function editsQuickHtml(row) {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return "";
+  if (typeof IS_USER === "undefined" || !IS_USER) return "";
   if (!row || !row._k || row._collection || row._wlOnly) return "";
   if ((drawerSheet || "games") !== "games") return "";
   // A grouped card is several platform copies under one title, and a cell belongs to
@@ -48,9 +48,12 @@ function editsQuickHtml(row) {
         </div>
         <span class="ql-dates muted">${[["Started", row.dateStarted], ["Finished", row.dateCompleted]]
           .filter(([, v]) => v).map(([l, v]) => `${l} ${esc(fmtDate(v))}`).join(" · ")}</span></div>
-      ${row._rowId ? `<div class="ql-note muted">This game was added here and isn’t in the
+      ${row._rowId ? (IS_ADMIN
+        ? `<div class="ql-note muted">This game was added here and isn’t in the
         spreadsheet yet — ${icon("i-edit", 11)} its cells live in the overlay.
-        <button class="linkbtn danger" data-ql-unadd="${esc(row._rowId)}">Discard it</button></div>` : ""}
+        <button class="linkbtn danger" data-ql-unadd="${esc(row._rowId)}">Discard it</button></div>`
+        : `<div class="ql-note muted">Added to your library here.
+        <button class="linkbtn danger" data-ql-unadd="${esc(row._rowId)}">Remove it</button></div>`) : ""}
     </div></details>`;
 }
 
@@ -69,11 +72,12 @@ function editsModal(title, inner, cls) {
 
 /* ---- add a game --------------------------------------------------------- */
 function openAddGame(prefill) {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return;
+  if (typeof IS_USER === "undefined" || !IS_USER) return;
   const m = editsModal("Add a game", `
     <p class="ce-sub">Search IGDB for the game, then fill in the columns only you know.
-      It lands in the collection straight away and is staged until you key it into the
-      spreadsheet.</p>
+      ${IS_ADMIN ? `It lands in the collection straight away and is staged until you key it
+      into the spreadsheet.` : `It lands in your library straight away, and its cover,
+      playtime and prices fill in from there.`}</p>
     <div class="ed-search">
       <span class="field field-inline">
         ${icon("i-search", 14)}
@@ -260,8 +264,8 @@ function openAddGame(prefill) {
 
 /* ---- pending edits ------------------------------------------------------ */
 function openPendingEdits() {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return;
-  const m = editsModal("Pending edits", `<div class="muted">Loading…</div>`, "ed-wide");
+  if (typeof IS_USER === "undefined" || !IS_USER) return;
+  const m = editsModal(IS_ADMIN ? "Pending edits" : "Added & edited", `<div class="muted">Loading…</div>`, "ed-wide");
   const render = async () => {
     let body;
     try {
@@ -343,7 +347,14 @@ function openPendingEdits() {
     const section = (title, hint, html) => !html ? "" :
       `<h4 class="ed-h">${esc(title)}</h4><p class="ce-sub">${hint}</p>${html}`;
 
-    m.body.innerHTML =
+    // For anyone but the owner there is no spreadsheet to reconcile with: the overlay IS
+    // the library, so this is simply what they've added and changed.
+    if (!IS_ADMIN) {
+      m.body.innerHTML = (body.fields.length || body.added.length ? "" :
+        `<p class="ce-sub">You haven’t added or edited anything yet.</p>`)
+        + section("Edits", "Changes to games from an imported workbook, newest first.", plain.concat(conflicts, orphans).map(fieldRow).join(""))
+        + section("Added games", "Games you added here or imported from a CSV.", body.added.filter((a) => !a.retiredAt).map(addedRow).join(""));
+    } else m.body.innerHTML =
       (body.fields.length || body.added.length
         ? `<p class="ce-sub">Nothing here has been written to the workbook. Type it into the
              spreadsheet when you’re next in it — each edit retires itself on the poll after

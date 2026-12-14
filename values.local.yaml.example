@@ -48,3 +48,13 @@ screenscraper:
 admin:
   username: "zachd"
   initialPassword: "CHANGE-ME-to-a-strong-random-password"
+
+# ZeptoMail (https://www.zoho.com/zeptomail/) — the account emails: confirm your
+# address, reset your password, confirm a new address. Same provider as Talaria.
+# Mail Agents → <agent> → SMTP → "Send mail token" is the password; the user is the
+# literal string "emailapikey". Blank password = sign-ups stay closed and password
+# reset is unavailable (values.yaml `signup`). Also set mail.from in values.yaml to
+# an address on the agent's verified domain.
+zeptomail:
+  user: "emailapikey"
+  password: ""

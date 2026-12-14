@@ -126,7 +126,7 @@ const COMPONENT_SOURCES = [
     "name": "editsModal",
     "symbol": "editsModal",
     "file": "components/admin/edits.js",
-    "line": 57,
+    "line": 60,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -136,7 +136,7 @@ const COMPONENT_SOURCES = [
     "name": "openAddGame",
     "symbol": "openAddGame",
     "file": "components/admin/edits.js",
-    "line": 71,
+    "line": 74,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -146,7 +146,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 262,
+    "line": 266,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -873,12 +873,22 @@ const COMPONENT_SOURCES = [
     "tab": "home"
   },
   {
+    "id": "components-discovery-home-js-homeLibraryEmpty-8fec2cf3b7",
+    "legacyId": "home-homeLibraryEmpty",
+    "name": "homeLibraryEmpty",
+    "symbol": "homeLibraryEmpty",
+    "file": "components/discovery/home.js",
+    "line": 219,
+    "category": "Home & discovery",
+    "tab": "home"
+  },
+  {
     "id": "components-discovery-home-js-renderHome-ec3238cc1e",
     "legacyId": "home-renderHome",
     "name": "renderHome",
     "symbol": "renderHome",
     "file": "components/discovery/home.js",
-    "line": 218,
+    "line": 225,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -3262,7 +3272,47 @@ const COMPONENT_SOURCES = [
     "name": "openAuthModal",
     "symbol": "openAuthModal",
     "file": "components/navigation/chrome.js",
-    "line": 86,
+    "line": 94,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-authFail-d9fc303b19",
+    "legacyId": "chrome-authFail",
+    "name": "authFail",
+    "symbol": "authFail",
+    "file": "components/navigation/chrome.js",
+    "line": 102,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-authPost-044027f6a7",
+    "legacyId": "chrome-authPost",
+    "name": "authPost",
+    "symbol": "authPost",
+    "file": "components/navigation/chrome.js",
+    "line": 109,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-authMessage-8366043709",
+    "legacyId": "chrome-authMessage",
+    "name": "authMessage",
+    "symbol": "authMessage",
+    "file": "components/navigation/chrome.js",
+    "line": 117,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openAuthNotice-4d8c64e863",
+    "legacyId": "chrome-openAuthNotice",
+    "name": "openAuthNotice",
+    "symbol": "openAuthNotice",
+    "file": "components/navigation/chrome.js",
+    "line": 125,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3272,7 +3322,37 @@ const COMPONENT_SOURCES = [
     "name": "openLoginDialog",
     "symbol": "openLoginDialog",
     "file": "components/navigation/chrome.js",
-    "line": 93,
+    "line": 134,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openSignupDialog-fe03ff95b3",
+    "legacyId": "chrome-openSignupDialog",
+    "name": "openSignupDialog",
+    "symbol": "openSignupDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 179,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openForgotDialog-db03d36c06",
+    "legacyId": "chrome-openForgotDialog",
+    "name": "openForgotDialog",
+    "symbol": "openForgotDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 219,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openResetDialog-c4cce3b8b5",
+    "legacyId": "chrome-openResetDialog",
+    "name": "openResetDialog",
+    "symbol": "openResetDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 246,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3282,7 +3362,37 @@ const COMPONENT_SOURCES = [
     "name": "openAccountMenu",
     "symbol": "openAccountMenu",
     "file": "components/navigation/chrome.js",
-    "line": 125,
+    "line": 270,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openEmailDialog-609d1d3f7e",
+    "legacyId": "chrome-openEmailDialog",
+    "name": "openEmailDialog",
+    "symbol": "openEmailDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 296,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openDeleteDialog-fcb23b81fb",
+    "legacyId": "chrome-openDeleteDialog",
+    "name": "openDeleteDialog",
+    "symbol": "openDeleteDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 324,
+    "category": "Navigation & account",
+    "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-openImportDialog-3ffd729ebf",
+    "legacyId": "chrome-openImportDialog",
+    "name": "openImportDialog",
+    "symbol": "openImportDialog",
+    "file": "components/navigation/chrome.js",
+    "line": 347,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3292,9 +3402,65 @@ const COMPONENT_SOURCES = [
     "name": "openPasswordDialog",
     "symbol": "openPasswordDialog",
     "file": "components/navigation/chrome.js",
-    "line": 142,
+    "line": 417,
     "category": "Navigation & account",
     "tab": "home"
+  },
+  {
+    "id": "components-navigation-chrome-js-signupCtaHtml-b113206fab",
+    "legacyId": "chrome-signupCtaHtml",
+    "name": "signupCtaHtml",
+    "symbol": "signupCtaHtml",
+    "file": "components/navigation/chrome.js",
+    "line": 466,
+    "category": "Navigation & account",
+    "tab": "home",
+    "contract": {
+      "summary": "Invite a signed-out visitor to start their own library.",
+      "params": [
+        "{object|null} me - The /api/me answer (reads `authenticated` and `signupOpen`)."
+      ],
+      "returns": "{string} Banner HTML, or \"\" when the visitor is signed in or sign-ups are closed.",
+      "requires": [
+        "icon; .signup-cta styles; a delegated click handler for [data-signup-cta]."
+      ],
+      "events": [
+        "[data-signup-cta] buttons ask the consumer to open the sign-up dialog."
+      ],
+      "cleanup": "Stateless markup; the consumer owns the host and its listeners.",
+      "escaping": "No data is interpolated; the copy is static.",
+      "examples": [
+        "host.insertAdjacentHTML(\"afterbegin\", signupCtaHtml(ME));"
+      ]
+    }
+  },
+  {
+    "id": "components-navigation-chrome-js-libraryEmptyHtml-e4fa644b3a",
+    "legacyId": "chrome-libraryEmptyHtml",
+    "name": "libraryEmptyHtml",
+    "symbol": "libraryEmptyHtml",
+    "file": "components/navigation/chrome.js",
+    "line": 484,
+    "category": "Navigation & account",
+    "tab": "home",
+    "contract": {
+      "summary": "First-run panel for a signed-in account whose library has no games yet.",
+      "params": [
+        "{boolean} hasWorkbook - Whether an imported workbook is the library's base."
+      ],
+      "returns": "{string} Panel HTML with add and import actions.",
+      "requires": [
+        "icon; .lib-empty styles; delegated click handlers for [data-lib-add] and [data-lib-import]."
+      ],
+      "events": [
+        "[data-lib-add] opens Add a game; [data-lib-import] opens the import dialog."
+      ],
+      "cleanup": "Stateless markup; the consumer owns the host and its listeners.",
+      "escaping": "No data is interpolated.",
+      "examples": [
+        "home.innerHTML = libraryEmptyHtml(false);"
+      ]
+    }
   },
   {
     "id": "components-navigation-command-palette-html-ee01f8757f",

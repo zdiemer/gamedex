@@ -27,6 +27,9 @@ from wikidata import slug_from_igdb_url
 
 log = logging.getLogger("gamedex.enrich")
 
+# The tenant name the owner's workbook registers under (Enricher.reindex with tenant=None).
+OWNER_TENANT = "owner"
+
 _IGDB_LIGHT = ("igdbId", "cover", "coverUrl", "source", "rating", "year", "genres", "themes", "gameModes",
                "perspectives", "keywords", "engines", "ageRating",
                "developers", "publishers", "franchises", "criticRating", "criticCount",
@@ -348,7 +351,12 @@ class Enricher:
         self._fallback = fallback                   # tried when IGDB misses
         self._backfill = backfill
         self._validator = MatchValidator()
+        # Every library's keys, merged: what the workers are allowed to fetch. Each
+        # library registers as a tenant (libraries.py); the owner's workbook is the
+        # default tenant and wins where two libraries share a key, so the gates read
+        # the owner's copy (owned, format, condition) first.
         self._key_meta: dict = {}
+        self._tenant_meta: dict[str, dict] = {}
         self._rematch_started = False
         # Set by app.py to platformdb.steam_appid_for_key: the appid of the copy
         # the admin actually OWNS, which beats whatever IGDB's external_games
@@ -425,7 +433,10 @@ class Enricher:
         """Record today's total collection value (owned physical games)."""
         gate = _SOURCE_GATE["gameye"]
         with self._lock:
-            owned = {k: m for k, m in self._key_meta.items() if gate(m)}
+            # The owner's collection only: value_history is their chart, and summing
+            # every account's games into it would make it nobody's.
+            mine = self._tenant_meta.get(OWNER_TENANT, {})
+            owned = {k: m for k, m in mine.items() if gate(m)}
         if not owned:
             return
         prices = self._get("gameye", list(owned))
@@ -582,7 +593,7 @@ class Enricher:
     def key_for(self, title, platform, year) -> str:
         return match_key_for(title, platform, year)
 
-    def reindex(self, parsed: dict, sweep: bool = True):
+    def reindex(self, parsed: dict, sweep: bool = True, tenant: str | None = None):
         """Rebuild the key index from a dataset, stamping `_k` on every row.
 
         `sweep=False` skips the fallback's no_match clear-out below. A staged write
@@ -611,8 +622,16 @@ class Enricher:
                         # copy's condition, and the notes say how many you own.
                         "condition": r.get("condition"), "notes": r.get("notes"),
                     }
+        owner = tenant is None
         with self._lock:
-            self._key_meta = key_meta
+            self._tenant_meta[tenant or OWNER_TENANT] = key_meta
+            self._merge_tenants_locked()
+        if not owner:
+            # Another account's library: register its keys and queue them behind the
+            # on-screen work. The sweep and re-match below are whole-cache maintenance
+            # that only the owner's workbook reload should trigger.
+            self.request(list(key_meta.keys()), front=False)
+            return
         # Give previously-unmatched games a shot at the fallback sources by clearing their
         # no_match rows so the backfill reprocesses them — but NEVER the manual ones. A
         # "Remove" pins a game as no_match with manual=1 precisely to say "stop matching
@@ -635,6 +654,20 @@ class Enricher:
         self._start_rematch()
         log.info("enrich: indexed %d match keys (backfill=%s, sources=%s)",
                  len(key_meta), self._backfill, self._sources)
+
+    def _merge_tenants_locked(self):
+        merged = {}
+        for name, meta in self._tenant_meta.items():
+            if name != OWNER_TENANT:
+                merged.update(meta)
+        merged.update(self._tenant_meta.get(OWNER_TENANT, {}))
+        self._key_meta = merged
+
+    def drop_tenant(self, tenant: str):
+        """Forget a deleted library's keys. Their cached enrichment stays: it is shared."""
+        with self._lock:
+            if self._tenant_meta.pop(tenant, None) is not None:
+                self._merge_tenants_locked()
 
     # -- db helpers ---------------------------------------------------------
     def _get(self, table, keys):
@@ -684,6 +717,15 @@ class Enricher:
             self._db.commit()
 
     # -- manual override (IGDB) --------------------------------------------
+    def is_matched(self, key) -> bool:
+        """Whether the primary lookup already has an answer for this key, manual or not."""
+        if not key:
+            return False
+        with self._db_lock:
+            row = self._db.execute(
+                "SELECT status FROM enrichment WHERE match_key=?", (key,)).fetchone()
+        return bool(row) and row[0] == "matched"
+
     def set_override(self, key, enrichment):
         enrichment = dict(enrichment)
         enrichment["manual"] = True
@@ -1526,7 +1568,7 @@ class Enricher:
         backfill that reads _key_meta has nothing to work with at boot."""
         while not self._stop.is_set():
             with self._lock:
-                if self._key_meta:
+                if self._tenant_meta.get(OWNER_TENANT):
                     return True
             if self._stop.wait(20):
                 return False

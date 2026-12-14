@@ -331,7 +331,9 @@ function applyStateFromURL() {
   // Home rather than a tab the nav deliberately hides.
   // The preview board moves the app's clock and shows every event's state; it is a
   // workshop tool, not a page, so it lands on Home for anyone who isn't the owner.
-  if ((tab === "wishlist" || tab === "health" || tab === "events" || tab === "swipe" || tab === "components")
+  if ((tab === "wishlist" || tab === "health" || tab === "swipe")
+      && typeof IS_USER !== "undefined" && !IS_USER) tab = "home";
+  if ((tab === "events" || tab === "components")
       && typeof IS_ADMIN !== "undefined" && !IS_ADMIN) tab = "home";
   if (SPECIAL_TABS.includes(tab)) {
     if (tab === "components") COMPONENT_LIBRARY.id = componentLibraryId(p.get("component"));

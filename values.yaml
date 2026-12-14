@@ -2,7 +2,7 @@ image:
   # Built + pushed to the in-cluster registry by build.sh, so every node
   # pulls it anonymously (the cluster is multi-node, so side-loading doesn't fit).
   repository: registry.zachd.duckdns.org/zdiemer/gamedex
-  tag: "v1.92.0"
+  tag: "v1.93.0"
   pullPolicy: IfNotPresent
 
 service:
@@ -221,6 +221,34 @@ nas:
 admin:
   username: "zachd"
   initialPassword: ""
+
+# ---------------------------------------------------------------------------
+# Accounts — public sign-up, one library per account (src/libraries.py).
+#
+# Sign-ups open only when BOTH signup.enabled is true AND mail can actually go out
+# (zeptomail.password set, mail.from set, publicBaseUrl set): an account that can't
+# receive its confirmation link can't be used, and one that can't get a reset link
+# can't be recovered. With either half missing the sign-up button simply isn't shown.
+signup:
+  enabled: true
+  # Rows a non-owner library may hold (games added + imported). A disk guard.
+  maxLibraryRows: 10000
+
+# Where account emails link back to. Must be the host people actually use.
+publicBaseUrl: "https://games.diemer.codes"
+
+# Transactional mail (verify, reset, change-email) via ZeptoMail's SMTP relay, the
+# same provider Talaria uses. The sender address must be on a domain verified in the
+# ZeptoMail Mail Agent (SPF + DKIM). Non-secret; the API key is zeptomail.password.
+mail:
+  from: ""                    # e.g. noreply@<domain>
+  fromName: "Gamedex"
+
+# The ZeptoMail Mail Agent's SMTP credentials. Secret: set in values.local.yaml (the
+# 1Password document behind values.local.tpl.yaml). user is literally "emailapikey".
+zeptomail:
+  user: "emailapikey"
+  password: ""
 
 # ---------------------------------------------------------------------------
 # Translation Watch — a feed of newly English-translated games (src/translations.py).

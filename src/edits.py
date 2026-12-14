@@ -1,6 +1,9 @@
 """Staged edits: writes from the web while the spreadsheet is still the truth.
 
-Phase 1 of the rewrite in TODO.md. Two kinds of write land here, both admin-only:
+Phase 1 of the rewrite in TODO.md. Two kinds of write land here. Every account has
+its own Edits database (libraries.py), so "the sheet" below is the owner's Dropbox
+workbook, or an account's imported workbook, or nothing at all, in which case the
+added rows ARE that account's library:
 
   * a FIELD EDIT — the quick-log verbs ("mark finished", "set status", "log
     hours", "rate it") change one cell of one row;
@@ -320,7 +323,11 @@ def find_rows(parsed: dict, sheet: str, match_key: str) -> list:
 
 
 class Edits:
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, max_added: int = MAX_ADDED):
+        # The owner's staged rows are a queue waiting to be typed into the workbook, so
+        # a small cap is a nudge to reconcile. For an account with no workbook the
+        # added rows ARE the library, and the cap is just a disk guard (libraries.py).
+        self.max_added = max_added
         self._lock = threading.Lock()
         self._db = sqlite3.connect(db_path, check_same_thread=False)
         self._db.execute(
@@ -418,8 +425,8 @@ class Edits:
         with self._lock:
             n = self._db.execute(
                 "SELECT COUNT(*) FROM added_rows WHERE retired_at IS NULL").fetchone()[0]
-            if n >= MAX_ADDED:
-                raise EditError(f"too many staged rows ({n}); reconcile some first")
+            if n >= self.max_added:
+                raise EditError(f"this library is full ({n} games added from the web)")
             row_id = "add:" + secrets.token_hex(6)
             now = _now()
             self._db.execute(
@@ -428,6 +435,51 @@ class Edits:
                 (row_id, sheet, int(igdb_id) if igdb_id else None, json.dumps(clean), now, now))
             self._db.commit()
         return {"rowId": row_id, "fields": clean}
+
+    def add_rows(self, sheet: str, rows: list[dict]) -> tuple[list[dict], list[tuple[int, str]]]:
+        """Stage many rows in one transaction (an import). Returns (staged, rejected), where
+        rejected is [(index, reason)]. A bad row is skipped, not fatal: one typo in a
+        2,000-line CSV must not cost the other 1,999."""
+        if sheet not in EDITABLE:
+            raise EditError(f"sheet {sheet!r} is not editable")
+        title_field = SHEET_TITLE[sheet]
+        staged, rejected, now = [], [], _now()
+        with self._lock:
+            n = self._db.execute(
+                "SELECT COUNT(*) FROM added_rows WHERE retired_at IS NULL").fetchone()[0]
+            for i, fields in enumerate(rows):
+                try:
+                    clean = self._clean_row(sheet, fields)
+                except EditError as exc:
+                    rejected.append((i, str(exc)))
+                    continue
+                if not clean.get(title_field) or not clean.get("platform"):
+                    rejected.append((i, f"needs a {title_field} and a platform"))
+                    continue
+                if n >= self.max_added:
+                    rejected.append((i, "library is full"))
+                    continue
+                row_id = "add:" + secrets.token_hex(6)
+                self._db.execute(
+                    "INSERT INTO added_rows(row_id,sheet,igdb_id,fields,created_at,updated_at)"
+                    " VALUES(?,?,?,?,?,?)", (row_id, sheet, None, json.dumps(clean), now, now))
+                staged.append({"rowId": row_id, "fields": clean})
+                n += 1
+            self._db.commit()
+        return staged, rejected
+
+    def added_rows(self) -> list[dict]:
+        """Every live staged row, raw — for a library export."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT row_id,sheet,igdb_id,fields,created_at FROM added_rows"
+                " WHERE retired_at IS NULL ORDER BY created_at").fetchall()
+        return [{"rowId": r, "sheet": s, "igdbId": i, "fields": json.loads(f), "createdAt": c}
+                for r, s, i, f, c in rows]
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
 
     def update_added(self, row_id: str, fields: dict) -> dict:
         with self._lock:

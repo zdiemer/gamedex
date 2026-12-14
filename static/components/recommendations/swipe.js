@@ -177,7 +177,7 @@ function swipeCardHtml(x) {
 function renderSwipe() {
   const host = $("#swipe");
   if (!host) return;
-  if (!IS_ADMIN) {
+  if (!IS_USER) {
     host.innerHTML = swipeMessage("Sign in to swipe", "Accepted games are staged as edits, so this view is available to the collection owner.");
     return;
   }

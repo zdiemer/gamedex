@@ -4361,6 +4361,39 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .auth-err { color:var(--bad); font-size:12.5px; margin:0; line-height:1.4; }
 .auth-menu { display:flex; flex-direction:column; gap:8px; }
 .auth-menu .sh-btn { text-align:center; padding:11px; }
+.auth-menu .linkbtn { align-self:center; margin-top:4px; }
+.sh-btn.danger { background:var(--bad); border-color:var(--bad); color:#fff; }
+.auth-alt { margin:2px 0 0; font-size:13px; color:var(--muted); text-align:center; }
+.auth-resend { margin-top:-4px; font-size:13px; }
+.auth-notice { font-size:14px; line-height:1.5; color:var(--text); }
+.auth-notice p { margin:0 0 10px; }
+.auth-notice ul { margin:0 0 10px; padding-left:18px; font-size:12.5px; }
+.auth-import { display:flex; flex-direction:column; gap:14px; margin-bottom:6px; }
+.auth-import section { display:flex; flex-direction:column; gap:8px; align-items:flex-start;
+  padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+.auth-import h4 { margin:0; font-size:13.5px; }
+.auth-import p { margin:0; font-size:12.5px; line-height:1.45; }
+.auth-import label.sh-btn { display:inline-block; }
+
+/* Signed out: whose library this is, and how to start your own (signupCtaHtml). */
+.signup-cta { max-width:1180px; margin:14px auto 0; padding:12px 16px; display:flex; align-items:center;
+  gap:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface);
+  font-size:13.5px; line-height:1.4; color:var(--text); }
+.signup-cta > svg { flex:none; color:var(--accent); }
+.signup-cta span { flex:1 1 auto; }
+.signup-cta .sh-btn { flex:none; }
+/* A new account's Home, before there is anything to put on a shelf (libraryEmptyHtml). */
+.lib-empty { max-width:620px; margin:40px auto 10px; padding:28px 22px; text-align:center;
+  border:1px dashed var(--border); border-radius:16px; background:var(--surface); }
+.lib-empty > svg { color:var(--accent); }
+.lib-empty h2 { margin:10px 0 6px; font-family:var(--display); font-size:20px; }
+.lib-empty p { margin:0 auto 16px; max-width:460px; color:var(--muted); font-size:14px; line-height:1.5; }
+.lib-empty-acts { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+@media (max-width: 640px) {
+  .signup-cta { margin:10px 16px 0; flex-wrap:wrap; }
+  .signup-cta .sh-btn { width:100%; text-align:center; }
+  .lib-empty { margin:20px 16px 6px; }
+}
 .ce-drop { display:block; border:1.5px dashed var(--border); border-radius:12px;
   min-height:220px; cursor:pointer; overflow:hidden; position:relative;
   background:var(--surface-2); transition:border-color .15s; }

@@ -174,7 +174,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   // Sheet fields collapse behind a "Raw data" disclosure — the enriched view
   // leads. A grouped collection card has no sheet row of its own; its values are
   // aggregates over the members, so don't dress them up as raw data.
-  if (IS_ADMIN && raw && !row._collection) html += `<details class="raw-data"><summary>Raw data</summary>${raw}</details>`;
+  if (IS_USER && raw && !row._collection) html += `<details class="raw-data"><summary>Raw data</summary>${raw}</details>`;
   body.innerHTML = html;
   const back = $("#drawerBack");
   const prev = drawerStack[drawerStack.length - 1];

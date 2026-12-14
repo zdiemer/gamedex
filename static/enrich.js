@@ -69,8 +69,9 @@ const coverSrc = (e, size) => (
   cImg(e.vnCover || e.adbCover || e.thumbyCover || e.gtdbCover || e.vgcCover || ""));
 // Thumby art is a 64x64 icon — scale it up with hard edges, not a blur.
 const coverIsPixelArt = (e, src) => !!(e && e.thumbyCover && src === e.thumbyCover);
-let IS_ADMIN = false;              // set from /api/me on boot; gates every write + sensitive read
-let ME = null;                     // {authenticated, username}
+let IS_ADMIN = false;              // set from /api/me on boot; the instance owner: shared writes + private reads
+let IS_USER = false;               // any signed-in account: writes to its OWN library, synced prefs
+let ME = null;                     // /api/me: {authenticated, username, email, admin, owner, signupOpen, …}
 let ENRICH_ENABLED = false;
 let ENRICH_COMPLETE = false;       // all sources backfilled → stop shimmering covers
 let ENRICH_STATS = null;           // last /api/enrichment stats — Health's match dashboard reads it
