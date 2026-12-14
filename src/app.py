@@ -368,7 +368,7 @@ def _accounts_housekeeping():
             logging.getLogger("gamedex.accounts").exception("accounts: purge failed")
 
 
-app = FastAPI(title="Gamedex", lifespan=lifespan)
+app = FastAPI(title="Ludaria", lifespan=lifespan)
 
 # RomM: an exact (igdb_id, platform) -> rom id map, refreshed in the background.
 # Only the mapping is ever served; the credentials stay here.
@@ -765,7 +765,7 @@ def api_account_export(user: dict = Depends(require_user), lib=Depends(my_librar
         body = lib.export()
     body["account"] = {k: user[k] for k in ("username", "email", "created_at")}
     return JSONResponse(body, headers={
-        "Content-Disposition": f'attachment; filename="{user["username"]}-export.json"',
+        "Content-Disposition": f'attachment; filename="ludaria-{user["username"]}.json"',
         "Cache-Control": "private, no-store"})
 
 

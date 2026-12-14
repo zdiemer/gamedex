@@ -59,7 +59,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s.]{2,}$")
 RESERVED = {
     "admin", "administrator", "root", "system", "support", "help", "api", "static",
     "login", "logout", "signup", "register", "account", "settings", "me", "null",
-    "undefined", "gamedex", "owner", "staff", "mod", "moderator", "noreply", "no-reply",
+    "undefined", "gamedex", "ludaria", "owner", "staff", "mod", "moderator", "noreply", "no-reply",
 }
 
 TOKEN_VERIFY = "verify"

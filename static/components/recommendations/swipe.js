@@ -200,7 +200,7 @@ function renderSwipe() {
   }
   const model = tasteModel();
   if (!model.ok) {
-    host.innerHTML = swipeMessage("Rate a few more games", `Gamedex needs at least ${MIN_HISTORY} ratings before it can make personal recommendations.`);
+    host.innerHTML = swipeMessage("Rate a few more games", `Ludaria needs at least ${MIN_HISTORY} ratings before it can make personal recommendations.`);
     return;
   }
   const x = swipeCurrent();

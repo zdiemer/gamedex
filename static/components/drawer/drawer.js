@@ -222,7 +222,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   // which is why one game's scroll position leaked into the next.
   $("#drawer").scrollTop = 0;
   drawerRow = row;
-  if (typeof setDocTitle === "function") setDocTitle();   // "<game> · Gamedex" in the address bar
+  if (typeof setDocTitle === "function") setDocTitle();   // "<game> · Ludaria" in the address bar
   // Put the open game in the URL so it's shareable and part of browser history: a fresh open
   // pushes a new entry (Back closes it); navigating within the drawer (a related game, a
   // collection member) replaces in place, so the whole drawer stays one history entry. Skipped

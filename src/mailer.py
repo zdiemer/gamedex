@@ -52,7 +52,7 @@ class Mailer:
 
     @classmethod
     def from_env(cls) -> "Mailer":
-        product = os.environ.get("PRODUCT_NAME", "Gamedex")
+        product = os.environ.get("PRODUCT_NAME", "Ludaria")
         return cls(
             user=os.environ.get("ZEPTOMAIL_USER", ""),
             key=os.environ.get("ZEPTOMAIL_KEY", ""),

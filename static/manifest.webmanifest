@@ -1,6 +1,6 @@
 {
-  "name": "Gamedex",
-  "short_name": "Gamedex",
+  "name": "Ludaria",
+  "short_name": "Ludaria",
   "description": "Browse, search and pick from the games collection.",
   "start_url": "./",
   "scope": "./",

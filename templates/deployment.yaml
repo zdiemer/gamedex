@@ -105,7 +105,7 @@ spec:
             - name: MAIL_FROM
               value: {{ (.Values.mail | default dict).from | default "" | quote }}
             - name: MAIL_FROM_NAME
-              value: {{ (.Values.mail | default dict).fromName | default "Gamedex" | quote }}
+              value: {{ (.Values.mail | default dict).fromName | default "Ludaria" | quote }}
             - name: ZEPTOMAIL_USER
               valueFrom:
                 secretKeyRef:

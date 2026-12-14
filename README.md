@@ -185,6 +185,11 @@ Anyone can sign up (username, email, password). Each account gets its own librar
 and the instance owner keeps the Dropbox-backed one. See `src/libraries.py` for the
 layout and `src/accounts.py` for roles and tokens.
 
+The public-facing product name is **Ludaria**: the page title, wordmark, PWA
+manifest, share card and account emails all use it (`PRODUCT_NAME` overrides the
+mail copy). The repo, chart, image, storage keys and loggers stay `gamedex`, so
+saved views and caches carry over untouched.
+
 - **Roles.** `admin` is the owner: their library is the workbook, and only they can
   make writes that change what everyone sees (a shared enrichment mapping, shelf box
   art, the Dropbox refresh) or read private infrastructure (NAS, RomM, linked

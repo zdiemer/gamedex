@@ -22,7 +22,7 @@ function renderEnrichWait() {
 }
 
 // The "you are here" label in the top bar, now that the tabs live behind the ☰. Blank on
-// Home (the logo already says Gamedex) — it reappears the moment you're anywhere else.
+// Home (the logo already says Ludaria) — it reappears the moment you're anywhere else.
 function updateNavHere() {
   const el = $("#navHere");
   if (!el) return;

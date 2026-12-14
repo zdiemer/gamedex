@@ -195,7 +195,7 @@ function livePreview(entry, token) {
   note.textContent = "Live app preview — uses your library and signed-in account. Actions here affect the app. Open a game or use the screen controls to inspect data-dependent states.";
   host.replaceChildren(note);
   const frame = document.createElement("iframe");
-  frame.title = `${entry.name} in Gamedex`;
+  frame.title = `${entry.name} in Ludaria`;
   frame.src = `index.html?tab=${encodeURIComponent(entry.tab || "games")}`;
   frame.loading = "lazy";
   host.appendChild(frame);

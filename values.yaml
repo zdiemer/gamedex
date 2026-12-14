@@ -242,7 +242,7 @@ publicBaseUrl: "https://games.diemer.codes"
 # ZeptoMail Mail Agent (SPF + DKIM). Non-secret; the API key is zeptomail.password.
 mail:
   from: ""                    # e.g. noreply@<domain>
-  fromName: "Gamedex"
+  fromName: "Ludaria"
 
 # The ZeptoMail Mail Agent's SMTP credentials. Secret: set in values.local.yaml (the
 # 1Password document behind values.local.tpl.yaml). user is literally "emailapikey".
