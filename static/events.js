@@ -314,7 +314,7 @@ function prefSync(o) {
   const persist = () => {
     try { localStorage.setItem(o.meta, JSON.stringify({ rev: S.rev, base: S.base })); } catch (_) {}
   };
-  const admin = () => typeof IS_ADMIN === "undefined" || !!IS_ADMIN;
+  const admin = () => typeof IS_USER === "undefined" || !!IS_USER;   // signed in: prefs sync
   const shared = (doc) => (o.strip ? o.strip(evJ(doc)) : doc);
   const unsynced = (doc) => (S.base === undefined
     ? !evEq(shared(doc), shared(o.blank()))

@@ -54,3 +54,9 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/hltb_client.py
+      - name: Accounts, sign-up and per-user library tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/accounts_signup.py

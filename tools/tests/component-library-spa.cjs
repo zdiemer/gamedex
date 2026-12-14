@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
   page.on('pageerror', e=>errors.push(e.message));
   await page.route('**/api/**', route => {
    if (new URL(route.request().url()).pathname === '/api/me')
-    return route.fulfill({json:{authenticated:true,username:'Admin'}});
+    return route.fulfill({json:{authenticated:true,username:'Admin',admin:true,owner:true,verified:true}});
    return route.request().method()==='GET' ? route.continue() : route.abort();
   });
   const base=process.env.GAMEDEX_UI_URL || 'http://127.0.0.1:18092';

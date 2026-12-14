@@ -215,6 +215,13 @@ function patchHomeDaily() {
   if (typeof wireDailyHome === "function") wireDailyHome();
 }
 
+// A signed-in account (not the owner) with no rows on any sheet.
+function homeLibraryEmpty() {
+  if (typeof IS_USER === "undefined" || !IS_USER || IS_ADMIN) return false;
+  const sheets = (DATA && DATA.sheets) || {};
+  return !Object.values(sheets).some((s) => s && s.rows && s.rows.length);
+}
+
 function renderHome() {
   const host = $("#home");
   if (!DATA) return;
@@ -266,6 +273,11 @@ function renderHome() {
     // which (events.js). With nothing in season this returns "" and Home is what it was.
     (typeof evHomeBannerHtml === "function" ? evHomeBannerHtml()
       : (typeof spookBannerHtml === "function" ? spookBannerHtml() : "")) +
+    // Signed out, this is the owner's showcase; say whose, and how to start your own.
+    (typeof signupCtaHtml === "function" ? signupCtaHtml(ME) : "") +
+    // A brand-new account has nothing for any shelf below to show. Lead with how to fill it.
+    (homeLibraryEmpty() && typeof libraryEmptyHtml === "function"
+      ? libraryEmptyHtml(!!(ME && ME.library === "workbook")) : "") +
     heroSection(playing) +
     (loved.length ? `<section class="h-sect">
       <div class="h-sect-head"><h2>${icon("i-trend", 17)} You'd probably love</h2>

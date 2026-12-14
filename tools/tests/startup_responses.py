@@ -7,6 +7,7 @@ from pathlib import Path
 import threading
 import time
 import zlib
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 import unittest
@@ -86,7 +87,7 @@ class LibraryResponseTest(unittest.TestCase):
     def setUp(self):
         tree = ast.parse(Path('src/app.py').read_text())
         functions = [n for n in tree.body if isinstance(n, ast.FunctionDef)
-                     and n.name in ('data', 'api_catalogue')]
+                     and n.name in ('data', 'api_catalogue', '_data_cache_for')]
         for node in functions:
             node.decorator_list = []
             for arg in node.args.args:
@@ -99,16 +100,21 @@ class LibraryResponseTest(unittest.TestCase):
         self.ns = dict(gzip=gzip, zlib=zlib, hashlib=hashlib, json=json, time=time, Response=Response,
                        JSONResponse=JSONResponse, _DATA_TTL=20,
                        _data_response_lock=threading.Lock(), _cat_response_lock=threading.Lock(),
-                       _data_cache=dict(ver=None, rows_key=None, ts=0, body=None, etag=None),
-                       _data_rows_cache=dict(key=None, body=None), _cat_payload=dict(gen=None, body=None),
-                       store=SimpleNamespace(ready=True, snapshot=lambda: self.snap), catalogue=self.cat,
+                       _data_caches=OrderedDict(), _DATA_CACHE_MAX=4, _cat_payload=dict(gen=None, body=None),
+                       catalogue=self.cat,
                        enricher=SimpleNamespace(change_count=lambda: self.version,
                                                 stats=lambda: {'version': self.version}),
-                       translations=None, EDITS=SimpleNamespace(version=lambda: self.edver, counts=lambda: {}))
+                       translations=None, Depends=lambda dep: None, current_user=None)
+        self.lib = SimpleNamespace(key='owner', is_owner=True, ready=True, snapshot=lambda: self.snap,
+                                   edits=SimpleNamespace(version=lambda: self.edver, counts=lambda: {}))
+        self.ns['LIBS'] = SimpleNamespace(for_user=lambda user: self.lib)
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'app.py', 'exec'), self.ns)
 
     def data(self, etag=None):
-        return self.ns['data'](SimpleNamespace(headers={'if-none-match': etag} if etag else {}))
+        return self.ns['data'](SimpleNamespace(headers={'if-none-match': etag} if etag else {}), None)
+
+    def cache(self):
+        return self.ns['_data_caches'].get('owner') or {'body': None, 'rows': {}}
 
     def decoded(self, response):
         decoder = zlib.decompressobj(wbits=31)
@@ -120,20 +126,20 @@ class LibraryResponseTest(unittest.TestCase):
     def test_metadata_refresh_reuses_rows_and_revalidates(self):
         first = self.data()
         self.assertEqual(self.decoded(first)['sheets'], self.snap['data'])
-        rows = self.ns['_data_rows_cache']['body']
+        rows = self.cache()['rows']['body']
         self.assertEqual(self.data(first.headers['etag']).status_code, 304)
         self.version += 1
-        self.ns['_data_cache']['ts'] = 0
+        self.cache()['ts'] = 0
         updated = self.data(first.headers['etag'])
         self.assertEqual(updated.status_code, 200)
-        self.assertIs(self.ns['_data_rows_cache']['body'], rows)
+        self.assertIs(self.cache()['rows']['body'], rows)
         self.assertEqual(self.decoded(updated)['meta']['enrichment']['version'], 2)
         self.cat.generation += 1
-        self.ns['_data_cache']['ts'] = 0
+        self.cache()['ts'] = 0
         newest = self.data(updated.headers['etag'])
         self.assertEqual(self.decoded(newest)['meta']['catalogue']['generation'], 2)
         self.assertNotEqual(newest.headers['etag'], updated.headers['etag'])
-        self.assertIs(self.ns['_data_rows_cache']['body'], rows)
+        self.assertIs(self.cache()['rows']['body'], rows)
 
     def test_edits_and_workbook_changes_bypass_ttl(self):
         first = self.data()
@@ -174,9 +180,9 @@ class LibraryResponseTest(unittest.TestCase):
         self.assertEqual(self.cat.payload.call_count, 2)
 
     def test_not_ready_does_not_cache_empty_data(self):
-        self.ns['store'].ready = False
+        self.lib.ready = False
         self.assertEqual(self.data().status_code, 503)
-        self.assertIsNone(self.ns['_data_cache']['body'])
+        self.assertIsNone(self.cache()['body'])
         self.cat.generation = 0
         response = Response()
         self.assertFalse(self.ns['api_catalogue'](response)['ready'])

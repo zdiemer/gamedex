@@ -272,7 +272,7 @@ function prefsRepaint(keys) {
    server has never seen (the localStorage era) is pushed up by its sync. */
 let PREFS_LOAD = null, PREFS_LOADED_AT = 0;
 function loadPrefs(force = false) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return Promise.resolve();
+  if (typeof IS_USER !== "undefined" && !IS_USER) return Promise.resolve();
   if (PREFS_LOAD) return PREFS_LOAD;
   if (!force && PREFS_LOADED_AT && Date.now() - PREFS_LOADED_AT < 30000) return Promise.resolve();
   PREFS_LOAD = (async () => {

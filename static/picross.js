@@ -32,7 +32,7 @@ let pxPushTimer = null;
 // One PUT per pause rather than one per stroke: a minute of solving is not sixty requests.
 // A solve goes at once, and a pending write is flushed if the page is put away.
 function pxPushProgress(s, now = false) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  if (typeof IS_USER !== "undefined" && !IS_USER) return;
   pxRemoteProgress = s;
   if (pxPushTimer) clearTimeout(pxPushTimer);
   pxPushTimer = setTimeout(pxFlushProgress, now ? 0 : 1500);
@@ -135,7 +135,7 @@ async function pxBumpStreak() {
   try { localStorage.setItem(PX_LOCAL, JSON.stringify(s)); } catch (_) {}
   // The server-side streak is the admin's own (per-user, cross-device). The public
   // keeps a local streak only — the write is admin-gated, so don't even attempt it.
-  if (typeof IS_ADMIN === "undefined" || IS_ADMIN) {
+  if (typeof IS_USER === "undefined" || IS_USER) {
     try {
       await fetch("api/prefs/picross", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s),

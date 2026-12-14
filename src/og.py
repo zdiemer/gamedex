@@ -127,8 +127,8 @@ def render_og(snapshot: dict, light: dict, img_cache) -> bytes:
     x = 64
 
     wordmark = _font("archivo-800.ttf", 82)
-    draw.text((x, 56), "Game", font=wordmark, fill=TEXT)
-    draw.text((x + draw.textlength("Game", font=wordmark), 56), "dex",
+    draw.text((x, 56), "Lud", font=wordmark, fill=TEXT)
+    draw.text((x + draw.textlength("Lud", font=wordmark), 56), "aria",
               font=wordmark, fill=MUTED)
 
     num_f = _font("archivo-800.ttf", 54)

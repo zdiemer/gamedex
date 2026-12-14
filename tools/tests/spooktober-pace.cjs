@@ -17,7 +17,7 @@ const rows = Array.from({ length: 20 }, (_, i) => ({
 
 const storage = new Map();
 const context = vm.createContext({
-  TAB_RESET: {}, activeTab: 'other', IS_ADMIN: false, console,
+  TAB_RESET: {}, activeTab: 'other', IS_ADMIN: false, IS_USER: false, console,
   evNow: () => new Date(2026, 9, 15),
   localStorage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) },
   fetch: async () => ({ ok: true, json: async () => ({}) }),

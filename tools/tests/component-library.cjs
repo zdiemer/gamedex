@@ -83,11 +83,11 @@ const vm = require('node:vm');
   const method=chrome.match(/function applyAdminUI\(\) \{[\s\S]*?^}/m)[0];
   const elements=new Map();
   const get=id=>{if(!elements.has(id))elements.set(id,{hidden:true,innerHTML:'',classList:{add(){},remove(){}},setAttribute(){}});return elements.get(id);};
-  const ctx=vm.createContext({$:get,IS_ADMIN:false,ME:{username:'Admin'},icon:()=>''});
+  const ctx=vm.createContext({$:get,IS_ADMIN:false,IS_USER:false,ME:{username:'Admin'},icon:()=>''});
   vm.runInContext(method,ctx);
   vm.runInContext('applyAdminUI()',ctx);assert.equal(get('#navAdmin').hidden,true);
-  ctx.IS_ADMIN=true;vm.runInContext('applyAdminUI()',ctx);assert.equal(get('#navAdmin').hidden,false);
-  ctx.IS_ADMIN=false;vm.runInContext('applyAdminUI()',ctx);assert.equal(get('#navAdmin').hidden,true);
+  ctx.IS_ADMIN=true;ctx.IS_USER=true;vm.runInContext('applyAdminUI()',ctx);assert.equal(get('#navAdmin').hidden,false);
+  ctx.IS_ADMIN=false;ctx.IS_USER=true;vm.runInContext('applyAdminUI()',ctx);assert.equal(get('#navAdmin').hidden,true);
   console.log(`${entries.length} isolated examples passed desktop/phone and light/dark checks; search, filtering, controls, source links, and admin navigation passed.`);
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

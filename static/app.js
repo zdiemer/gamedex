@@ -331,7 +331,9 @@ function applyStateFromURL() {
   // Home rather than a tab the nav deliberately hides.
   // The preview board moves the app's clock and shows every event's state; it is a
   // workshop tool, not a page, so it lands on Home for anyone who isn't the owner.
-  if ((tab === "wishlist" || tab === "health" || tab === "events" || tab === "swipe" || tab === "components")
+  if ((tab === "wishlist" || tab === "health" || tab === "swipe")
+      && typeof IS_USER !== "undefined" && !IS_USER) tab = "home";
+  if ((tab === "events" || tab === "components")
       && typeof IS_ADMIN !== "undefined" && !IS_ADMIN) tab = "home";
   if (SPECIAL_TABS.includes(tab)) {
     if (tab === "components") COMPONENT_LIBRARY.id = componentLibraryId(p.get("component"));
@@ -460,12 +462,12 @@ window.addEventListener("popstate", () => {
 });
 
 // Reflect the current view in the browser tab / address bar — an open game reads as
-// "Chrono Trigger · Gamedex", a tab as "All Games · Gamedex", Home as just "Gamedex" —
-// instead of a permanent "Gamedex". Tab labels are read from the live nav so they can't
+// "Chrono Trigger · Ludaria", a tab as "All Games · Ludaria", Home as just "Ludaria" —
+// instead of a permanent "Ludaria". Tab labels are read from the live nav so they can't
 // go stale.
 function setDocTitle() {
-  // An open game names itself ("Chrono Trigger · Gamedex"); otherwise the tab does ("All
-  // Games · Gamedex"), and Home is just "Gamedex".
+  // An open game names itself ("Chrono Trigger · Ludaria"); otherwise the tab does ("All
+  // Games · Ludaria"), and Home is just "Ludaria".
   let lead = "";
   if (typeof drawerRow !== "undefined" && drawerRow && !$("#overlay").hidden) {
     lead = String(drawerRow.title || drawerRow.game || "");
@@ -479,7 +481,7 @@ function setDocTitle() {
            spooktober: "Spooktober" }[activeTab] || "");
     if (label && label !== "Home") lead = label;
   }
-  document.title = lead ? `${lead} · Gamedex` : "Gamedex";
+  document.title = lead ? `${lead} · Ludaria` : "Ludaria";
 }
 
 /* Everything derived from DATA and the enrichment map, dropped in one place.

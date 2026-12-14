@@ -92,6 +92,30 @@ spec:
                   key: admin-initial-password
             - name: ACCOUNTS_DB
               value: /data/accounts.sqlite
+            # Public sign-up (accounts.py / libraries.py). Opens only when the flag is on
+            # AND mail is configured; see values.yaml `signup`.
+            - name: SIGNUP_ENABLED
+              value: {{ (.Values.signup | default dict).enabled | default false | quote }}
+            - name: USER_LIBRARY_MAX_ROWS
+              value: {{ (.Values.signup | default dict).maxLibraryRows | default 10000 | quote }}
+            - name: USERS_DIR
+              value: /data/users
+            - name: PUBLIC_BASE_URL
+              value: {{ .Values.publicBaseUrl | default "" | quote }}
+            - name: MAIL_FROM
+              value: {{ (.Values.mail | default dict).from | default "" | quote }}
+            - name: MAIL_FROM_NAME
+              value: {{ (.Values.mail | default dict).fromName | default "Ludaria" | quote }}
+            - name: ZEPTOMAIL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gamedex.fullname" . }}
+                  key: zeptomail-user
+            - name: ZEPTOMAIL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gamedex.fullname" . }}
+                  key: zeptomail-password
             # Writes from the web, staged until the spreadsheet catches up (edits.py).
             # Explicit like its neighbours, so the path is visible in the manifest
             # rather than only in the code's default.

@@ -35,7 +35,7 @@ function server(initial = {}) {
 function device(srv, scripts, { local = {}, admin = true, fetchImpl } = {}) {
   const storage = new Map(Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]));
   const context = vm.createContext({
-    TAB_RESET: {}, activeTab: 'other', IS_ADMIN: admin,
+    TAB_RESET: {}, activeTab: 'other', IS_ADMIN: admin, IS_USER: admin,
     sessionStorage: { getItem: () => null },
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) },
     _enrichEpoch: 0, DATA: { sheets: { games: { rows: [] } } }, ENRICH: {},
@@ -71,6 +71,7 @@ async function legacyAndFailures() {
     assert.equal(srv.log.gets, failure === 'signed-out' ? 0 : 1, `${failure}: one attempt`);
     broken = false;
     d.IS_ADMIN = true;
+    d.IS_USER = true;
     await Promise.all([d.run('spookLoadPrefs(true)'), d.run('spookLoadPrefs(true)')]);
     assert.equal(srv.log.gets, failure === 'signed-out' ? 1 : 2, `${failure}: concurrent retries deduplicate`);
     assert.deepEqual(json(d, 'spookFile().cal[2026]'), { 1: 'local-game', 2: 'phone-game' }, `${failure}: merged`);

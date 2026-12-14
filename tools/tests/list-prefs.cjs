@@ -36,7 +36,7 @@ function device(srv, { local = {}, admin = true, fetchImpl } = {}) {
   const storage = new Map(Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]));
   const repaints = [];
   const context = vm.createContext({
-    TAB_RESET: {}, activeTab: 'plan', IS_ADMIN: admin, console,
+    TAB_RESET: {}, activeTab: 'plan', IS_ADMIN: admin, IS_USER: admin, console,
     sessionStorage: { getItem: () => null },
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) },
     showToast: () => {}, $: () => null, SPECIAL_TABS: [], tabState: {},

@@ -25,7 +25,7 @@ const storage = new Map([["gamedex.events", JSON.stringify({ v: 1, ev: { themes:
   },
 } } })]]);
 const context = vm.createContext({
-  TAB_RESET: {}, activeTab: "other", IS_ADMIN: true, URLSearchParams,
+  TAB_RESET: {}, activeTab: "other", IS_ADMIN: true, IS_USER: true, URLSearchParams,
   sessionStorage: { getItem: () => null },
   localStorage: { getItem: (k) => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) },
   _enrichEpoch: 0, DATA: { sheets: { games: { rows } } }, ENRICH: {}, criticOf: () => null,

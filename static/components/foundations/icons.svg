@@ -4,7 +4,7 @@
       <stop offset="0" stop-color="#8B6CFF"/><stop offset="1" stop-color="#4F2FE0"/>
     </linearGradient>
 
-    <!-- The Gamedex mark: a cartridge — notched shoulder, label, contact pins.
+    <!-- The Ludaria mark: a cartridge — notched shoulder, label, contact pins.
          One shape that survives 16px (favicon) and 512px (PWA install icon). -->
     <symbol id="mark" viewBox="0 0 64 64">
       <rect width="64" height="64" rx="15" fill="url(#grad)"/>

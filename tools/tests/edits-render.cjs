@@ -113,7 +113,7 @@ function load(extra = {}) {
     fmtDate: (iso) => String(iso),
     fmtCell: (v) => (v === null || v === undefined ? '—' : String(v)),
     IMG: (id, size) => (id ? `/api/img?u=${id}-${size}` : ''),
-    IS_ADMIN: true, drawerSheet: 'games',
+    IS_ADMIN: true, IS_USER: true, drawerSheet: 'games',
     showToast: () => {}, renderAll: () => {}, syncScrollLock: () => {},
     setNav: () => {}, openDrawer: () => {}, closeDrawer: () => {}, confirm: () => true,
     DATA: JSON.parse(JSON.stringify(SHEET)),

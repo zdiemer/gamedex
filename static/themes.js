@@ -1787,7 +1787,7 @@ const THEMES = [
     icon: "i-star",
     n: 5,
     note: "The only listed game in a genre, by a developer, or in a franchise on its platform. " +
-          "Counts the full Gamedex list, including finished, unowned and unplayable games, " +
+          "Counts the full Ludaria list, including finished, unowned and unplayable games, " +
           "not every release ever published. Platforms need at least 100 distinct games; " +
           "developers and franchises need at least 10 distinct games across the list. " +
           "Uses known sheet and enrichment categories; missing metadata can affect uniqueness.",

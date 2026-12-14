@@ -174,7 +174,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   // Sheet fields collapse behind a "Raw data" disclosure — the enriched view
   // leads. A grouped collection card has no sheet row of its own; its values are
   // aggregates over the members, so don't dress them up as raw data.
-  if (IS_ADMIN && raw && !row._collection) html += `<details class="raw-data"><summary>Raw data</summary>${raw}</details>`;
+  if (IS_USER && raw && !row._collection) html += `<details class="raw-data"><summary>Raw data</summary>${raw}</details>`;
   body.innerHTML = html;
   const back = $("#drawerBack");
   const prev = drawerStack[drawerStack.length - 1];
@@ -222,7 +222,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   // which is why one game's scroll position leaked into the next.
   $("#drawer").scrollTop = 0;
   drawerRow = row;
-  if (typeof setDocTitle === "function") setDocTitle();   // "<game> · Gamedex" in the address bar
+  if (typeof setDocTitle === "function") setDocTitle();   // "<game> · Ludaria" in the address bar
   // Put the open game in the URL so it's shareable and part of browser history: a fresh open
   // pushes a new entry (Back closes it); navigating within the drawer (a related game, a
   // collection member) replaces in place, so the whole drawer stays one history entry. Skipped

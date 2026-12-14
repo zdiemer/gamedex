@@ -9,7 +9,7 @@ let rev = 0;
 function themeContext(local, getRemote) {
   const storage = new Map([["gamedex.events", JSON.stringify(local)]]);
   const context = vm.createContext({
-    TAB_RESET: {}, activeTab: "other", IS_ADMIN: true,
+    TAB_RESET: {}, activeTab: "other", IS_ADMIN: true, IS_USER: true,
     sessionStorage: { getItem: () => null },
     localStorage: {
       getItem: (key) => storage.get(key) || null,
@@ -65,7 +65,7 @@ function themeContext(local, getRemote) {
   const writes = [];
   const storage = new Map();
   const queueContext = vm.createContext({
-    TAB_RESET: {}, activeTab: "other", IS_ADMIN: true,
+    TAB_RESET: {}, activeTab: "other", IS_ADMIN: true, IS_USER: true,
     sessionStorage: { getItem: () => null },
     localStorage: { getItem: (k) => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) },
     fetch: async (url, options) => {

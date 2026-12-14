@@ -177,7 +177,7 @@ function swipeCardHtml(x) {
 function renderSwipe() {
   const host = $("#swipe");
   if (!host) return;
-  if (!IS_ADMIN) {
+  if (!IS_USER) {
     host.innerHTML = swipeMessage("Sign in to swipe", "Accepted games are staged as edits, so this view is available to the collection owner.");
     return;
   }
@@ -200,7 +200,7 @@ function renderSwipe() {
   }
   const model = tasteModel();
   if (!model.ok) {
-    host.innerHTML = swipeMessage("Rate a few more games", `Gamedex needs at least ${MIN_HISTORY} ratings before it can make personal recommendations.`);
+    host.innerHTML = swipeMessage("Rate a few more games", `Ludaria needs at least ${MIN_HISTORY} ratings before it can make personal recommendations.`);
     return;
   }
   const x = swipeCurrent();

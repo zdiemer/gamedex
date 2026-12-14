@@ -8,9 +8,11 @@ A tiny key/value table on the same PVC the enrichment cache uses. No schema per
 pref type: the client owns the shape, the server just stores the JSON. That way a
 new kind of pref needs no backend change.
 
-No auth, deliberately (personal instance; accounts can come later if they ever
-matter). The browser keeps a localStorage mirror so the app still works offline —
-it's a PWA — and so a failed write is never a lost edit.
+One table per account: the owner's lives at PREFS_DB, everyone else's in their own
+library folder (libraries.py), so this module never needs to know whose it is. The
+browser keeps a localStorage mirror so the app still works offline — it's a PWA —
+and so a failed write is never a lost edit (chrome.js wipes it when a different
+account signs in on the same device).
 """
 
 from __future__ import annotations
@@ -91,6 +93,10 @@ class Prefs:
         if "rev" not in cols:
             self._db.execute("ALTER TABLE prefs ADD COLUMN rev INTEGER NOT NULL DEFAULT 0")
         self._db.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
 
     def get_all(self) -> dict:
         return self.get_all_with_revs()[0]

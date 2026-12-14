@@ -281,11 +281,13 @@ function cmdkActions() {
     acts.push({ kind: "Action", label: "Attract mode", run: () => openAttract() });
   // The write surfaces (edits.js) are dialogs rather than tabs, so the tab scan
   // misses them the same way it misses Attract mode. Admin-only, like their buttons.
-  if (typeof IS_ADMIN !== "undefined" && IS_ADMIN) {
+  if (typeof IS_USER !== "undefined" && IS_USER) {
     if (typeof openAddGame === "function")
       acts.push({ kind: "Action", label: "Add a game", run: () => openAddGame() });
     if (typeof openPendingEdits === "function")
-      acts.push({ kind: "Action", label: "Pending edits", run: () => openPendingEdits() });
+      acts.push({ kind: "Action", label: IS_ADMIN ? "Pending edits" : "Added & edited", run: () => openPendingEdits() });
+    if (!IS_ADMIN && typeof openImportDialog === "function")
+      acts.push({ kind: "Action", label: "Import games", run: () => openImportDialog() });
   }
   return acts;
 }
@@ -501,16 +503,130 @@ async function loadMe() {
     const pre = window.__boot && window.__boot.me;
     if (pre) window.__boot.me = null;
     const r = (await pre) || await fetch("api/me");
-    if (r.ok) { ME = await r.json(); IS_ADMIN = !!ME.authenticated; }
+    if (r.ok) {
+      ME = await r.json();
+      IS_USER = !!ME.authenticated;
+      // The owner's things (NAS, RomM, linked platforms, shared mappings, box art) are
+      // admin-only; signed in used to mean admin, and now it doesn't.
+      IS_ADMIN = !!(ME.authenticated && ME.admin);
+    }
   } catch (_) { /* offline: stay public */ }
+  if (guardAccountSwitch()) { await clearPersonalCaches(); location.reload(); return; }
   applyAdminUI();
+  handleAuthLink();
 }
 
 let authDialog = null;
 function closeAuthModal() { authDialog?.close(); }
 
+/* ---- accounts on a shared device ------------------------------------------
+   Synced prefs keep a localStorage mirror (offline, and so a failed write is never a lost
+   edit), and that mirror is pushed up on the next sync. On a device two people use, the
+   second person's first sign-in would otherwise merge the first person's views, streaks
+   and swipes into their own account. So remember which account the mirror belongs to,
+   and when a different one signs in, drop every personal key and start again from the
+   server's copy. Device settings (volume, animation) survive. */
+const ACCOUNT_KEY = "gamedex.account";
+const DEVICE_KEYS = new Set([ACCOUNT_KEY, "gamedex.jukebox.vol", "gamedex.pickAnim"]);
+
+function wipePersonalLocal() {
+  try {
+    const doomed = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("gamedex.") && !DEVICE_KEYS.has(k)) doomed.push(k);
+    }
+    doomed.forEach((k) => localStorage.removeItem(k));
+  } catch (_) { /* storage blocked: nothing was mirrored either */ }
+}
+
+// True when it wiped, and the page must reload: scripts already read the old mirror.
+function guardAccountSwitch() {
+  try {
+    const who = IS_USER && ME ? String(ME.username) : null;
+    const last = localStorage.getItem(ACCOUNT_KEY);
+    if (who && last && last !== who) {
+      wipePersonalLocal();
+      localStorage.setItem(ACCOUNT_KEY, who);
+      return true;
+    }
+    if (who) localStorage.setItem(ACCOUNT_KEY, who);
+  } catch (_) {}
+  return false;
+}
+
+// The service worker keeps the last good /api/* answers for offline use. They were one
+// account's, so throw them away whenever who is signed in changes.
+async function clearPersonalCaches() {
+  try {
+    if (!("caches" in window)) return;
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith("gamedex-data-")).map((k) => caches.delete(k)));
+  } catch (_) {}
+}
+
+// Sign in, sign out, reset, delete: everything on screen belonged to whoever was here.
+async function authSwitched() {
+  await clearPersonalCaches();
+  location.reload();
+}
+
+// After an import: the rows changed underneath the app, so re-fetch them in place.
+async function reloadLibrary() {
+  try {
+    const res = await fetch("api/data", { cache: "no-store" });
+    if (!res.ok) return;
+    DATA = await res.json();
+    resetDerived();
+    if (typeof buildWishlistSheet === "function") buildWishlistSheet();
+    if (typeof editsSyncCounts === "function") editsSyncCounts();
+    setFreshness(); renderAll(); loadAllEnrichment();
+  } catch (_) {}
+}
+
+/* Links in account emails carry their token in the fragment (#verify=…, #reset=…,
+   #email=…), which never reaches a server log. Read it once, take it out of the address
+   bar so a reload or a shared screenshot can't replay it, and act on it. */
+async function handleAuthLink() {
+  const m = /^#(verify|reset|email)=([A-Za-z0-9_-]{20,})$/.exec(location.hash || "");
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  const [, kind, token] = m;
+  if (kind === "reset") { openResetDialog(token); return; }
+  const url = kind === "verify" ? "api/verify" : "api/account/email/confirm";
+  const [r, j] = await authPost(url, { token });
+  if (r && r.ok) {
+    if (kind === "verify") {
+      await clearPersonalCaches();
+      location.reload();          // signed in now; boot again as them
+      return;
+    }
+    openAuthNotice("Email changed", `<p>Your account now uses <b>${escapeHtml(j.email || "")}</b>.</p>`);
+    if (ME && IS_USER) ME.email = j.email;
+    return;
+  }
+  openAuthNotice(kind === "verify" ? "Couldn't confirm" : "Couldn't change email",
+    `<p>${escapeHtml(authMessage(r, j, "That link didn't work."))}</p>
+     ${kind === "verify" ? "<p class=\"muted\">Sign in to send a fresh confirmation link.</p>" : ""}`);
+}
+
+// The same link pasted into a tab that already has the app open is a fragment change, not
+// a page load, so boot never sees it.
+window.addEventListener("hashchange", () => { handleAuthLink(); });
+
+// Delegated, because the banner and the empty-library panel are re-rendered with Home.
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-signup-cta]")) openSignupDialog();
+  else if (e.target.closest("[data-lib-add]")) { if (typeof openAddGame === "function") openAddGame(); }
+  else if (e.target.closest("[data-lib-import]")) openImportDialog();
+});
+document.addEventListener("DOMContentLoaded", () => {
+  const imp = document.querySelector("#navImport");
+  if (imp) imp.onclick = () => { setNav(false); openImportDialog(); };
+}, { once: true });
+
 $("#account").addEventListener("click", () => {
-  if (IS_ADMIN) openAccountMenu(); else openLoginDialog();
+  if (IS_USER) openAccountMenu(); else openLoginDialog();
 });
 
 $("#refresh").addEventListener("click", async () => {
