@@ -5,11 +5,23 @@
    * The data (/api/data, /api/enrichment/all) is network-first with a cache
      fallback — you always want today's spreadsheet if the network can give it,
      but yesterday's is far better than an error screen on the train.
-   The cache name carries the build version, so a deploy evicts the old shell
-   rather than serving stale JS forever. */
-const VERSION = "v1.92.0";
+   * Media (cover art, box faces, manuals) is cache-first and never revalidated —
+     the bytes for a given URL never change.
+   The shell and data cache names carry the build version, so a deploy evicts the
+   old shell rather than serving stale JS forever, and an offline fallback can
+   never hand a new shell an old release's API shape. The data cache costs nothing
+   to drop: it is network-first, so every online load refetches it anyway.
+   Media is the opposite: URL-keyed and immutable, so its caches are NOT
+   versioned and survive deploys. Without a deploy to reset them they would grow
+   forever, so each is capped by entry count and trimmed oldest-first. */
+const VERSION = "v1.92.1";
 const SHELL = `gamedex-shell-${VERSION}`;
 const DATA = `gamedex-data-${VERSION}`;
+// Covers and screenshots run tens of KB each; manuals are whole PDFs, often MBs.
+// Trimming lists the whole cache, so the big one only does it every so many writes.
+const MEDIA = { name: "gamedex-media", max: 3000, trimEvery: 100, writes: 0 };
+const MANUALS = { name: "gamedex-manuals", max: 25, trimEvery: 1, writes: 0 };
+const KEEP = new Set([SHELL, DATA, MEDIA.name, MANUALS.name]);
 // Keep in sync with the <script> tags in index.html — a file loaded there but
 // missing here is simply absent offline. Order does not matter (this is a cache,
 // not a load order); index.html owns that.
@@ -84,11 +96,29 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((k) => k !== SHELL && k !== DATA)
+        .filter((k) => !KEEP.has(k))
         .map((k) => caches.delete(k))))
+      .then(() => Promise.all([trim(MEDIA), trim(MANUALS)]))
       .then(() => self.clients.claim())
   );
 });
+// Cache.keys() lists entries in insertion order, so the oldest go first.
+const trim = (store) => caches.open(store.name)
+  .then((c) => c.keys().then((keys) => Promise.all(keys
+    .slice(0, Math.max(0, keys.length - store.max)).map((k) => c.delete(k)))));
+const cacheFirst = (e, store) => {
+  e.respondWith(
+    caches.open(store.name).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        e.waitUntil(c.put(e.request, copy)
+          .then(() => (++store.writes % store.trimEvery === 0 ? trim(store) : null))
+          .catch(() => {}));   // over quota: serving the image matters, caching it doesn't
+      }
+      return res;
+    })))
+  );
+};
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
@@ -106,14 +136,10 @@ self.addEventListener("fetch", (e) => {
   // branch below, which is network-first and would defeat the point. Keeping a
   // browser copy on top of the PVC cache means a repeat view costs neither a CDN
   // fetch nor a round-trip to the pod.
-  if (url.pathname.startsWith("/api/img") || url.pathname.startsWith("/api/manual")
+  if (url.pathname === "/api/manual") { cacheFirst(e, MANUALS); return; }
+  if (url.pathname.startsWith("/api/img") || url.pathname.startsWith("/api/manual/")
       || url.pathname.startsWith("/api/shelf/face")) {
-    e.respondWith(
-      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(DATA).then((c) => c.put(e.request, copy)); }
-        return res;
-      }))
-    );
+    cacheFirst(e, MEDIA);
     return;
   }
   // Data: network first, fall back to the last good copy.
@@ -133,12 +159,7 @@ self.addEventListener("fetch", (e) => {
   }
   // Cover art: cache-first, it never changes for a given URL.
   if (/images\.igdb\.com|images\.launchbox-app\.com|t\.vndb\.org|adb\.arcadeitalia\.net/.test(url.host)) {
-    e.respondWith(
-      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(DATA).then((c) => c.put(e.request, copy)); }
-        return res;
-      }).catch(() => hit))
-    );
+    cacheFirst(e, MEDIA);
     return;
   }
   // Only this worker's complete shell is eligible. Query strings select SPA
