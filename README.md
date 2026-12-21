@@ -217,7 +217,7 @@ staged copy steps aside instead of showing the game twice. Without this an overl
 would outlive the edit it describes and shadow the spreadsheet forever — including
 over a *later* edit made in Excel.
 
-Known limits of this phase (see `TODO.md` for where it's going): a row's identity
+Known limits of this phase (see [issue #48](https://github.com/zdiemer/gamedex/issues/48) for where it's going): a row's identity
 is its match key, so the title, platform and release year can't be edited and a
 second copy of the same game on the same platform has to go in the spreadsheet;
 and the overlay is part of the dataset everyone gets, so a staged value is visible

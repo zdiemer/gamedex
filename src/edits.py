@@ -1,6 +1,6 @@
 """Staged edits: writes from the web while the spreadsheet is still the truth.
 
-Phase 1 of the rewrite in TODO.md. Two kinds of write land here, both admin-only:
+Phase 1 of the rewrite (GitHub issue #48). Two kinds of write land here, both admin-only:
 
   * a FIELD EDIT — the quick-log verbs ("mark finished", "set status", "log
     hours", "rate it") change one cell of one row;

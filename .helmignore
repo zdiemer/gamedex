@@ -16,7 +16,6 @@ Dockerfile
 build.sh
 upgrade.sh
 README.md
-TODO.md
 *.tar
 *.png
 *.jpg
