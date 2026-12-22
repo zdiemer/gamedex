@@ -104,11 +104,11 @@ class ParkingTest(unittest.TestCase):
     def test_blocked_key_parks_instead_of_spinning(self):
         self.e.request(['k1'], front=False)
         self.run_worker('steamx')
-        self.assertTrue(self.wait_for(lambda: 'k1' in self.e._parked['steamx']))
-        time.sleep(0.1)                       # let _park's own re-check read land
+        time.sleep(0.2)                       # first look, park, and _park's own re-check
         reads = self.reads
         time.sleep(0.5)                       # the old loop did ~10 more reads in this time
-        self.assertEqual(self.reads, reads, 'a parked key must not be re-probed')
+        self.assertEqual(self.reads - reads, 0, 'a blocked key must not be re-probed')
+        self.assertIn('k1', self.e._parked['steamx'])
         self.assertNotIn('k1', self.e._q['steamx'])
         self.assertIn('k1', self.e._queued['steamx'], 'still pending for stats and _drain')
 
