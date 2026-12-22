@@ -27,8 +27,6 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
-import requests
-
 log = logging.getLogger("gamedex.gametdb")
 
 _UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
@@ -51,17 +49,29 @@ DUMPS = {
 _GC_PREFIX = ("G", "D")           # GameCube discs (and GameCube demo discs)
 ART = "https://art.gametdb.com/{path}/{kind}/{region}/{gid}.png"
 
+
+def art_url(path: str, kind: str, region: str, gid: str) -> str:
+    """An art URL on GameTDB's CDN: `path` is the console folder (`wii` holds GameCube too),
+    `kind` cover / disc / coverfullHQ, `region` one of the FOLDERS below."""
+    return ART.format(path=path, kind=kind, region=region, gid=gid)
+
 # The sheet's names for the platforms whose discs GameTDB actually scans.
 PLATFORMS = {"Nintendo Wii": "wii", "Nintendo GameCube": "gamecube", "Nintendo Wii U": "wiiu"}
 
-# GameTDB's art is filed by a language/region folder, not by the XML's region code.
+# GameTDB's art is filed by a language/region folder, not by the XML's region code — and
+# not by country either: Japan is JA (the language), and PAL is EN, never EU. Probed against
+# the CDN (2026-12-22, RMGJ01): JA serves cover, disc and coverfullHQ; JP 404s on all three.
+# tools/gametdb_covers.py once kept its own copy of this with JP and silently skipped every
+# Japanese pressing, so both tables live here and the tool imports them.
 _REGION_DIR = {"NTSC-U": "US", "NTSC-J": "JA", "PAL": "EN", "NTSC-K": "KO", "NTSC-T": "ZH"}
+# The same folders keyed on a game id's 4th character (RMG*E*01), for the id-only text dump.
+ID_REGION_DIR = {"E": "US", "J": "JA", "P": "EN", "K": "KO"}
 _REGION_ORDER = ["US", "EN", "JA"]        # try mine first, then Europe, then Japan
 
 
-def _norm(s: str) -> str:
+def title_key(s: str) -> str:
     """Match keys. Aggressive on purpose — GameTDB titles carry subtitle punctuation and
-    trademark noise that our sheet doesn't."""
+    trademark noise that our sheet doesn't. Shared with tools/gametdb_covers.py."""
     s = (s or "").lower()
     s = re.sub(r"\b(the|a|an)\b", " ", s)
     return re.sub(r"[^a-z0-9]", "", s)
@@ -74,6 +84,7 @@ class GameTdb:
         self._path = self._dir / "wiitdb.json"
         self._ttl = ttl_days * 86400
         self._map: dict[str, list[dict]] = {}
+        import requests        # here, not at the top: tools import this module's tables
         self._s = requests.Session()
         self._s.headers["User-Agent"] = _UA
         self._load()
@@ -131,7 +142,7 @@ class GameTdb:
                     year = int(d.get("year"))
                 except ValueError:
                     pass
-            games.setdefault(_norm(title), []).append({
+            games.setdefault(title_key(title), []).append({
                 "id": gid, "region": region, "title": title, "year": year,
                 "console": self._console_of(gid, dump), "path": art_path,
             })
@@ -170,7 +181,7 @@ class GameTdb:
         if not self.serves(platform) or not self._map:
             return None
         want = PLATFORMS[platform]                       # wii | gamecube | wiiu
-        rows = [r for r in self._map.get(_norm(meta.get("title") or ""), [])
+        rows = [r for r in self._map.get(title_key(meta.get("title") or ""), [])
                 if r.get("console") == want]            # a Wii disc is not a GameCube disc
         if not rows:
             return None
@@ -199,9 +210,9 @@ class GameTdb:
             # The printed face of the disc, the box front, and the full wrap — all straight
             # off their CDN. The front is region-correct art for a disc IGDB may never have
             # matched, so it earns its place in the cover chain, not just on the shelf.
-            "disc": ART.format(path=path, kind="disc", region=region, gid=gid),
-            "cover": ART.format(path=path, kind="cover", region=region, gid=gid),
-            "coverFull": ART.format(path=path, kind="coverfullHQ", region=region, gid=gid),
+            "disc": art_url(path, "disc", region, gid),
+            "cover": art_url(path, "cover", region, gid),
+            "coverFull": art_url(path, "coverfullHQ", region, gid),
             "url": f"https://www.gametdb.com/{'Wii' if want != 'wiiu' else 'WiiU'}/{gid}",
             "confidence": 10 if (year and best.get("year") == year) else 7,
         }

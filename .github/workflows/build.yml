@@ -54,3 +54,10 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/hltb_client.py
+      - name: GameTDB region folder tests
+        # All of tools/ is mounted: the test also loads tools/gametdb_covers.py.
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools:/tools:ro"
+          gamedex-ci /tools/tests/gametdb_regions.py
