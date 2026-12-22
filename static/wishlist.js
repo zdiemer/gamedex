@@ -26,53 +26,31 @@ let WL = null;                     // /api/wishlist items; null before first loa
 const WL_META = {};                // igdbId -> {cover, video, year, release, platforms, genres}
 let _wlMetaBusy = false;
 
-// Ids still awaiting an HLTB completion time on the server (est-time backfill).
-// Held across poll rounds so the window below can advance through them; a game
-// stays in WL_META (its card keeps trailer/date) the whole time it's here.
-let _wlPending = new Set();
-// How many pending ids to re-check per poll round. HLTB resolves ~1/sec, so
-// there's no point refetching thousands each round — a small window drifts
-// through _wlPending (front first) as the server drains it, ~8 clearing a round.
-const _WL_REPOLL_WINDOW = 200;
-
 // Pull the IGDB metadata a card needs (trailer for hover-autoplay, release date,
 // platforms, genres, the predict fields) for wishlist games we don't have yet,
-// then rebuild so the cards pick it up. Round 0 fetches every missing id; later
-// rounds only nudge the est-time backfill through a bounded window, so a 3000-
+// then rebuild so the cards pick it up. Completion times that are still resolving
+// are re-polled by fetchGamesMeta (data.js), a bounded window at a time, so a 3000-
 // game wishlist doesn't spray hundreds of requests a session at a 1/sec source.
-async function loadWishlistMeta(round = 0) {
-  const need = round === 0
-    ? [...new Set((WL || []).map((w) => w.igdbId).filter((id) => id && !(id in WL_META)))]
-    : [...(_wlPending || [])].slice(0, _WL_REPOLL_WINDOW);
+async function loadWishlistMeta() {
+  const need = [...new Set((WL || []).map((w) => w.igdbId).filter((id) => id && !(id in WL_META)))];
   if (!need.length || _wlMetaBusy) return;
   _wlMetaBusy = true;
   try {
     // 400 per request matches games_light's internal chunk, so a cold load of a
     // few-thousand-game wishlist is ~8 round-trips, not 16.
-    for (let i = 0; i < need.length; i += 400) {
-      const batch = need.slice(i, i + 400);
-      const r = await fetch("api/games/meta?ids=" + batch.join(","));
-      if (!r.ok) continue;
-      const j = await r.json();
-      const items = j.items || {};
-      const stillPending = new Set((j.pending || []).map(Number));
-      for (const id of batch) {
-        WL_META[id] = items[id] || null;                 // negative-cache
-        // Track only genuinely-unresolved ids: resolved (or no-time-to-find)
-        // ones leave the set, so the window advances instead of re-checking them.
-        if (stillPending.has(id)) _wlPending.add(id);
-        else _wlPending.delete(id);
-      }
-    }
+    await fetchGamesMeta(need, WL_META, {
+      batchSize: 400,
+      // Each re-poll round merges the est-times that arrived into the rows, but only
+      // repaints once the backfill has drained (or the poll gives up): rendering every
+      // round would stopPreview()/rebuild the grid each time, which restarts the
+      // hover-autoplay tour so no trailer ever gets to play.
+      onUpdate: (done) => {
+        buildWishlistSheet();
+        if (done && activeTab === "wishlist") renderAll();
+      },
+    });
     buildWishlistSheet();      // merge the new meta (incl. est-time) into the rows
-    // Re-render only when it changes what's on screen: the first meta load
-    // (trailers, dates, genres, predictions all arrive together), and once the
-    // est-time backfill has drained (or the poll gives up). Rendering on every
-    // intermediate round would stopPreview()/rebuild the grid each time, which
-    // restarts the hover-autoplay tour so no trailer ever gets to play.
-    const willRetry = _wlPending.size && round < 40;
-    if ((round === 0 || !willRetry) && activeTab === "wishlist") renderAll();
-    if (willRetry) setTimeout(() => loadWishlistMeta(round + 1), 3000);
+    if (activeTab === "wishlist") renderAll();   // first load: trailers, dates, genres together
   } finally { _wlMetaBusy = false; }
 }
 

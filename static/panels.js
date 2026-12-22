@@ -12,7 +12,8 @@ async function submitOverride(key, url, source = "igdb", remove = false) {
     if (!res.ok) return false;
     const j = await res.json();
     // Clear caches so the refetch shows the new mapping.
-    delete DETAIL[key]; delete HLTBC[key]; delete MCC[key]; delete GEC[key];
+    delete DETAIL[key];
+    for (const cache of Object.values(SOURCE_CACHE)) delete cache[key];
     if (["igdb", "steam", "ign", "gamespot"].includes(source)) {   // primary slot
       const r = remove ? null : j.record;
       if (r) ENRICH[key] = Object.assign(ENRICH[key] || {}, {
@@ -34,22 +35,7 @@ async function loadDetail(key, el, attempt = 0, row = null, igdbId = null) {
     const res = await fetch("api/enrichment/detail?key=" + encodeURIComponent(key)
       + (igdbId ? "&igdb=" + encodeURIComponent(igdbId) : ""));
     const j = await res.json();
-    if ("hltb" in j) HLTBC[key] = j.hltb;
-    if ("metacritic" in j) MCC[key] = j.metacritic;
-    if ("gameye" in j) GEC[key] = j.gameye;
-    if ("arcadedb" in j) ADBC[key] = j.arcadedb;
-    if ("vndb" in j) VNC[key] = j.vndb;
-    if ("vgchartz" in j) VGC[key] = j.vgchartz;
-    if ("thumby" in j) THC[key] = j.thumby;
-    if ("steamx" in j) SXC[key] = j.steamx;
-    if ("speedrun" in j) SRC[key] = j.speedrun;
-    if ("guides" in j) GDC[key] = j.guides;
-    if ("cooptimus" in j) COOPC[key] = j.cooptimus;
-    if ("manuals" in j) MANC[key] = j.manuals;
-    if ("gametdb" in j) GTDBC[key] = j.gametdb;
-    if ("pcgw" in j) PCGWC[key] = j.pcgw;
-    if ("wikidata" in j) WDC[key] = j.wikidata;
-    if ("khinsider" in j) KHC[key] = j.khinsider;
+    for (const src in SOURCE_CACHE) if (src in j) SOURCE_CACHE[src][key] = j[src];
     if (j.status === "matched" && j.detail) { DETAIL[key] = j.detail; renderIgdbSection(key, el, "matched", j.detail); }
     else if (j.status === "no_match") { renderIgdbSection(key, el, "no_match", null); }
     else if (j.status === "pending") {

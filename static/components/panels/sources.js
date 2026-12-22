@@ -8,7 +8,7 @@ const pcgwCell = (v) =>
 
 const SOURCE_PANEL_DATA = {
   arcade(key) {
-  const a = ADBC[key];
+  const a = SOURCE_CACHE.arcadedb[key];
   if (!a) return null;
   const shots = [["Cabinet", a.cabinet], ["Marquee", a.marquee], ["Flyer", a.flyer],
                  ["Title", a.titleScreen], ["In game", a.ingame]]
@@ -39,7 +39,7 @@ const SOURCE_PANEL_DATA = {
     (a.url ? `<a class="hltb-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">View on Arcade Database ↗</a>` : "") };
 },
   coop(key) {
-  const c = COOPC[key];
+  const c = SOURCE_CACHE.cooptimus[key];
   if (!c) return null;
   const rows = [];
   if (c.localPlayers > 1) {
@@ -61,7 +61,7 @@ const SOURCE_PANEL_DATA = {
   return { headingHtml: `${icon("i-star", 15)} Co-op (Co-Optimus)`, bodyHtml: `${rows.join("")}${feats ? `<div class="chips">${feats}</div>` : ""}${prose}${link}` };
 },
   gameye(key) {
-  const ge = GEC[key];
+  const ge = SOURCE_CACHE.gameye[key];
   if (!ge) return null;
   // Manual and Box were scraped and stored from the start and never shown — which is odd,
   // because for a collector they are the interesting half: they are what the difference
@@ -85,7 +85,7 @@ const SOURCE_PANEL_DATA = {
     (ge.url ? `<a class="hltb-link" href="${escapeHtml(ge.url)}" target="_blank" rel="noopener">View on GameEye ↗</a>` : "") };
 },
   guides(key) {
-  const g = GDC[key];
+  const g = SOURCE_CACHE.guides[key];
   if (!g) return null;
   const secs = (g.sections || []).slice(0, 6)
     .map((x) => chipHtml(x)).join("");
@@ -122,7 +122,7 @@ const SOURCE_PANEL_DATA = {
     `<b class="${ratingClass(v)}">${score} <small class="muted">· ${name}${extra}</small></b></div>` };
 },
   pcgw(key) {
-  const p = PCGWC[key];
+  const p = SOURCE_CACHE.pcgw[key];
   if (!p) return null;
   const display = [
     ["Widescreen", p.widescreen], ["Ultrawide", p.ultrawide],
@@ -147,7 +147,7 @@ const SOURCE_PANEL_DATA = {
     (p.url ? `<a class="hltb-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">Fixes and details on PCGamingWiki ↗</a>` : "") };
 },
   physical(key) {
-  const m = MANC[key], g = GTDBC[key], row = drawerRow || {};
+  const m = SOURCE_CACHE.manuals[key], g = SOURCE_CACHE.gametdb[key], row = drawerRow || {};
   const art = [["Disc face", g && g.disc], ["Box wrap", g && g.coverFull]]
     .filter(([, u]) => u)
     .map(([l, u]) => `<figure class="adb-art"><img loading="lazy" src="${escapeHtml(cImg(u))}" alt="${l}"><figcaption>${l}</figcaption></figure>`)
@@ -178,7 +178,7 @@ const SOURCE_PANEL_DATA = {
   return { headingHtml: `${icon("i-package", 15)} In the box`, bodyHtml: (art ? `<div class="adb-arts">${art}</div>` : "") + body + dmg + links.join("") };
 },
   sales(key) {
-  const v = VGC[key];
+  const v = SOURCE_CACHE.vgchartz[key];
   if (!v || v.units == null) return null;
   const rows = [["Shipped", v.shipped], ["Sold", v.sold]].filter(([, x]) => x != null)
     .map(([l, x]) => panelRowHtml({ labelHtml: `${l}`, valueHtml: `${x.toLocaleString()}` })).join("");
@@ -187,7 +187,7 @@ const SOURCE_PANEL_DATA = {
     (v.url ? `<a class="hltb-link" href="${escapeHtml(v.url)}" target="_blank" rel="noopener">View on VGChartz ↗</a>` : "") };
 },
   speedrun(key) {
-  const r = SRC[key];
+  const r = SOURCE_CACHE.speedrun[key];
   if (!r || !r.wrTime) return null;
   const rows = (r.categories || []).slice(0, 3).map((c) =>
     panelRowHtml({ labelHtml: `${escapeHtml(c.category)}`, valueHtml: `${escapeHtml(c.time)}` })).join("");
@@ -200,7 +200,7 @@ const SOURCE_PANEL_DATA = {
     (r.url ? `<a class="hltb-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">Leaderboards on speedrun.com ↗</a>` : "") };
 },
   steamx(key) {
-  const x = SXC[key];
+  const x = SOURCE_CACHE.steamx[key];
   if (!x) return null;
   const deck = x.deck
     ? panelRowHtml({ labelHtml: `Steam Deck`, valueHtml: `${escapeHtml(x.deck)}`, valueClass: `deck deck-${escapeHtml(String(x.deck).toLowerCase())}` }) : "";
@@ -225,7 +225,7 @@ const SOURCE_PANEL_DATA = {
     (x.protonUrl ? `<a class="hltb-link" href="${escapeHtml(x.protonUrl)}" target="_blank" rel="noopener">View on ProtonDB ↗</a>` : "") };
 },
   thumby(key) {
-  const t = THC[key];
+  const t = SOURCE_CACHE.thumby[key];
   if (!t) return null;
   const art = [["Title", t.titleImage], ["Icon", t.icon]].filter(([, u]) => u)
     .map(([l, u]) => `<figure class="adb-art"><img class="pixel" loading="lazy" src="${escapeHtml(cImg(u))}" alt="${l}"><figcaption>${l}</figcaption></figure>`)
@@ -239,7 +239,7 @@ const SOURCE_PANEL_DATA = {
     (t.url ? `<a class="hltb-link" href="${escapeHtml(t.url)}" target="_blank" rel="noopener">View on GitHub ↗</a>` : "") };
 },
   vndb(key) {
-  const v = VNC[key];
+  const v = SOURCE_CACHE.vndb[key];
   if (!v) return null;
   const rows = [
     ["Rating", v.rating != null ? `${Math.round(v.rating * 100)}%${v.votes ? ` (${v.votes.toLocaleString()} votes)` : ""}` : null],
@@ -256,7 +256,7 @@ const SOURCE_PANEL_DATA = {
     (v.url ? `<a class="hltb-link" href="${escapeHtml(v.url)}" target="_blank" rel="noopener">View on VNDB ↗</a>` : "") };
 },
   wikidata(key) {
-  const w = WDC[key];
+  const w = SOURCE_CACHE.wikidata[key];
   if (!w) return null;
   const people = [["Composer", w.composers], ["Director", w.directors]]
     .filter(([, v]) => v && v.length)

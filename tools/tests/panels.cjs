@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { readAppSource } = require('./app-source.cjs');
 const context = vm.createContext({
- drawerRow:null, ADBC:{}, COOPC:{}, GEC:{}, GDC:{}, PCGWC:{}, MANC:{}, GTDBC:{},
- VGC:{}, SRC:{}, SXC:{}, THC:{}, VNC:{}, WDC:{},
+ drawerRow:null,
+ SOURCE_CACHE:Object.fromEntries(['arcadedb','cooptimus','gameye','guides','pcgw','manuals','gametdb',
+  'vgchartz','speedrun','steamx','thumby','vndb','wikidata'].map(k=>[k,{}])),
  quantityFromNotes:()=>1, criticOf:()=>null,
 });
 for(const file of ['core.js','components/panels/panel.js','components/panels/sources.js'])
@@ -18,10 +19,10 @@ for(const source of run('Object.keys(SOURCE_PANEL_DATA)'))
  assert.equal(run('sourcePanelHtml('+JSON.stringify(source)+', '+(source==='hltb'?'null':'"absent"')+')'),'',source+' hides absent data');
 context.drawerRow={estimatedTime:0};
 assert.match(run('sourcePanelHtml("hltb",null)'),/Estimated \(from sheet\).*0m/);
-context.GEC.demo={priceLoose:0,url:'https://example.com/?q="<unsafe>'};
+context.SOURCE_CACHE.gameye.demo={priceLoose:0,url:'https://example.com/?q="<unsafe>'};
 assert.match(run('sourcePanelHtml("gameye","demo")'),/\$0\.00/);
 assert.doesNotMatch(run('sourcePanelHtml("gameye","demo")'),/<unsafe>/);
-context.VNC.demo={description:'<script>unsafe</script>'};
+context.SOURCE_CACHE.vndb.demo={description:'<script>unsafe</script>'};
 assert.match(run('sourcePanelHtml("vndb","demo")'),/&lt;script&gt;/);
 assert.doesNotMatch(run('sourcePanelHtml("vndb","demo")'),/<script>/);
 context.unsafeClass='"><unsafe>';

@@ -36,7 +36,7 @@ function renderIgdbSection(key, el, status, detail) {
   // copy of the game, so gate them off the row's platform family the way the
   // mine surfaces do. An unresolvable key keeps them (mineOnHomePlatform's rule).
   const pcCopy = typeof mineOnHomePlatform !== "function" || mineOnHomePlatform(key, "steam");
-  el.innerHTML = content + sourcePanelHtml("hltb", HLTBC[key]) + sourcePanelHtml("speedrun", key) + sourcePanelHtml("metacritic", key)
+  el.innerHTML = content + sourcePanelHtml("hltb", SOURCE_CACHE.hltb[key]) + sourcePanelHtml("speedrun", key) + sourcePanelHtml("metacritic", key)
     + sourcePanelHtml("coop", key) + (pcCopy ? sourcePanelHtml("steamx", key) : "") + sourcePanelHtml("arcade", key) + sourcePanelHtml("vndb", key) + sourcePanelHtml("thumby", key) + sourcePanelHtml("guides", key)
     + soundtrackHtml(key) + (pcCopy ? sourcePanelHtml("pcgw", key) : "") + sourcePanelHtml("sales", key) + sourcePanelHtml("physical", key) + sourcePanelHtml("wikidata", key)
     + sourcePanelHtml("gameye", key) + (IS_ADMIN ? mapControlHtml(key) : "");   // "Fix mapping" is a write — admin only

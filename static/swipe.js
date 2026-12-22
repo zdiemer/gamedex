@@ -133,12 +133,9 @@ async function swipeLoadMeta(items) {
   _swipeMetaBusy = true;
   ids.forEach((id) => _swipeMetaFetched.add(id));
   try {
-    const res = await fetch("api/games/meta?ids=" + ids.join(","));
-    if (!res.ok) throw new Error("meta");
-    const body = await res.json();
-    for (const id of ids) RECS_META[id] = (body.items || {})[id] || null;
-  } catch (_) {
-    ids.forEach((id) => _swipeMetaFetched.delete(id));
+    // No onUpdate: the swipe card doesn't show a completion time, so nothing to re-poll.
+    const { failed } = await fetchGamesMeta(ids, RECS_META);
+    failed.forEach((id) => _swipeMetaFetched.delete(id));
   } finally {
     _swipeMetaBusy = false;
     if (activeTab === "swipe") renderSwipe();

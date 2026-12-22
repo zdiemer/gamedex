@@ -4,7 +4,7 @@
 
    The sheet has titles; everything else -- covers, summaries, scores, prices --
    is enrichment, fetched per visible page rather than for 14.7k rows up front.
-   The per-source caches (ENRICH, DETAIL, HLTBC, MCC, ...) live here and are read
+   The per-source caches (ENRICH, DETAIL, SOURCE_CACHE, ...) live here and are read
    all over the app; a row is keyed by its matchKey (row._k).
 
    The distinction that matters: a cover is "pending" only while we are still
@@ -112,22 +112,14 @@ const ENRICH = {};                 // matchKey -> light enrichment
    load-bearing (see the README). */
 const igdbRecOf = (row) => (row && row._igdb) || ENRICH[(row || {})._k] || {};
 const DETAIL = {};                 // matchKey -> full IGDB detail (drawer cache)
-const HLTBC = {};                  // matchKey -> HLTB playtimes (drawer cache)
-const MCC = {};                    // matchKey -> Metacritic score (drawer cache)
-const GEC = {};                    // matchKey -> GameEye prices (drawer cache)
-const ADBC = {};                   // matchKey -> Arcade Database record
-const VNC = {};                    // matchKey -> VNDB record
-const VGC = {};                    // matchKey -> VGChartz record
-const THC = {};                    // matchKey -> Thumby record
-const SXC = {};                    // matchKey -> Steam extras (Deck/Proton/SteamSpy)
-const SRC = {};                    // matchKey -> speedrun record
-const GDC = {};                    // matchKey -> StrategyWiki guide
-const COOPC = {};                  // matchKey -> Co-Optimus co-op details
-const MANC = {};                   // matchKey -> Internet Archive manual (pages, PDF)
-const GTDBC = {};                  // matchKey -> GameTDB disc face + box wrap
-const PCGWC = {};                  // matchKey -> PCGamingWiki PC tech (exact, by appid)
-const WDC = {};                    // matchKey -> Wikidata bridge (composer, Wikipedia, Moby)
-const KHC = {};                    // matchKey -> KHInsider soundtrack (album, tracklist, alternates)
+// Per-source drawer caches, keyed by the same wire key /api/enrichment/detail answers
+// with: SOURCE_CACHE.vndb[matchKey] is that game's VNDB record (null = looked, none).
+// One registry so filling (loadDetail) and invalidating (submitOverride) are loops that
+// can't miss a source, and a new source is one entry here plus its server key.
+const SOURCE_CACHE = Object.freeze(Object.fromEntries([
+  "hltb", "metacritic", "gameye", "arcadedb", "vndb", "vgchartz", "thumby", "steamx",
+  "speedrun", "guides", "cooptimus", "manuals", "gametdb", "pcgw", "wikidata", "khinsider",
+].map((src) => [src, {}])));
 const ENRICH_REQUESTED = new Set();
 const UPLOADS = {};                // matchKey -> {url, v} : hand-uploaded box art
 const GR = {};                     // matchKey -> {score, n, url} : GameRankings archive

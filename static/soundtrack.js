@@ -25,7 +25,7 @@ function fmtClock(secs) {
 
 // Play track `i` of the game's current album, building the docked player if needed.
 function playSoundtrack(key, i) {
-  const rec = KHC[key];
+  const rec = SOURCE_CACHE.khinsider[key];
   if (!rec || !(rec.tracks || [])[i]) return;
   if (!OSTP || OSTP.key !== key) {
     stopSoundtrack();

@@ -4,7 +4,7 @@
 
 // The collapsed panel. Everything past the one-line bar is behind the caret.
 function soundtrackHtml(key) {
-  const rec = KHC[key];
+  const rec = SOURCE_CACHE.khinsider[key];
   if (!rec || !(rec.tracks || []).length) return "";
   const cover = rec.cover
     ? `<img class="ost-cover" loading="lazy" src="${escapeHtml(cImg(rec.cover))}" alt="">`
@@ -67,7 +67,7 @@ function wireSoundtrack(key, host) {
   // full alternates list so you can switch back), then re-render the panel in place.
   const alts = el.querySelector("[data-ost-alts]");
   if (alts) alts.onchange = async () => {
-    const slug = alts.value, prev = KHC[key];
+    const slug = alts.value, prev = SOURCE_CACHE.khinsider[key];
     if (!slug || slug === prev.slug) return;
     alts.disabled = true;
     try {
@@ -78,7 +78,7 @@ function wireSoundtrack(key, host) {
       // the pool, the new one leaves it.
       const pool = [{ slug: prev.slug, name: prev.name, type: prev.type, year: prev.year, url: prev.url },
                     ...(prev.alternates || [])].filter((a) => a.slug !== slug);
-      KHC[key] = Object.assign(album, { alternates: pool });
+      SOURCE_CACHE.khinsider[key] = Object.assign(album, { alternates: pool });
       if (OSTP && OSTP.key === key) stopSoundtrack();   // the playing album is gone; reset
       const fresh = document.createElement("div");
       fresh.innerHTML = soundtrackHtml(key);
