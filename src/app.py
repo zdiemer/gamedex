@@ -1248,15 +1248,46 @@ async def api_shelf_upload(request: Request, key: str, kind: str = "wrap", rotat
     return {"ok": True, "src": "upload", "case": entry["case"], "v": entry["v"]}
 
 
+# The join is a pure function of the parsed workbook: ~15k rows through four regexes each,
+# ~190ms of CPU (holding the GIL) on every page load, for an answer that changes only when
+# the spreadsheet does. The poller swaps in a NEW data dict on each parse and never mutates
+# one in place, so the dict itself is the cache key — compared with `is`, holding the one
+# reference so its id can't be reused. One slot per library ("owner" until accounts land),
+# replaced on change, so nothing but the current snapshot is kept alive.
+_gr_cache: dict = {}          # slot -> (data, gzipped body, etag)
+_gr_lock = threading.Lock()
+
+
+def _gamerankings_body(data: dict, slot: str = "owner") -> tuple[bytes, str]:
+    with _gr_lock:
+        hit = _gr_cache.get(slot)
+        if hit and hit[0] is data:
+            return hit[1], hit[2]
+    rows = list(data.get("games", {}).get("rows", [])) + list(data.get("completed", {}).get("rows", []))
+    raw = json.dumps(GR.for_rows(rows), separators=(",", ":")).encode()
+    body = gzip.compress(raw, compresslevel=6)
+    etag = '"gr-%s"' % hashlib.sha256(raw).hexdigest()[:32]
+    with _gr_lock:
+        _gr_cache[slot] = (data, body, etag)
+    return body, etag
+
+
 @app.get("/api/gamerankings")
-def api_gamerankings():
+def api_gamerankings(request: Request):
     """{matchKey: {score, n, url}} — the frozen GameRankings archive, joined to the sheet
     on (title, platform). A fallback critic score for games Metacritic never rated."""
     if not GR.enabled:
         return {}
     data = store.snapshot()["data"]
-    rows = list(data.get("games", {}).get("rows", [])) + list(data.get("completed", {}).get("rows", []))
-    return GR.for_rows(rows)
+    if data is None:
+        return {}
+    body, etag = _gamerankings_body(data)
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+    # Pre-gzipped like /api/data, so the middleware leaves it alone.
+    return Response(content=body, media_type="application/json",
+                    headers={"Content-Encoding": "gzip", "Content-Length": str(len(body)),
+                             "ETag": etag, "Cache-Control": "no-cache"})
 
 
 # ---- the daily Picross ----------------------------------------------------
