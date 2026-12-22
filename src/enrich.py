@@ -188,9 +188,6 @@ _NEEDS_APPID = {"steamx", "pcgw"}
 # have to wait for IGDB to resolve before there is anything to look them up by. The payoff
 # is that the join is exact: it cannot return the wrong game.
 _NEEDS_SLUG = {"wikidata"}
-# Sources that can't run for a game until IGDB has resolved it. While it hasn't, their
-# worker PARKS the key instead of cycling it round the queue (see _loop / _unpark).
-_WAITS_ON_IGDB = _NEEDS_APPID | _NEEDS_SLUG
 
 _SECONDARY_LIGHT = {
     "hltb": lambda d: {"hltbMain": d.get("main"), "hltbBest": d.get("best"), "hltbUrl": d.get("url")},
@@ -367,10 +364,6 @@ class Enricher:
         self._stop = threading.Event()
         self._q = {s: deque() for s in self._sources}
         self._queued = {s: set() for s in self._sources}
-        # Keys a source is waiting on IGDB for. Still in _queued (so stats and _drain count
-        # them as pending), just not in _q: they go back in when _save_igdb records the game
-        # (_unpark) or someone asks for the key again (request).
-        self._parked = {s: set() for s in self._sources if s in _WAITS_ON_IGDB}
         self._workers = {}
 
         self._db_lock = threading.Lock()
@@ -663,13 +656,6 @@ class Enricher:
         return row[0] if row else None
 
     def _save_igdb(self, key, enrichment, score, manual=False):
-        try:
-            self._write_igdb(key, enrichment, score, manual)
-        finally:
-            # After the commit, outside the DB lock: a source parked on this key can run now.
-            self._unpark(key)
-
-    def _write_igdb(self, key, enrichment, score, manual):
         status = "matched" if enrichment else "no_match"
         with self._db_lock:
             if not manual:
@@ -683,30 +669,6 @@ class Enricher:
                  json.dumps(enrichment) if enrichment else None, _now(), 1 if manual else 0),
             )
             self._db.commit()
-
-    def _unpark(self, key):
-        """IGDB has an answer for `key`: hand it back to every source that parked it."""
-        with self._cv:
-            moved = False
-            for src, parked in self._parked.items():
-                if key in parked:
-                    parked.discard(key)
-                    if key in self._queued[src]:      # an override may have settled it meanwhile
-                        self._q[src].appendleft(key)  # it has waited its turn already
-                        moved = True
-            if moved:
-                self._cv.notify_all()
-
-    def _park(self, src, key):
-        """Set `key` aside until IGDB resolves it, instead of re-queueing it to spin.
-
-        The re-check closes the race with _save_igdb: if IGDB commits between our status read
-        and the park, its _unpark ran too early to see the key — so look again once parked.
-        Either the commit is visible to the re-check, or its _unpark comes after the park."""
-        with self._lock:
-            self._parked[src].add(key)
-        if self._status("enrichment", key) is not None:
-            self._unpark(key)
 
     def _save_secondary(self, src, key, data, manual=False):
         with self._db_lock:
@@ -830,14 +792,6 @@ class Enricher:
                         if (gate and not gate(meta)) or k in resolved[src]:
                             continue
                         q = self._q[src]
-                        parked = self._parked.get(src)
-                        if parked and k in parked:
-                            # Asked again — give it another look: requeue_appid_sources
-                            # asks after the owned appid changed, and appid_for reads that
-                            # override before IGDB, so the key may be runnable now.
-                            parked.discard(k)
-                            (q.appendleft if front else q.append)(k)
-                            continue
                         if k in self._queued[src]:
                             if front:
                                 try:
@@ -1132,15 +1086,6 @@ class Enricher:
 
     def _loop(self, src):
         while not self._stop.is_set():
-            client = self._secondary.get(src)
-            # A dump-backed source (PCGamingWiki, Wikidata, GameTDB) fetches its dataset in the
-            # background at boot. Asking it anything before that lands would get None back and
-            # be written down as a permanent no_match — a source that is merely still loading
-            # would end up with an empty table forever. Wait, without touching the queue: this
-            # used to pop a key, put it back and sleep, twice a second, until the dump arrived.
-            if client is not None and not getattr(client, "ready", True):
-                self._stop.wait(1.0)
-                continue
             with self._cv:
                 while not self._q[src] and not self._stop.is_set():
                     self._cv.wait(timeout=1.0)
@@ -1154,6 +1099,17 @@ class Enricher:
                 continue
             requeued = False
             try:
+                # A dump-backed source (PCGamingWiki, Wikidata, GameTDB) fetches its dataset
+                # in the background at boot. Asking it anything before that lands would get
+                # None back and be written down as a permanent no_match — a source that is
+                # merely still loading would end up with an empty table forever. Wait.
+                client = self._secondary.get(src)
+                if client is not None and not getattr(client, "ready", True):
+                    with self._lock:
+                        self._q[src].append(key)
+                    requeued = True
+                    time.sleep(0.5)
+                    continue
                 if src == "igdb":
                     enrichment, score = self._igdb.match(
                         meta["title"], meta["platform"], meta["year"],
@@ -1167,12 +1123,13 @@ class Enricher:
                     appid = self.appid_for(key)
                     if appid is None:
                         if self._status("enrichment", key) is None:
-                            # IGDB hasn't got to this game yet. Park it until it
-                            # does, rather than recording a no_match we'd never
-                            # revisit — or cycling it round the queue, which cost
-                            # two DB reads under the shared lock 20 times a second.
-                            self._park(src, key)
+                            # IGDB hasn't got to this game yet. Put it back and
+                            # come round again rather than recording a no_match
+                            # we'd never revisit.
+                            with self._lock:
+                                self._q[src].append(key)
                             requeued = True
+                            time.sleep(0.05)
                             continue
                         # IGDB resolved and there's no Steam id — nothing to ask.
                         self._save_secondary(src, key, None)
@@ -1182,8 +1139,10 @@ class Enricher:
                     slug = self.slug_for(key)
                     if slug is None:
                         if self._status("enrichment", key) is None:
-                            self._park(src, key)        # IGDB hasn't got here yet
+                            with self._lock:            # IGDB hasn't got here yet — retry
+                                self._q[src].append(key)
                             requeued = True
+                            time.sleep(0.05)
                             continue
                         # IGDB resolved to nothing (or to a fallback source, which has no
                         # slug), so there is no key to look this up by. Nothing to ask.
