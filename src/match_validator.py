@@ -62,26 +62,6 @@ class ValidationInfo:
         return self.matched and self.platform_matched
 
     @property
-    def full_match(self):
-        """Returns whether this is a full match, but not necessarily exact
-
-        This method checks whether all properties have matched, but doesn't
-        guarantee that this is an exact title match.
-        """
-        return self.matched and self.platform_matched and self.date_matched
-
-    @property
-    def components_matched(self):
-        """Returns whether additional components not required for full match matched
-
-        This method checks whether all components have matched, regardless of
-        whether they were required for validating a full match.
-        """
-        return (
-            self.publisher_matched and self.developer_matched and self.franchise_matched
-        )
-
-    @property
     def match_score(self):
         """Returns a score for this match
 
@@ -469,9 +449,3 @@ class MatchValidator:
             return True
 
         return self.verify_component(franchise, franchises)
-
-    def check_platform_alias_is_mapped(self, platform: str) -> bool:
-        platform = platform.lower()
-        return platform in PLATFORM_NAMES or any(
-            platform in p for p in PLATFORM_NAMES.values()
-        )

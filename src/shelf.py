@@ -961,9 +961,6 @@ class Shelf:
 
     # ---------- manual uploads ----------
 
-    def has_upload(self, key: str) -> bool:
-        return key in self._uploads
-
     def uploaded_covers(self) -> dict:
         """{matchKey: {"url": front-face URL, "v": version}} for every manual upload —
         so the grid and drawer can show hand-supplied art as the game's cover, not just
