@@ -14,7 +14,7 @@
    Media is the opposite: URL-keyed and immutable, so its caches are NOT
    versioned and survive deploys. Without a deploy to reset them they would grow
    forever, so each is capped by entry count and trimmed oldest-first. */
-const VERSION = "v1.92.7";
+const VERSION = "v1.92.8";
 const SHELL = `gamedex-shell-${VERSION}`;
 const DATA = `gamedex-data-${VERSION}`;
 // Covers and screenshots run tens of KB each; manuals are whole PDFs, often MBs.

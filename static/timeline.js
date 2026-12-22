@@ -48,11 +48,6 @@ function timelineJumpToDay(iso) {
   });
 }
 
-function tlYearOf(r) {
-  const y = String(r.date || "").slice(0, 4);
-  return /^\d{4}$/.test(y) ? +y : null;
-}
-
 // The timeline buckets by whatever the sort is (date → years, Title → A–Z, Platform → each
 // platform, Rating → bands …), so the label a row falls under depends on the active sort's
 // primary key/type. Same shape as the grid's facet buckets, tuned for section headings.

@@ -148,14 +148,6 @@ function chFirstLetter(r) {
   return /[a-z]/.test(c) ? c.toUpperCase() : /[0-9]/.test(c) ? "#" : "?";
 }
 
-function chPlaytimeBucket(r) {
-  const t = r.completed ? r.completionTime : r.estimatedTime;
-  if (t == null) return "No Playtime";
-  if (t < 1) return "Under 1 Hour";
-  const h = Math.floor(t);
-  return `${h} Hour${h !== 1 ? "s" : ""}`;
-}
-
 // Only month/year affect the label. Reuse one formatter and one entry per month,
 // rather than constructing locale formatters for every purchase/completion date.
 const _chMonths = new Map();
@@ -172,16 +164,6 @@ const chMonth = (iso) => {
   return _chMonths.get(key);
 };
 
-function chRatingBucket(r) {
-  const cr = combinedRating(r);
-  return cr == null ? null : `${Math.floor(cr * 10) * 10}%`;
-}
-
-function chPriceBucket(r) {
-  const p = Math.trunc(r.purchasePrice || 0);
-  return p > 0 ? `$${p}.00` : "Free";
-}
-
 // numpy.percentile with linear interpolation, over every game's combined rating.
 let _chPct = null;
 function chPercentiles() {
@@ -195,7 +177,6 @@ function chPercentiles() {
   return (_chPct = { p1: q(1), p5: q(5), p10: q(10), p25: q(25), med: q(50), p75: q(75), p90: q(90), p95: q(95), p99: q(99) });
 }
 const chPctStr = (v) => (v * 100).toFixed(2) + "%";
-const chPercentileBucket = (r) => chPercentileOf(combinedRating(r));
 // Takes the RATING, not the row: the "percentile bands" transform is handed a value.
 function chPercentileOf(cr) {
   if (cr == null) return null;
@@ -1126,7 +1107,6 @@ function chGroupCol(key) {
   _chGroupCols.set(key, col);
   return col;
 }
-const chResetGroupCols = () => _chGroupCols.clear();
 
 // Resolving a grouping key is chGroupCol's job now (field|transform); this stays as the
 // name the rest of the file already calls.
