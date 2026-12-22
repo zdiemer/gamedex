@@ -11,7 +11,8 @@ crawl, no Cloudflare, no opaque keys:
 The only work is title -> ID, and GameTDB hands us that too: the tdb text database is a
 plain "<ID> = <Title>" list, downloadable, no auth. The 4th character of the ID is the
 region (E=US, P=EU/PAL, J=JP), and the region FOLDER is a function of it — E->US, but
-P->EN (not "EU"), verified against real 404s.
+P->EN (not "EU") and J->JA (not "JP"). That table, the URL template and the title key
+come from src/gametdb.py, so the tool and the server can't disagree about them again.
 
 This ONLY covers what GameTDB actually has as a flat wrap: Wii and GameCube. Its DS,
 3DS and Wii U art is a front-only 3D box render, not a wrap, so those platforms are not
@@ -34,7 +35,9 @@ import re
 import sys
 import urllib.request
 
-ART = "https://art.gametdb.com/wii/coverfullHQ/{region}/{id}.png"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+import gametdb  # noqa: E402  (src/gametdb.py: art URLs, region folders, title key)
+
 # Both Wii and GameCube IDs live in wiitdb.txt (there is no usable gctdb); GC IDs are
 # the ones whose first letter is G.
 TDB = "https://www.gametdb.com/wiitdb.txt?LANG=EN"
@@ -48,8 +51,7 @@ PLATFORM = {
     "Nintendo Wii": "wii", "Wii": "wii",
 }
 
-# 4th char of the ID -> the CDN's region folder. Note P maps to EN, not EU.
-REGION_FOLDER = {"E": "US", "P": "EN", "J": "JP", "K": "KO"}
+REGION_FOLDER = gametdb.ID_REGION_DIR      # 4th char of the ID -> the CDN's region folder
 # Which region to prefer, given the sheet's release region.
 REGION_PREF = {
     "North America": ["E", "P", "J"],
@@ -61,12 +63,6 @@ DEFAULT_PREF = ["E", "P", "J"]
 # GameTDB's Wii/GC wrap is a standard DVD-keepcase layout; the case dims differ by
 # platform but the slice ratio is the same ~1.51. (Kept in step with cp_wrap.TEMPLATES.)
 TEMPLATE = {"wii": "dvd", "gc": "gc"}
-
-
-def norm(title: str) -> str:
-    """Loose title key for matching the sheet against GameTDB."""
-    s = re.sub(r"[^a-z0-9]+", "", (title or "").lower())
-    return s
 
 
 def get(url: str, timeout: int = 60) -> bytes | None:
@@ -94,7 +90,7 @@ def exists(url: str) -> bool:
 
 
 def load_index() -> dict[str, dict[str, str]]:
-    """norm(title) -> {region_char: id}. Later duplicate titles don't clobber earlier
+    """gametdb.title_key(title) -> {region_char: id}. Later duplicate titles don't clobber earlier
     region variants, so a game present in US and EU keeps both."""
     raw = get(TDB, 120)
     if not raw:
@@ -111,7 +107,7 @@ def load_index() -> dict[str, dict[str, str]]:
         region = gid[3]
         if region not in REGION_FOLDER:
             continue
-        idx.setdefault(norm(title), {}).setdefault(region, gid)
+        idx.setdefault(gametdb.title_key(title), {}).setdefault(region, gid)
     return idx
 
 
@@ -119,7 +115,7 @@ def resolve(game, index) -> dict | None:
     plat = PLATFORM.get(game.get("platform"))
     if not plat:
         return None
-    variants = index.get(norm(game.get("title")))
+    variants = index.get(gametdb.title_key(game.get("title")))
     if not variants:
         return None
     # GameCube IDs start with G/D, Wii with R/S/etc. Keep them from crossing.
@@ -135,7 +131,7 @@ def resolve(game, index) -> dict | None:
         if not gid:
             continue
         folder = REGION_FOLDER[region]
-        url = ART.format(region=folder, id=gid)
+        url = gametdb.art_url("wii", "coverfullHQ", folder, gid)   # GameCube lives under /wii/ too
         if exists(url):
             return {"url": url, "region": folder, "rot": 0,
                     "template": TEMPLATE[plat], "source": "gametdb"}
