@@ -79,7 +79,7 @@ async function editPost(row, column, value, sheet) {
   // The server coerced it (0.85 from "85", a label from a code), so take ITS value
   // rather than the typed one — otherwise the row on screen and the row in the
   // overlay would disagree about what was written.
-  editApplyLocal(row, column, body.value);
+  editApplyLocal(row, column, body.value, body.derived);
   if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
   if (body.rows > 1) showToast(`Saved — ${body.rows} rows share that match key`, "i-edit");
   return body;
@@ -88,9 +88,10 @@ async function editPost(row, column, value, sheet) {
 // Patch the in-memory row the same way the server patched the dataset, including
 // the `_edited` marker the UI dots read. The row object here IS the one in
 // DATA.sheets, so every view sees it.
-function editApplyLocal(row, column, value) {
+function editApplyLocal(row, column, value, derived) {
   if (value === null || value === undefined) delete row[column];
   else row[column] = value;
+  editApplyDerived(row, derived);
   const edited = row._edited || (row._edited = []);
   if (!edited.includes(column)) edited.push(column);
   if (typeof renderAll === "function") renderAll();
@@ -106,15 +107,27 @@ async function editDrop(sheet, key, column) {
   const rows = ((DATA.sheets[sheet] || {}).rows) || [];
   for (const r of rows) {
     if (r._k !== key || r._rowId) continue;
-    if (body.state === "pending") editUnapplyLocal(r, column, body.base);
+    if (body.state === "pending") editUnapplyLocal(r, column, body.base, body.derived);
   }
   if (typeof renderAll === "function") renderAll();
   return body;
 }
 
-function editUnapplyLocal(row, column, base) {
+// Fields the server derives from the cell just written — a Notes edit's storefront,
+// subscription, accessory and the rest (src/notes.py). The browser takes the
+// server's answer rather than keeping its own copy of those rules; null clears one.
+function editApplyDerived(row, derived) {
+  if (!derived) return;
+  for (const [k, v] of Object.entries(derived)) {
+    if (v === null || v === undefined) delete row[k];
+    else row[k] = v;
+  }
+}
+
+function editUnapplyLocal(row, column, base, derived) {
   if (base === null || base === undefined) delete row[column];
   else row[column] = base;
+  editApplyDerived(row, derived);
   if (row._edited) row._edited = row._edited.filter((c) => c !== column);
 }
 

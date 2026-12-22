@@ -41,6 +41,28 @@ REQUIRED_ACCESSORY = {
 }
 
 
+# Every key process() can return. A row whose Notes changes must lose the old ones
+# before the new ones go on: "Steam" -> "GOG" is a swap, but "Steam" -> "" must
+# leave no digitalPlatform behind. None of these is a sheet column of its own, and
+# none is web-editable (edits.EDITABLE), so clearing them never loses a value.
+FIELDS = (
+    "digitalPlatform", "subscription", "delisted", "limitedPrint", "physicalMedia",
+    "requiredAccessory", "copiesOwned", "edition", "multiDiscCollection", "damaged",
+)
+
+
+def refresh(row: dict) -> dict:
+    """Re-derive a row's Notes fields in place, after its Notes cell changed.
+
+    Returns every field, None where it is now absent, so a client holding its own
+    copy of the row can apply the result without knowing the rules.
+    """
+    for k in FIELDS:
+        row.pop(k, None)
+    row.update(process(row.get("notes")))
+    return {k: row.get(k) for k in FIELDS}
+
+
 def process(notes) -> dict:
     """Notes -> the fields it encodes. Same early-return order as GamesMaster."""
     if not notes:
