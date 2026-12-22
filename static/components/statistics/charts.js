@@ -45,7 +45,7 @@ function barsV(data, opts = {}) {
   const { fmt = chartFmt, tone = "" } = opts;
   if (!data.length) return `<div class="s-empty">No data</div>`;
   const max = Math.max(1, ...data.map((d) => d.value));
-  const c1 = STATE[tone] || RAMP[0];
+  const c1 = STATE[tone] || FAMILY[0];             // one series: the first series slot
   // Past ~13 columns the value captions are wider than the bars they sit on and
   // start colliding. Drop them; the hover title still gives the exact figure.
   const showVals = data.length <= 13;
@@ -80,7 +80,7 @@ function donut(segments, opts = {}) {
     const p = (ang, rad) => [(r + rad * Math.cos(ang)).toFixed(2), (r + rad * Math.sin(ang)).toFixed(2)];
     const [x0, y0] = p(a0, r), [x1, y1] = p(a1, r), [xi0, yi0] = p(a1, rin), [xi1, yi1] = p(a0, rin);
     defs += `<linearGradient id="dg${i}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`;
+      <stop offset="0" style="stop-color:${c1}"/><stop offset="1" style="stop-color:${c2}"/></linearGradient>`;
     paths += `<path class="donut-seg" style="--d:${i * 60}ms"
       d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${xi0},${yi0} A${rin},${rin} 0 ${large} 0 ${xi1},${yi1} Z"
       fill="url(#dg${i})"/>`;
@@ -136,13 +136,13 @@ function multiLine(series, opts = {}) {
     const area = `${line} L${x(last.i).toFixed(1)},${(H - PAD.b).toFixed(1)} L${x(first.i).toFixed(1)},${(H - PAD.b).toFixed(1)} Z`;
     const uid = "ln" + Math.abs(hashStr(labels.join("|") + (s.label || "") + si));
     defs += `<linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${c1}" stop-opacity="${live.length > 1 ? ".22" : ".42"}"/>
-      <stop offset="1" stop-color="${c1}" stop-opacity="0"/></linearGradient>`;
+      <stop offset="0" style="stop-color:${c1}" stop-opacity="${live.length > 1 ? ".22" : ".42"}"/>
+      <stop offset="1" style="stop-color:${c1}" stop-opacity="0"/></linearGradient>`;
     const end = seq[seq.length - 1];
     paths += `<path class="ln-area" d="${area}" fill="url(#${uid})"/>
-      <path class="ln-line" d="${line}" fill="none" stroke="${c2}" stroke-width="2.5"
+      <path class="ln-line" d="${line}" fill="none" style="stroke:${c2}" stroke-width="2.5"
         stroke-linecap="round" stroke-linejoin="round"/>
-      <circle class="ln-end" cx="${x(end.i).toFixed(1)}" cy="${y(end.p.value).toFixed(1)}" r="3.6" fill="${c2}"/>`;
+      <circle class="ln-end" cx="${x(end.i).toFixed(1)}" cy="${y(end.p.value).toFixed(1)}" r="3.6" style="fill:${c2}"/>`;
   });
 
   /* One hover target per x, spanning the full height, rather than a target per
@@ -159,7 +159,7 @@ function multiLine(series, opts = {}) {
     const tip = [l, ...hits.map((h) => `${h.s.name ? h.s.name + ": " : ""}${fmt(h.p.value)}`)].join("\n");
     const marks = hits.map((h) => {
       const [, c2] = chartColor(h.s.color ?? h.si);
-      return `<circle class="ln-mark" cx="${x(i).toFixed(1)}" cy="${y(h.p.value).toFixed(1)}" r="4" fill="${c2}"/>`;
+      return `<circle class="ln-mark" cx="${x(i).toFixed(1)}" cy="${y(h.p.value).toFixed(1)}" r="4" style="fill:${c2}"/>`;
     }).join("");
     return `<g class="ln-band"${tipAttr(tip)}>
       <rect x="${(x(i) - bandW / 2).toFixed(1)}" y="${PAD.t}" width="${bandW.toFixed(1)}"
@@ -277,7 +277,7 @@ function intervals(items, opts = {}) {
   const maxD = Math.max(1, ...items.map((i) => +i.end - +i.start));
   const bars = placed.map(({ it, lane }) => {
     const d = +it.end - +it.start;
-    const c = RAMP[Math.min(RAMP.length - 1, Math.round((1 - d / maxD) * (RAMP.length - 1)))];
+    const c = rampColor(d / maxD);
     const left = pos(it.start), w = Math.max(0.7, pos(it.end) - left);
     const tag = it.link ? "button" : "div";
     return `<${tag} class="ivl-bar${it.link ? " linked" : ""}"
@@ -333,7 +333,7 @@ function scatter(points, opts = {}) {
       gap === 0 ? "You agreed" : `You rated it ${Math.abs(gap)} ${gap > 0 ? "higher" : "lower"}`,
     ].join("\n");
     return `<circle class="sc-dot${p.link ? " linked" : ""}" cx="${px(p.x).toFixed(1)}" cy="${py(p.y).toFixed(1)}"
-      r="4.5" fill="${c1}" style="--d:${Math.min(i * 6, 700)}ms"${chartLink(p.link)}${tipAttr(tip)}/>`;
+      r="4.5" style="fill:${c1};--d:${Math.min(i * 6, 700)}ms"${chartLink(p.link)}${tipAttr(tip)}/>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" class="s-svg scatter">
     ${grid}
@@ -377,9 +377,9 @@ function radar(axes, opts = {}) {
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" class="s-svg radar">
     ${rings}${spokes}
-    <polygon class="rd-poly" points="${poly}" fill="${c1}" fill-opacity=".28" stroke="${c2}" stroke-width="2"/>
+    <polygon class="rd-poly" points="${poly}" style="fill:${c1};stroke:${c2}" fill-opacity=".28" stroke-width="2"/>
     ${axes.map((a, i) => { const [x, y] = pt(i, a.value / max);
-      return `<circle class="rd-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${c2}" fill-opacity=".9"
+      return `<circle class="rd-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" style="fill:${c2}" fill-opacity=".9"
         ${tipAttr(a.tip || `${a.label} · ${a.hint || a.value}`)}/>`; }).join("")}
     ${labels}
   </svg>`;

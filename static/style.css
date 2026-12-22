@@ -55,6 +55,23 @@
   --on-warn: #2a1f02;
   --bad: #f87171;
 
+  /* Chart colours (charts.js). Validated per theme against this theme's card and
+     bar-track surfaces, not flipped automatically.
+     Ramp: one violet hue for magnitude/order. More = more contrast with the
+     surface, so here "more" is lighter; every step mixed between the two ends
+     clears 3:1 on --surface-2 (the old dark-on-dark low end was 1.06:1).
+     Series: categories that differ in kind. The order is the colour-blind-safety
+     mechanism (adjacent pairs separate under deutan/protan simulation), so
+     append, never reorder. */
+  --chart-ramp-hi: #c7b9ff;
+  --chart-ramp-lo: #7c5cff;
+  --chart-1: #9887ef;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #338ced;
+  --chart-5: #d28e05;
+  --chart-6: #e24d8b;
+
   /* Theme-dependent surfaces. Everything below has a light counterpart, so no
      rule outside this block should hardcode a colour that only works on dark. */
   --bar-bg: rgba(14, 17, 23, .72);      /* sticky top bar (translucent) */
@@ -119,6 +136,18 @@
   --warn: #b7791f;
   --on-warn: #ffffff;
   --bad: #dc2626;
+
+  /* Light steps of the same chart hues; "more" is darker here. Every ramp step
+     clears 3:1 on --surface-2. Series 2-6 sit under 3:1 on white, so a chart
+     using them must carry a legend or direct labels (they all do). */
+  --chart-ramp-hi: #2a1a8c;
+  --chart-ramp-lo: #8c72ff;
+  --chart-1: #6a4ce2;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #257de0;
+  --chart-5: #f2a600;
+  --chart-6: #ee7fac;
 
   --bar-bg: rgba(255, 255, 255, .78);
   --bar-bg-2: rgba(255, 255, 255, .6);
