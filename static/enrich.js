@@ -195,6 +195,8 @@ async function postEnrich(keys) {
       resetSearchCache();
       patchEnrichedCells();
       if (activeTab === "home" && typeof patchHomeCovers === "function") patchHomeCovers();
+      // Collections paints its own tiles too, and asks for their art (requestGroupCovers).
+      else if (activeTab === "groups" && typeof patchGroupCovers === "function") patchGroupCovers();
       /* Pick has no in-place patcher and few cards to draw, so a re-render is the cheap
          option — but ONLY when this batch touched a game the picker is showing. It used
          to fire on every batch, so the background library poll repainted the tab every

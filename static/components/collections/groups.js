@@ -170,6 +170,7 @@ function _renderGroups() {
       el.onclick = () => { const x = s.games[+el.dataset.fi]; if (x) openDrawer(x, "games"); };
     });
     host.scrollTop = 0;
+    requestGroupCovers(host);
     return;
   }
 
@@ -205,9 +206,11 @@ function _renderGroups() {
     $(".fr-grid").innerHTML = sorted(all.filter((s) => !q2 || s.name.toLowerCase().includes(q2)))
       .slice(0, 120).map(groupCardHtml).join("");
     wireGroupCards(host);
+    requestGroupCovers(host);
   };
   $("#grSort").onchange = (e) => { groupState.sort = e.target.value; renderGroups(); };
   wireGroupCards(host);
+  requestGroupCovers(host);
 }
 
 // The landing page: choose an axis. Each tile shows how many groups that axis
@@ -243,27 +246,45 @@ function renderGroupMenu(host) {
   });
 }
 
+// Every kind of cover placeholder Collections paints, so asking for art (requestGroupCovers)
+// and filling it in (patchGroupCovers) can't disagree about what a placeholder looks like.
+// The favourite card's used to be missing here, so it never filled in.
+const GROUP_ART = [
+  { card: "[data-fk]", key: "fk", ph: ".fr-art.ph", size: "cover_big", cls: "fr-art" },          // group tile
+  { card: ".fr-fav-card[data-fg]", key: "fg", ph: ".fr-fav-art.ph", size: "cover_big", cls: "fr-fav-art" },
+  { card: ".fr-game[data-fg]", key: "fg", ph: ".fr-ph", size: "cover_small", cls: "" },          // game row
+];
+
+/* Ask for the games whose art is still a placeholder. Collections never did, so a cover
+   only arrived if another view happened to fetch that game, or when the whole-library map
+   re-rendered the tab — a game that map doesn't hold yet stayed a grey tile (#59). Home had
+   the same gap (see renderHome). maybeEnrich skips keys already known or in flight. */
+function requestGroupCovers(host) {
+  if (!host || typeof maybeEnrich !== "function") return;
+  const rows = [];
+  for (const a of GROUP_ART) {
+    host.querySelectorAll(a.card).forEach((el) => {
+      if (el.dataset[a.key] && el.querySelector(a.ph)) rows.push({ _k: el.dataset[a.key] });
+    });
+  }
+  if (rows.length) maybeEnrich(rows);
+}
+
 // Enrichment lands after the first paint; fill the art in place rather than
-// re-rendering the grid.
+// re-rendering the grid. Called when a page-scoped batch lands (enrich.js).
 function patchGroupCovers() {
   const host = $("#groups");
   if (!host || host.hidden) return;
-  host.querySelectorAll("[data-fk]").forEach((el) => {
-    const ph = el.querySelector(".fr-art.ph");
-    if (!ph) return;
-    const cs = coverSrc(ENRICH[el.dataset.fk], "cover_big");
-    if (!cs) return;
-    const img = document.createElement("img");
-    img.className = "fr-art"; img.loading = "lazy"; img.alt = ""; img.src = cs;
-    ph.replaceWith(img);
-  });
-  host.querySelectorAll("[data-fg]").forEach((el) => {
-    const ph = el.querySelector(".fr-ph");
-    if (!ph) return;
-    const cs = coverSrc(ENRICH[el.dataset.fg], "cover_small");
-    if (!cs) return;
-    const img = document.createElement("img");
-    img.loading = "lazy"; img.alt = ""; img.src = cs;
-    ph.replaceWith(img);
-  });
+  for (const a of GROUP_ART) {
+    host.querySelectorAll(a.card).forEach((el) => {
+      const ph = el.querySelector(a.ph);
+      if (!ph) return;
+      const cs = coverSrc(ENRICH[el.dataset[a.key]], a.size);
+      if (!cs) return;
+      const img = document.createElement("img");
+      if (a.cls) img.className = a.cls;
+      img.loading = "lazy"; img.alt = ""; img.src = cs;
+      ph.replaceWith(img);
+    });
+  }
 }
