@@ -44,6 +44,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
+import notes as notes_mod
 import parse as parse_mod
 from constants import PLATFORM_NAMES
 from excel_game import ExcelPlatform
@@ -319,6 +320,19 @@ def find_rows(parsed: dict, sheet: str, match_key: str) -> list:
     return out
 
 
+
+def rederive(sheet: str, column: str, row: dict) -> dict | None:
+    """Keep a Games row's Notes-derived fields in step with its Notes cell.
+
+    parse_workbook derives them once, from the workbook; an edit overlaid
+    afterwards would otherwise leave the old storefront, subscription or
+    accessory on the row until the spreadsheet itself caught up. Returns the
+    fresh fields (None for any other column) for the API to hand the client.
+    """
+    if sheet == "games" and column == "notes":
+        return notes_mod.refresh(row)
+    return None
+
 class Edits:
     def __init__(self, db_path: str):
         self._lock = threading.Lock()
@@ -398,6 +412,7 @@ class Edits:
                 r.pop(column, None)
             else:
                 r[column] = base
+            rederive(sheet, column, r)
             edited = r.get("_edited")
             if edited and column in edited:
                 edited.remove(column)
@@ -656,6 +671,7 @@ class Edits:
                     r.pop(col, None)            # a staged clear empties the cell
                 else:
                     r[col] = want
+                rederive(sheet, col, r)
                 # The UI marks an overlaid cell as yours-not-the-sheet's, so a value
                 # that hasn't been reconciled yet is never mistaken for one that has.
                 edited = r.setdefault("_edited", [])

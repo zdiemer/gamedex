@@ -44,6 +44,7 @@ import edits as edits_mod
 import hilo as hilo_mod
 import itad as itad_mod
 import manualcover as manualcover_mod
+import notes as notes_mod
 import picross as picross_mod
 import platformdb as platformdb_mod
 import platform_sync as platform_sync_mod
@@ -543,8 +544,21 @@ def api_edit_field(body: FieldEdit, user: dict = Depends(require_admin)):
     _write_through(data)
     # `rows` > 1 means two sheet rows share a match key, so the edit went to both.
     # Say so rather than letting it look like a single-row write.
-    return {"ok": True, "value": value, "rows": max(len(real), 1),
-            "counts": EDITS.counts()}
+    out = {"ok": True, "value": value, "rows": max(len(real), 1), "counts": EDITS.counts()}
+    derived = _derived_after(data, body.sheet, body.key, body.column)
+    if derived is not None:
+        out["derived"] = derived
+    return out
+
+
+def _derived_after(data, sheet: str, key: str, column: str):
+    """The fields the server derived from the cell just written (a Notes edit's
+    storefront, subscription, accessory...), so the browser patches its copy of
+    the row from the server's rules instead of keeping a second set of them."""
+    if not data or sheet != "games" or column != "notes":
+        return None
+    rows = edits_mod.find_rows(data, sheet, key)
+    return {k: rows[0].get(k) for k in notes_mod.FIELDS} if rows else None
 
 
 @app.delete("/api/edits")
@@ -553,9 +567,13 @@ def api_edit_drop(key: str, column: str, sheet: str = "games",
     """Discard a staged edit and put the spreadsheet's own value back on screen."""
     res = EDITS.drop_field(sheet, key, column)
     data = _live_data()
+    out = {"ok": True, **res, "counts": EDITS.counts()}
     if data and res["dropped"] and res["state"] == "pending":
         EDITS.restore(data, sheet, key, column, res["base"])
-    return {"ok": True, **res, "counts": EDITS.counts()}
+        derived = _derived_after(data, sheet, key, column)
+        if derived is not None:
+            out["derived"] = derived
+    return out
 
 
 class AddGame(BaseModel):

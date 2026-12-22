@@ -278,6 +278,66 @@ check("mapped platform list is distinct and skips ambiguity",
       ]),
       ["PC", "Nintendo Switch"])
 
+# ---- Notes-derived fields follow a Notes edit -------------------------------
+# parse_workbook unpacks Notes into digitalPlatform/subscription/... once. An edit
+# overlaid afterwards must re-derive them, or challenges and facets keep reading
+# the old storefront until the spreadsheet catches up.
+print("notes edits re-derive their fields")
+import notes as notes_mod                                    # noqa: E402
+
+def parsed_row(notes):
+    r = row(notes=notes)
+    r.update(notes_mod.process(notes))
+    return r
+
+samples = (sorted(notes_mod.DIGITAL_PLATFORM | notes_mod.SUBSCRIPTION_SERVICE
+                  | notes_mod.LIMITED_PRINT_COMPANY | notes_mod.PHYSICAL_MEDIA_FORMAT
+                  | notes_mod.REQUIRED_ACCESSORY)
+           + ["Delisted", "Limited Run Games - Collector's Edition", "Gray and gold copies",
+              "Collection with Foo", "Broken case, UAE edition", "Link", ""])
+emitted = set()
+for n in samples:
+    emitted |= set(notes_mod.process(n))
+check("FIELDS lists every key process() can emit", sorted(emitted - set(notes_mod.FIELDS)), [])
+check("no derived field is web-editable",
+      sorted(set(notes_mod.FIELDS) & edits_mod.EDITABLE["games"]), [])
+
+E = new_store()
+data = sheet([parsed_row("Steam")])
+E.stage_field("games", KEY, "notes", "GOG", "Steam")
+E.apply(data)
+r0 = data["games"]["rows"][0]
+check("storefront swapped", r0.get("digitalPlatform"), "GOG")
+
+E = new_store()
+data = sheet([parsed_row("Steam")])
+E.stage_field("games", KEY, "notes", "Xbox Game Pass", "Steam")
+E.apply(data)
+r0 = data["games"]["rows"][0]
+check("old storefront cleared", "digitalPlatform" in r0, False)
+check("subscription set", r0.get("subscription"), "Xbox Game Pass")
+
+E = new_store()
+data = sheet([parsed_row("Super Scope")])
+E.stage_field("games", KEY, "notes", None, "Super Scope")
+E.apply(data)
+check("a cleared Notes clears its accessory", "requiredAccessory" in data["games"]["rows"][0], False)
+
+# Dropping the edit puts the sheet's Notes back, and its fields with it.
+E = new_store()
+data = sheet([parsed_row("Steam")])
+E.stage_field("games", KEY, "notes", "GOG", "Steam")
+E.apply(data, retire=False)
+E.restore(data, "games", KEY, "notes", "Steam")
+check("restore re-derives", data["games"]["rows"][0].get("digitalPlatform"), "Steam")
+
+check("rederive reports every field",
+      edits_mod.rederive("games", "notes", row(notes="Nintendo Power")),
+      {**{k: None for k in notes_mod.FIELDS}, "requiredAccessory": "Nintendo Power"})
+check("rederive ignores other columns", edits_mod.rederive("games", "rating", row()), None)
+check("rederive ignores the Completed sheet's notes",
+      edits_mod.rederive("completed", "notes", row(notes="Steam")), None)
+
 print()
 if FAILED:
     print(f"{len(FAILED)} FAILURE(S):")
