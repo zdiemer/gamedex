@@ -35,7 +35,6 @@ const freshState = () => ({ search: "", facets: {}, expanded: {}, sort: null, pa
 for (const t of TABS) {
   tabState[t] = { ...freshState(), view: VIEW_DEFAULT[t], combine: COMBINE_DEFAULT[t], pageSize: PAGE_SIZE_DEFAULT };
 }
-const viewOf = () => tabState[activeTab].view;
 const combineOn = () => tabState[activeTab].combine;
 // Guarded on the tab having row state at all: the search pseudo-tab pages its own
 // results (search.js) and has no tabState entry of its own.

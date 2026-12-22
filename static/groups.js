@@ -214,14 +214,6 @@ function wireGroupCards(host) {
   });
 }
 
-// Open a grouping from anywhere (a chip in the drawer, the command palette).
-function openGroup(kind, name) {
-  goTab("groups", () => {
-    groupState.kind = kind;
-    groupState.open = name || null;
-  });
-}
-
 // Landing state (core.js): back to the axis menu, with the find box and sort as found.
 TAB_RESET.groups = () => {
   groupState.kind = null; groupState.open = null;
