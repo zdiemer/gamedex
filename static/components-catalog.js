@@ -426,7 +426,27 @@ const COMPONENT_SOURCES = [
     "name": "renderGroupMenu",
     "symbol": "renderGroupMenu",
     "file": "components/collections/groups.js",
-    "line": 215,
+    "line": 218,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-groups-js-GROUP_ART-02f88d18e8",
+    "legacyId": "groups-GROUP_ART",
+    "name": "GROUP_ART",
+    "symbol": "GROUP_ART",
+    "file": "components/collections/groups.js",
+    "line": 252,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-groups-js-requestGroupCovers-4a241bac46",
+    "legacyId": "groups-requestGroupCovers",
+    "name": "requestGroupCovers",
+    "symbol": "requestGroupCovers",
+    "file": "components/collections/groups.js",
+    "line": 262,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -436,7 +456,7 @@ const COMPONENT_SOURCES = [
     "name": "patchGroupCovers",
     "symbol": "patchGroupCovers",
     "file": "components/collections/groups.js",
-    "line": 248,
+    "line": 275,
     "category": "Collections & challenges",
     "tab": "groups"
   },
