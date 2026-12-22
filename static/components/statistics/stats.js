@@ -10,21 +10,21 @@ function svgBarsH(data, width = 340, barH = 20, gap = 7, fmt = (v) => v.toLocale
   data.forEach((d, i) => {
     const w = Math.max(2, chartW * d.value / max);
     out += `<g transform="translate(0,${y})"><text x="${labelW - 6}" y="${barH / 2}" dy="0.35em" text-anchor="end" class="s-lbl">${escapeHtml(String(d.label))}</text>` +
-      `<rect x="${labelW}" y="1" width="${w.toFixed(1)}" height="${barH - 2}" rx="3" fill="${PALETTE[i % PALETTE.length]}"/>` +
+      `<rect x="${labelW}" y="1" width="${w.toFixed(1)}" height="${barH - 2}" rx="3" style="fill:${rampAt(i, data.length)}"/>` +
       `<text x="${(labelW + w + 5).toFixed(1)}" y="${barH / 2}" dy="0.35em" class="s-val">${escapeHtml(fmt(d.value))}</text></g>`;
     y += barH + gap;
   });
   return `<svg viewBox="0 0 ${width} ${h}" class="s-svg" preserveAspectRatio="xMinYMin meet">${out}</svg>`;
 }
 
-function svgBarsV(data, width = 360, height = 170, color = PALETTE[0]) {
+function svgBarsV(data, width = 360, height = 170, color = FAMILY[0]) {
   if (!data.length) return `<div class="s-empty">No data</div>`;
   const max = Math.max(1, ...data.map((d) => d.value)), n = data.length, bw = width / n;
   let out = "";
   data.forEach((d, i) => {
     const bh = (height - 26) * d.value / max;
     out += `<g transform="translate(${(i * bw).toFixed(1)},0)">` +
-      `<rect x="${(bw * 0.15).toFixed(1)}" y="${(height - 26 - bh).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${color}"/>` +
+      `<rect x="${(bw * 0.15).toFixed(1)}" y="${(height - 26 - bh).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" style="fill:${color}"/>` +
       `<text x="${(bw / 2).toFixed(1)}" y="${height - 9}" text-anchor="middle" class="s-axis">${escapeHtml(String(d.label))}</text>` +
       (d.value ? `<text x="${(bw / 2).toFixed(1)}" y="${(height - 28 - bh).toFixed(1)}" text-anchor="middle" class="s-val">${d.value}</text>` : "") + `</g>`;
   });
@@ -39,11 +39,11 @@ function svgDonut(segments, size = 150) {
     const a1 = a0 + 2 * Math.PI * s.value / total, large = a1 - a0 > Math.PI ? 1 : 0;
     const p = (ang, rad) => [(r + rad * Math.cos(ang)).toFixed(2), (r + rad * Math.sin(ang)).toFixed(2)];
     const [x0, y0] = p(a0, r), [x1, y1] = p(a1, r), [xi0, yi0] = p(a1, rin), [xi1, yi1] = p(a0, rin);
-    paths += `<path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${xi0},${yi0} A${rin},${rin} 0 ${large} 0 ${xi1},${yi1} Z" fill="${PALETTE[i % PALETTE.length]}"/>`;
+    paths += `<path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${xi0},${yi0} A${rin},${rin} 0 ${large} 0 ${xi1},${yi1} Z" style="fill:${FAMILY[i % FAMILY.length]}"/>`;
     a0 = a1;
   });
   const legend = segments.filter((s) => s.value).map((s, i) =>
-    `<div class="s-leg"><span style="background:${PALETTE[i % PALETTE.length]}"></span>${escapeHtml(String(s.label))} <b>${s.value}</b></div>`).join("");
+    `<div class="s-leg"><span style="background:${FAMILY[i % FAMILY.length]}"></span>${escapeHtml(String(s.label))} <b>${s.value}</b></div>`).join("");
   return `<div class="s-donut-wrap"><svg viewBox="0 0 ${size} ${size}" class="s-donut">${paths}</svg><div class="s-legend">${legend}</div></div>`;
 }
 
@@ -453,14 +453,14 @@ function renderStatsCompleted(rows, games) {
 
   return sect("Completed games", [
       statPanel("Finished vs added, cumulatively", multiLine([
-        { points: cumAcquired, color: 3, name: "Acquired", label: `Acquired · ${last(cumAcquired)}` },
-        { points: cumAdded, color: 1, name: "Added to the sheet", label: `Added to the sheet · ${last(cumAdded)}` },
+        { points: cumAcquired, color: 1, name: "Acquired", label: `Acquired · ${last(cumAcquired)}` },
+        { points: cumAdded, color: 2, name: "Added to the sheet", label: `Added to the sheet · ${last(cumAdded)}` },
         { points: cumulative, color: 0, name: "Finished", label: `Finished · ${rows.length.toLocaleString()}` },
       ]), "wide",
       "The gap between the lines is your backlog. Acquired uses Date Purchased; Added uses Date Added, which only starts in 2024. That is when you began recording it, not a gap in the chart."),
       statPanel("Your hall of fame", posterRow(bestRows, { note: (r) => `${Math.round(r.rating * 100)}%` }), "wide"),
       statPanel("You vs the critics", scatter(scatterPts, { xLabel: "Critics", yLabel: "You" })),
-      statPanel("Your taste, by genre", radar(genreRadar, { color: 4 }), "",
+      statPanel("Your taste, by genre", radar(genreRadar, { color: 0 }), "",
         "Your average rating per genre (0-100%), for genres you've finished 15+ games in. A long spoke means you rate that genre highly, not that you play it a lot."),
       statPanel("Completions per year", barsV(yearData, { tone: "good" }), "wide"),
       statPanel("Completions by month", barsV(monthData, { tone: "good" })),
@@ -570,7 +570,7 @@ function renderStatsPurchases(rows, games) {
   return sect("Purchases & collection", [
     statPanel("Spending per year", barsV(spendData, { fmt: usd, tone: "warn" }), "wide"),
     statPanel("Games bought per year", barsV(boughtData)),
-    statPanel("Cumulative spend", areaLine(cumSpend, { color: 3, fmt: usd, label: usd(totalSpent) + " all in" }), "wide"),
+    statPanel("Cumulative spend", areaLine(cumSpend, { color: 1, fmt: usd, label: usd(totalSpent) + " all in" }), "wide"),
     ...(VALUE_HISTORY && VALUE_HISTORY.length > 1
       ? [statPanel("Collection value over time",
           areaLine(VALUE_HISTORY.map((h) => ({ label: fmtDate(h.day).replace(/,.*/, ""), value: Math.round(h.total) })),

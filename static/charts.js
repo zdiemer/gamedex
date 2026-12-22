@@ -22,15 +22,26 @@
    3 CATEGORY — a few harmonised hues, only where the categories differ in KIND.
 
    What this replaces: twelve rotating hues handed out in render order, so a bar
-   was teal because it was third. Nothing was encoded. */
-const RAMP = ["#7C5CFF", "#6B4FE0", "#5B44C2", "#4C3AA3", "#3D3085", "#332A70", "#2A2360", "#241E52"];
-const STATE = { good: "#35D07F", warn: "#F5A524", bad: "#F2555A" };
-// Only for genuinely different KINDS of thing (platform families), never for a ranking.
-const FAMILY = ["#7C5CFF", "#3DBFD9", "#4FC08D", "#E8894A", "#9AA4B8", "#C77DD6"];
+   was teal because it was third. Nothing was encoded.
+
+   Every colour is a theme token from style.css (--chart-*, --good/--warn/--bad),
+   so a chart follows the light/dark toggle without re-rendering. Being var()s,
+   they only work in CSS: write SVG colours as style="fill:…", never fill="…". */
+
+// 1 MAGNITUDE: t in [0, 1], 1 = the most. Mixed between the theme's two ramp ends.
+const rampColor = (t) => {
+  const pct = Math.round(Math.min(1, Math.max(0, t)) * 100);
+  return `color-mix(in oklab, var(--chart-ramp-hi) ${pct}%, var(--chart-ramp-lo))`;
+};
+// 2 STATE: the app's own status tokens.
+const STATE = { good: "var(--good)", warn: "var(--warn)", bad: "var(--bad)" };
+// 3 CATEGORY: only for genuinely different KINDS of thing (platform families), never
+// for a ranking. Fixed order; a seventh kind would repeat, so fold it into "Other".
+const FAMILY = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`);
 
 // A ranked bar already encodes its value in LENGTH. The ramp reinforces that
-// order instead of arguing with it.
-const rampAt = (i, n) => RAMP[Math.min(RAMP.length - 1, Math.round((i / Math.max(1, n - 1)) * (RAMP.length - 1)))];
+// order instead of arguing with it: the first (largest) bar gets the most contrast.
+const rampAt = (i, n) => rampColor(1 - i / Math.max(1, n - 1));
 const chartColor = (i) => [FAMILY[i % FAMILY.length], FAMILY[i % FAMILY.length]];
 
 // Click targets are registered per render and referenced by index, so a bar can

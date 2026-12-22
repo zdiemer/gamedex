@@ -8,7 +8,6 @@
    why. Year-in-review and the backlog burn-down are the two views built on top. */
 
 // ---- Stats dashboard (hand-rolled SVG, no deps) -------------------------
-const PALETTE = ["#7c5cff", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#fb923c", "#a78bfa", "#2dd4bf", "#f87171", "#e879f9", "#facc15"];
 function countBy(arr) {
   const m = new Map();
   for (const v of arr) { if (v == null || v === "") continue; m.set(v, (m.get(v) || 0) + 1); }
