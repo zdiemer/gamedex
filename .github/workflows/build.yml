@@ -36,6 +36,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/scraper_health_checks.py
+      - name: Enrichment queue and parking tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/enrichment_queue.py
       - name: Asset-cache SSRF guard tests
         run: >-
           docker run --rm --entrypoint python
