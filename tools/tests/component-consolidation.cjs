@@ -120,7 +120,7 @@ const assert = require('node:assert/strict');
   assert.ok(posters.picker && posters.candidate);assert.equal(posters.lazy,0);
   // Check all eight feature panel roots, data hooks and escaped body text.
   const panels=await page.evaluate(()=>{
-   KHC.test={name:'Album',url:'https://example.com',tracks:[{name:'Track'}]};
+   SOURCE_CACHE.khinsider.test={name:'Album',url:'https://example.com',tracks:[{name:'Track'}]};
    const parts=[mineAchHtml('steam',{achievements:[{name:'Trophy',unlocked:true}]}),
     mineShotsHtml('steam',{screenshots:[{url:'icon.svg',caption:'Shot'}]}),
     mineReviewHtml('steam',{review:{text:'<review>',recommended:true}}),soundtrackHtml('test'),

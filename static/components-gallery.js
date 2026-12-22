@@ -6,19 +6,19 @@ drawerRow = { _k: "example", title: "Example Adventure", platform: "PC", release
   genre: "Adventure", rating: .9, estimatedTime: 18, condition: "Complete", physicalMedia: "Cartridge" };
 DATA = { sheets: { games: { columns: [{ key: "title", primary: true }], rows: [drawerRow] }, completed: { rows: [] } } };
 ENRICH.example = { coverUrl: "icon.svg", rating: .88, metascore: 88, hltbBest: 18, geCib: 48 };
-GEC.example = { priceLoose: 28, priceCib: 48, priceNew: 70, priceManual: 8, priceBox: 12 };
-ADBC.example = { players: 2, controls: "Joystick", buttons: 3, manufacturer: "Example studio", year: 1994, history: "Example cabinet history." };
-VNC.example = { description: "An example visual novel synopsis.", rating: .84, hours: 22 };
-VGC.example = { units: 1200000, shipped: 1200000, sold: 1100000, console: "PC" };
-THC.example = { platform: "Thumby", description: "A tiny adventure with pixel-art graphics.", icon: "icon.svg" };
-COOPC.example = { localPlayers: 2, onlinePlayers: 4, campaignCoop: true, dropIn: true, features: ["Shared screen", "Online co-op"] };
-SXC.example = { deck: "Verified", protonTier: "platinum", reviewScore: .92, positive: 3864, negative: 336 };
-SRC.example = { wrTime: "42m 10s", categories: [{ category: "Any%", time: "42m 10s" }, { category: "100%", time: "1h 18m" }] };
-GDC.example = { sections: ["Walkthrough", "Items", "Secrets"], hasWalkthrough: true, url: "https://strategywiki.org/" };
-PCGWC.example = { widescreen: "true", ultrawide: "limited", hdr: "false", controller: "true", win64: "true" };
-WDC.example = { composers: ["Example composer"], directors: ["Example director"] };
-MANC.example = { pages: 32 };
-GTDBC.example = { gameId: "DEMO", region: "North America" };
+SOURCE_CACHE.gameye.example = { priceLoose: 28, priceCib: 48, priceNew: 70, priceManual: 8, priceBox: 12 };
+SOURCE_CACHE.arcadedb.example = { players: 2, controls: "Joystick", buttons: 3, manufacturer: "Example studio", year: 1994, history: "Example cabinet history." };
+SOURCE_CACHE.vndb.example = { description: "An example visual novel synopsis.", rating: .84, hours: 22 };
+SOURCE_CACHE.vgchartz.example = { units: 1200000, shipped: 1200000, sold: 1100000, console: "PC" };
+SOURCE_CACHE.thumby.example = { platform: "Thumby", description: "A tiny adventure with pixel-art graphics.", icon: "icon.svg" };
+SOURCE_CACHE.cooptimus.example = { localPlayers: 2, onlinePlayers: 4, campaignCoop: true, dropIn: true, features: ["Shared screen", "Online co-op"] };
+SOURCE_CACHE.steamx.example = { deck: "Verified", protonTier: "platinum", reviewScore: .92, positive: 3864, negative: 336 };
+SOURCE_CACHE.speedrun.example = { wrTime: "42m 10s", categories: [{ category: "Any%", time: "42m 10s" }, { category: "100%", time: "1h 18m" }] };
+SOURCE_CACHE.guides.example = { sections: ["Walkthrough", "Items", "Secrets"], hasWalkthrough: true, url: "https://strategywiki.org/" };
+SOURCE_CACHE.pcgw.example = { widescreen: "true", ultrawide: "limited", hdr: "false", controller: "true", win64: "true" };
+SOURCE_CACHE.wikidata.example = { composers: ["Example composer"], directors: ["Example director"] };
+SOURCE_CACHE.manuals.example = { pages: 32 };
+SOURCE_CACHE.gametdb.example = { gameId: "DEMO", region: "North America" };
 
 const SOURCE_TEXT = new Map();
 const loadSource = async file => {

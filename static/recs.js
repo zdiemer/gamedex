@@ -243,28 +243,27 @@ function mergeRecsMeta() {
 // Fetch per-game meta for the rows on screen (called from renderTable after paint). The
 // catalogue payload has covers + tags but no trailer / HLTB / platform — those come from the
 // same /api/games/meta the Wishlist tab uses, one page's worth at a time (25k games can't
-// all be fetched). One repaint per page's first meta load, then it's cached.
+// all be fetched). Completion times still resolving server-side are re-polled
+// (fetchGamesMeta), so Estimated Time fills in instead of staying blank for the session.
 async function loadRecsMeta(pageRows) {
   const need = pageRows.map((r) => r && r._igdbId).filter((id) => id && !_recsMetaFetched.has(id));
   if (!need.length || _recsMetaBusy) return;
   _recsMetaBusy = true;
   need.forEach((id) => _recsMetaFetched.add(id));
   try {
-    for (let i = 0; i < need.length; i += 200) {
-      const batch = need.slice(i, i + 200);
-      let j = null;
-      try { const r = await fetch("api/games/meta?ids=" + batch.join(",")); if (r.ok) j = await r.json(); } catch (_) {}
-      if (!j) continue;
-      const items = j.items || {};
-      for (const id of batch) RECS_META[id] = items[id] || null;
-    }
-    mergeRecsMeta();
-    // Patch in place, don't renderAll: the covers are already there (catalogue art), and the
-    // hover preview reads video/shots off ENRICH live, so a full redraw would only flicker the
-    // grid and restart the tour. patchEnrichedCells refreshes the card bodies (platform, est
-    // time) and the previews light up on the next hover.
-    if (activeTab === "recs" && typeof patchEnrichedCells === "function") patchEnrichedCells();
+    const { failed } = await fetchGamesMeta(need, RECS_META, { batchSize: 200, onUpdate: patchRecsMeta });
+    failed.forEach((id) => _recsMetaFetched.delete(id));   // a failed request retries on the next paint
+    patchRecsMeta();
   } finally { _recsMetaBusy = false; }
+}
+
+// Patch in place, don't renderAll: the covers are already there (catalogue art), and the
+// hover preview reads video/shots off ENRICH live, so a full redraw would only flicker the
+// grid and restart the tour. patchEnrichedCells refreshes the card bodies (platform, est
+// time) and the previews light up on the next hover.
+function patchRecsMeta() {
+  mergeRecsMeta();
+  if (activeTab === "recs" && typeof patchEnrichedCells === "function") patchEnrichedCells();
 }
 
 function resetRecs() {

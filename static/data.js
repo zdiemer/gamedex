@@ -444,3 +444,62 @@ const userRatingOf = (row) => {
   if (e && e.vnRating != null) return e.vnRating;
   return row.gamefaqsUserRating;
 };
+
+/* Per-game IGDB meta for catalogue-game cards (trailer, release date, platforms, the
+   predict fields, a completion time): /api/games/meta, shared by the Wishlist,
+   Recommend and Swipe tabs, which each keep their own `store` (igdbId -> meta).
+
+   The server answers in two stages. `items` is ready at once; a game's completion time
+   may not be — `pending` lists the ids whose HLTB lookup is still running in the
+   background (~1 a second). A caller that shows completion times passes `onUpdate`, and
+   those ids are re-asked every few seconds until they resolve or the rounds run out;
+   `onUpdate(done)` runs after each round so the caller can merge, and repaint when
+   `done`. Re-asks go a bounded window at a time — there's no point refetching thousands
+   a round when the server clears ~8 — and one chain runs per store however many callers
+   feed it, so paging through Recommend doesn't stack timers.
+
+   An answered id is stored even when IGDB doesn't know it (null: don't ask again). An id
+   whose REQUEST failed is not stored and comes back in `failed`, so the caller can let
+   the next paint retry it instead of leaving that card empty for the session. */
+const META_REPOLL_MS = 3000, META_REPOLL_ROUNDS = 40, META_REPOLL_WINDOW = 200;
+const _metaRepolls = new Map();   // store -> {ids, round, timer, running, onUpdate}
+
+async function fetchGamesMeta(ids, store, { batchSize = 400, onUpdate = null } = {}) {
+  const pending = new Set(), failed = new Set();
+  for (let i = 0; i < ids.length; i += batchSize) {
+    const batch = ids.slice(i, i + batchSize);
+    let j = null;
+    try {
+      const r = await fetch("api/games/meta?ids=" + batch.join(","));
+      if (r.ok) j = await r.json();
+    } catch (_) { /* counted as failed below */ }
+    if (!j) { batch.forEach((id) => failed.add(id)); continue; }
+    const items = j.items || {};
+    for (const id of j.pending || []) pending.add(Number(id));
+    for (const id of batch) store[id] = items[id] || null;
+  }
+  if (onUpdate && pending.size) _queueMetaRepoll(store, pending, onUpdate);
+  return { pending, failed };
+}
+
+function _queueMetaRepoll(store, ids, onUpdate) {
+  let p = _metaRepolls.get(store);
+  if (!p) _metaRepolls.set(store, p = { ids: new Set(), round: 0, timer: null, running: false, onUpdate: new Set() });
+  ids.forEach((id) => p.ids.add(id));
+  p.onUpdate.add(onUpdate);
+  p.round = 0;                     // new work earns a fresh budget
+  if (!p.timer && !p.running) p.timer = setTimeout(() => _runMetaRepoll(store), META_REPOLL_MS);
+}
+
+async function _runMetaRepoll(store) {
+  const p = _metaRepolls.get(store);
+  p.timer = null; p.running = true; p.round++;
+  const batch = [...p.ids].slice(0, META_REPOLL_WINDOW);
+  const { pending, failed } = await fetchGamesMeta(batch, store);
+  p.running = false;
+  for (const id of batch) if (!pending.has(Number(id)) && !failed.has(id)) p.ids.delete(id);
+  const done = !p.ids.size || p.round >= META_REPOLL_ROUNDS;
+  if (done) _metaRepolls.delete(store);
+  else p.timer = setTimeout(() => _runMetaRepoll(store), META_REPOLL_MS);
+  p.onUpdate.forEach((fn) => fn(done));
+}
