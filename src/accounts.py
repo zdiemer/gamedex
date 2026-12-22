@@ -68,10 +68,6 @@ class Accounts:
         return bcrypt.hashpw(pw, bcrypt.gensalt(rounds=_BCRYPT_ROUNDS)).decode("ascii")
 
     # ---- bootstrap --------------------------------------------------------
-    def user_count(self) -> int:
-        with self._lock:
-            return self._db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-
     def bootstrap(self, username: str, password: str) -> bool:
         """Create the admin the first time only. A no-op once any user exists, so
         it's safe to call every boot and rotating the seed env never resets the
