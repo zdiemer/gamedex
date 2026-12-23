@@ -2142,7 +2142,7 @@ def index_html(game: str | None = None, gs: str | None = None):
         raw = _index_cache["html"]
     if game:
         try:
-            raw = _game_meta(raw, game, gs, snap)
+            raw = _preview_tags(raw, game, gs, snap)
         except Exception:
             log.exception("og: game meta for %r failed, serving the site card", game)
     return Response(content=raw, media_type="text/html",
@@ -2199,7 +2199,9 @@ def _set_meta(html: bytes, attr: str, name: str, value: str) -> bytes:
     return pat.sub(lambda m: m.group(1) + val + m.group(2), html, count=1)
 
 
-def _game_meta(html: bytes, mk: str, gs: str | None, snap: dict) -> bytes:
+def _preview_tags(html: bytes, mk: str, gs: str | None, snap: dict) -> bytes:
+    # Not _game_meta: that name is the GameMetaService behind /api/games/meta, and a
+    # def of the same name silently replaced it (1.92.17). app_names.py guards this.
     card = _og_card(mk, gs, snap)
     if card is None:
         return html
