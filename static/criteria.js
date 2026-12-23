@@ -172,6 +172,32 @@ function titleShapeTags(r) {
   if (t.length > 45) out.push("Absurdly long");
   return out;
 }
+/* Which of the sheet's own cells this row has filled in. "Has a storefront", "has no
+   required accessory": a criterion can only say "is one of these values", and a cell that
+   is merely SET has no value list to tick. Read straight off the row, so it answers for
+   the free-text columns too (Notes, MAME Romset) that the sidebar never offers as facets.
+   The booleans are left out: their facets already say Yes and No. */
+let _pickFilledCols = null, _pickFilledFor = null;
+function pickFilledCols() {
+  if (_pickFilledFor !== DATA) {
+    _pickFilledFor = DATA;
+    _pickFilledCols = ((DATA.sheets.games || {}).columns || [])
+      .filter((c) => c.type !== "bool" && c.key !== "title");
+  }
+  return _pickFilledCols;
+}
+const isFilled = (v) => v !== undefined && v !== null && v !== "";
+function filledTags(r) {
+  const out = [];
+  for (const c of pickFilledCols()) if (isFilled(r[c.key])) out.push(c.label);
+  return out;
+}
+// "Filled in: Notes" needs one cell read, not forty: listing every filled cell of every
+// row is most of the cost of bucketing the library by Subplatform.
+function filledMatches(want) {
+  const keys = pickFilledCols().filter((c) => want.has(c.label)).map((c) => c.key);
+  return (r) => keys.some((k) => isFilled(r[k]));
+}
 function birthdayTags(r) {
   const b = birthday();
   return b && typeof r.releaseDate === "string" && r.releaseDate.slice(5, 10) === b
@@ -266,6 +292,12 @@ function pickExtraFields() {
        Challenges has to be able to say "and it would really count". */
     { key: "__pk_candidate", label: "Challenge candidate", group: "Progress", kind: "fn",
       getVals: (r) => (isCandidate(r) ? ["Yes"] : ["No"]) },
+    // The Notes cell, verbatim. Free text, so not a sidebar facet, but "Notes is Bootleg"
+    // is exactly how the Subplatform rules (subplatform.js) tell a bootleg cart apart.
+    { key: "__pk_notes", label: "Notes", group: "More", kind: "fn",
+      getVals: (r) => (r.notes ? [String(r.notes)] : []) },
+    { key: "__pk_filled", label: "Filled in", group: "More", kind: "fn", getVals: filledTags,
+      matches: filledMatches },
     // An empty ladder means the column is empty too — offering it would be a dead end.
   ].filter((f) => f.kind !== "bucket" || f.buckets.length);
 }
@@ -340,11 +372,14 @@ function pickDecode(s) {
 /* Compiled to a closure tree once per pass rather than walked per row: resolving
    a field by key for each of 14.7k rows is how you make a dice roll feel slow.
    `except` drops one node — that's how a criterion's own value list gets counted
-   against everything BUT itself. */
-function compilePick(node, except) {
+   against everything BUT itself. `items` reads a row's values for a field; the default
+   is the memoised rowFacetItems, and a caller that must see a row edited in place (the
+   Subplatform rules) passes its own. A field whose values are costly to list can carry
+   matches(want) -> row predicate, answering "any of these?" without listing them. */
+function compilePick(node, except, items = rowFacetItems) {
   if (node === except) return () => true;
   if (isPickGroup(node)) {
-    const kids = node.kids.map((k) => compilePick(k, except));
+    const kids = node.kids.map((k) => compilePick(k, except, items));
     // An empty group is a group you haven't filled in yet, not a wall. (It matters:
     // `some` over nothing is false, so an empty OR would match no games at all.)
     if (!kids.length) return () => true;
@@ -354,7 +389,7 @@ function compilePick(node, except) {
   const col = pickFieldByKey(node.key);
   if (!col || !node.vals || !node.vals.length) return () => true;   // half-built: no-op
   const want = new Set(node.vals);
-  const f = (row) => rowFacetItems(row, col).some((it) => want.has(it.key));
+  const f = col.matches ? col.matches(want) : (row) => items(row, col).some((it) => want.has(it.key));
   return node.not ? (row) => !f(row) : f;
 }
 
@@ -504,12 +539,13 @@ function positionPickPop() {
   const above = c.top - PICK_POP_GAP - PICK_POP_EDGE;
   const up = pop.offsetHeight > below && above > below;
 
-  /* In the phone sheet the builder scrolls inside .pick-shbody, whose scrollport would
-     clip the pop to a sliver. Going fixed escapes the clip — the OPEN sheet carries no
-     transform, so the viewport is the containing block — and the pop spills out of the
-     sheet, free to take whatever the screen has below (or above) the chip. The sheet
-     still scrolls under it, so it re-anchors on every scroll tick. */
-  const sc = pop.closest(".pick-shbody");
+  /* In the phone sheet the builder scrolls inside .pick-shbody (and in a dialog, inside a
+     .pk-scroll body), whose scrollport would clip the pop to a sliver. Going fixed
+     escapes the clip — the OPEN sheet carries no transform, so the viewport is the
+     containing block — and the pop spills out of the sheet, free to take whatever the
+     screen has below (or above) the chip. The sheet still scrolls under it, so it
+     re-anchors on every scroll tick. */
+  const sc = pop.closest(".pick-shbody, .pk-scroll");
   if (sc && sc.clientHeight) {
     pop.style.position = "fixed";
     pop.style.left = `${Math.round(Math.min(Math.max(c.left, PICK_POP_EDGE), vw - PICK_POP_EDGE - pop.offsetWidth))}px`;

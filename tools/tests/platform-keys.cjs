@@ -38,7 +38,7 @@ const tables = [
   ['static/media.js', 'MEDIA'],
   ['static/launch.js', 'PLATFORM_STORE'],
   ['static/launch.js', 'ROMM_PLATFORM'],
-  ['static/challenges.js', 'CH_STOREFRONT'],
+  ['static/subplatform.js', 'SP_STOREFRONT'],
 ];
 for (const [file, name] of tables) {
   const keys = Object.keys(table(file, name));

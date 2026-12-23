@@ -3545,6 +3545,70 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .chb-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chb-group select { max-width: 260px; }
 .chb-group em { flex-basis: 100%; }
+/* ...and a grouping can combine fields (Platform × Release Region), one part per field. */
+.chb-gpart { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chb-gx { color: var(--dim); font-weight: 700; }
+.chb-gdel { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  background: none; color: var(--muted); cursor: pointer; }
+.chb-gdel:hover { color: var(--bad); border-color: var(--bad); }
+.ch-subrules { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- the Subplatform rules dialog (components/collections/subplatform.js) ----
+   A list of rules beside the selected rule's editor; one column on a phone. The panel
+   scrolls, and is a .pk-scroll so the criteria popover escapes its clip. */
+.ce.spx-ce { max-width: 1040px; max-height: calc(100dvh - 40px); overflow: auto; }
+.spx-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.spx-sum b { color: var(--text); }
+.spx-grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.spx-list { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto;
+  border: 1px solid var(--border); border-radius: 12px; }
+.spx-rule { display: flex; align-items: center; border-top: 1px solid var(--border); }
+.spx-rule:first-child { border-top: 0; }
+.spx-rule.on { background: var(--accent-soft); }
+.spx-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+  background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.spx-n { flex: none; width: 22px; text-align: right; color: var(--dim); font: 600 12px var(--font); }
+.spx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.spx-t b { font: 600 13px/1.25 var(--font); }
+.spx-t .muted { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spx-cnt { flex: none; font: 600 12px var(--font); color: var(--muted); }
+.spx-cnt.zero { color: var(--bad); }
+.spx-moves { flex: none; display: inline-flex; gap: 4px; padding-right: 8px; }
+.spx-mv { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.spx-mv:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.spx-mv:disabled { opacity: .35; cursor: default; }
+.spx-add { margin-top: 10px; }
+.spx-edit { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.spx-f { display: flex; flex-direction: column; gap: 6px; }
+.spx-f > span:first-child { font: 600 11px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.spx-f em { font: 400 12px/1.5 var(--font); color: var(--muted); font-style: normal; }
+.spx-edit input[type="text"], .spx-edit select { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font: 500 13px var(--font); max-width: 100%; min-width: 0; }
+.spx-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.spx-part { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0 6px 8px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.spx-part .spx-moves { margin-left: auto; }
+.spx-kind, .spx-when { font: 600 11px var(--font); color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+.spx-part input[type="text"] { width: 150px; }
+/* The literal text is spacing-sensitive (" (VR)"), and a proportional font hides a leading space. */
+.spx-part input[data-k="v"] { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+.spx-padd { display: flex; flex-wrap: wrap; gap: 6px; }
+.spx-prev { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 0; }
+.spx-prev b { color: var(--text); font-weight: 600; white-space: pre; }
+.spx-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px;
+  padding-top: 14px; border-top: 1px solid var(--border); }
+.spx-acts .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .ce.spx-ce { padding: 18px 14px; }
+  .spx-grid { grid-template-columns: minmax(0, 1fr); }
+  .spx-list { max-height: 40vh; }
+  /* Cancel and Save stay together on the right; Reset gets a line of its own below. */
+  .spx-acts { justify-content: flex-end; }
+  .spx-acts .spacer { display: none; }
+  .spx-acts [data-sp="reset"] { order: 1; flex: 1 1 100%; }
+}
 .np-btn {
   font: 500 13px/1 "Inter", sans-serif; padding: 9px 16px; border-radius: var(--r-sm);
   border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
@@ -5609,7 +5673,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   input, select, textarea,
   .field input, .facet-filter,
   .chb-row input[type="text"], .chb-row input[type="date"], .chb-row select,
-  .map-row input, .page-jump input, .auth-form input, .px-guess input {
+  .map-row input, .page-jump input, .auth-form input, .px-guess input,
+  .spx-edit input[type="text"], .spx-edit select {
     font-size: 16px;
   }
 }

@@ -478,6 +478,9 @@ const BOOL_NEGATABLE = new Set(["vr", "dlc", "wishlisted"]);
    them. Same shape as the _genreHay cache in filters.js. */
 let _rfiEpoch = -1;
 let _rfiMemo = new WeakMap();
+// For a computed facet whose answer moved without the enrichment moving: the Subplatform
+// rules being edited (subplatform.js). Wholesale, because a WeakMap cannot be walked.
+const rowFacetsInvalidate = () => { _rfiMemo = new WeakMap(); };
 
 function rowFacetItems(row, col) {
   if (_rfiEpoch !== _enrichEpoch) { _rfiEpoch = _enrichEpoch; _rfiMemo = new WeakMap(); }

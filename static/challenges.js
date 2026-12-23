@@ -87,54 +87,14 @@ function isCandidate(r) {
 
 // ---- bucket keys ---------------------------------------------------------
 
-// get_platform_completion_id: the platform, split by every distinction that
-// makes a playthrough feel like a different box — Famicom vs NES, XBLA vs disc,
-// Steam vs GOG, MAME vs not. Branch order is load-bearing (a Steam game is
-// "PC (Steam)", never "PC"), so it follows the source exactly.
-const CH_STOREFRONT = {
-  "Xbox": "Digital", "Xbox 360": "XBLA", "Xbox One": "Digital", "Xbox Series X|S": "Digital",
-  "PlayStation 3": "PSN", "PlayStation 4": "PSN", "PlayStation 5": "PSN",
-  "PlayStation Vita": "PSN", "Nintendo 3DS": "eShop", "New Nintendo 3DS": "eShop",
-  "Nintendo Wii U": "eShop", "Nintendo Switch": "eShop", "Nintendo Switch 2": "eShop",
-};
-const CH_VR_SPLIT = new Set(["PlayStation 4", "PlayStation 5"]);
-
+// get_platform_completion_id: the platform, split by every distinction that makes a
+// playthrough feel like a different box — Famicom vs NES, XBLA vs disc, Steam vs GOG,
+// MAME vs not. It was a hand-written function whose branch order was load-bearing; it is
+// an ordered rule table now (subplatform.js), first match wins, and the owner can edit
+// it. This stays the entry point: the Subplatform grouper and One Per Fan Translation
+// both ask it.
 function platformCompletionId(r) {
-  const p = r.platform;
-  if (!p) return null;
-  const notes = r.notes || null;
-
-  // PC storefronts and Playdate sub-platforms.
-  if (r.digitalPlatform) {
-    return `${p} (${r.digitalPlatform})${r.vr ? " (VR)" : ""}${r.dlc ? " (DLC)" : ""}`;
-  }
-  if (r.dlc) return `${p} (DLC)`;
-  if (p === "Arcade") {
-    if (notes) return `${p} (${notes})`;                      // LaserDisc, Naomi, Triforce…
-    return `${p} (${r.mameRomset ? "MAME" : "Non-MAME"})`;
-  }
-  if (p === "NES" && r.releaseRegion === "Japan") return `${p} (Famicom)`;
-  if ((p === "NES" || p === "Game Boy Color") && notes === "Bootleg") return `${p} (Bootleg)`;
-  if (p === "SNES" && r.releaseRegion === "Japan" && !r.requiredAccessory) return `${p} (Super Famicom)`;
-  if (r.subscription) return `${p}${r.vr ? " (VR)" : ""} (${r.subscription})`;
-
-  const store = CH_STOREFRONT[p];
-  if (store) {
-    const vr = r.vr && CH_VR_SPLIT.has(p) ? " (VR)" : "";
-    if (r.format === "Physical" || r.format === "Both") {
-      return `${p}${vr} (${r.releaseRegion || "Unknown"} Retail)`;
-    }
-    if (r.format === "Digital") return `${p}${vr} (${store})`;
-    return `${p}${vr} (Emulation)`;
-  }
-  if (r.requiredAccessory) return `${p} (${r.requiredAccessory})`;            // Nintendo Power, Super Scope…
-  if (p === "PlayStation Portable") {
-    if (r.format === "Physical" || r.format === "Both") return `${p} (${r.releaseRegion || "Unknown"} Retail)`;
-    if (r.format === "Digital") return `${p} (PSN)`;
-    return `${p} (Emulation)`;
-  }
-  if (!r.owned && p !== "PC" && p !== "Browser") return `${p} (Emulation)`;
-  return p;
+  return spSubplatform(r);
 }
 
 // ExcelGame.normal_title, far enough to get the first character right. The article goes
@@ -349,6 +309,7 @@ const CHALLENGES = [
       const p = platformCompletionId(r);
       return p ? `${p} (${r.english === "Full" ? "Translated" : "Untranslated"})` : null;
     },
+    usesSubplatform: true,
   },
   {
     id: "unplayable", icon: "i-alert", name: "One Per Platform (Unplayable)",
@@ -833,8 +794,7 @@ const CH_POST_HOC_FIELDS = new Set(["dateCompleted", "completionTime", "__g_rati
 // the real completion time can land it one hour either side. Shown, and labelled.
 const CH_ESTIMATED_FIELDS = new Set(["__g_playtime", "estimatedTime"]);
 
-const chGroupField = (c) => String(c.groupBy || "").split("|")[0];
-const chKnowableUnbeaten = (c) => !c.groupBy || !CH_POST_HOC_FIELDS.has(chGroupField(c));
+const chKnowableUnbeaten = (c) => !chGroupFieldsOf(c).some((f) => CH_POST_HOC_FIELDS.has(f));
 
 /* Which sheet rows this drawer is actually about.
 
@@ -1043,7 +1003,8 @@ function chWholeUnit(v, col) {
 /* The one grouping that ISN'T a field and a transform. It splits a platform by the things
    that make owning it feel different — Famicom apart from NES, MAME apart from the rest of
    Arcade, a retail disc apart from the same game on a storefront, VR and DLC apart again —
-   which is hand-written knowledge about a dozen platforms, not a reshaping of a column.
+   which is knowledge about a dozen platforms, not a reshaping of a column. That knowledge
+   is the Subplatform rule table (subplatform.js), editable from any challenge built on it.
    Named rather than composed, and named neutrally: it is a sub-platform, not a challenge. */
 const CH_NAMED_GROUPERS = [
   { key: "__g_subplatform", label: "Subplatform", getVals: (r) => [platformCompletionId(r)] },
@@ -1075,17 +1036,61 @@ const chGroupFieldByKey = (k) => chGroupFields().find((c) => c.key === k);
 // Which reshapings make sense for a field — what the builder's second select offers.
 const chTransformsFor = (col) => (col ? CH_TRANSFORMS.filter((t) => t.fits(col)) : []);
 
-/* "field|transform" -> a facet column that yields the bucket keys. Cached per key so the
-   same resolved column is handed to computeChallenge and to compilePick, and rowFacetItems
-   memoises against it. */
+/* Combining fields: "one per platform AND region" is one bucket per pair, "SNES (Japan)".
+   The key is the parts' own keys joined with "+" ("platform+releaseRegion",
+   "releaseRegion+dateAdded|year"). No field key or transform id contains a "+", so every
+   key stored before this still names a single field and resolves exactly as it did. */
+const CH_COMBINE = "+";
+const CH_COMBINE_MAX = 3;        // fields in one combination
+const CH_COMBINE_VALS = 64;      // buckets one game can land in (themes × keywords…)
+const chGroupParts = (key) => String(key || "").split(CH_COMBINE)
+  .map((p) => { const [f, t] = p.split("|"); return { f: f || "", t: t || "" }; });
+const chGroupKey = (parts) => parts.map((p) => p.f + (p.t ? "|" + p.t : "")).join(CH_COMBINE);
+// Every field a grouping reads, so a question about "the" field asks all of them.
+const chGroupFieldsOf = (c) => (c.groupBy ? chGroupParts(c.groupBy).map((p) => p.f).filter(Boolean) : []);
+
+/* "field|transform" (or several, combined) -> a facet column that yields the bucket keys.
+   Cached per key so the same resolved column is handed to computeChallenge and to
+   compilePick, and rowFacetItems memoises against it. */
 const _chGroupCols = new Map();
 function chGroupCol(key) {
   if (!key) return null;
   if (_chGroupCols.has(key)) return _chGroupCols.get(key);
+  const parts = String(key).split(CH_COMBINE);
+  const col = parts.length > 1 ? chCombinedCol(key, parts) : chFieldCol(key);
+  _chGroupCols.set(key, col);
+  return col;
+}
+
+/* A combination: each game's value for every part, every way they pair up (a multi-valued
+   part pairs each of its values), read as "first (second) (third)" — the way subplatforms
+   already read. A game with no value for one of the parts is in no bucket, as it would be
+   grouping by that part alone. */
+function chCombinedCol(key, parts) {
+  if (parts.length > CH_COMBINE_MAX) return null;
+  const cols = parts.map((p) => chGroupCol(p));
+  if (cols.some((c) => !c)) return null;
+  return {
+    key, label: cols.map((c) => c.label).join(" × "),
+    type: "text", facet: true, virtual: true, enriched: false, grouper: true, kind: "fn",
+    getVals: (r) => {
+      let out = [""];
+      cols.forEach((c, i) => {
+        const vals = c.getVals(r);
+        const next = new Set();
+        for (const a of out) for (const v of vals) if (next.size < CH_COMBINE_VALS) next.add(i ? `${a} (${v})` : v);
+        out = [...next];
+      });
+      return out;
+    },
+  };
+}
+
+function chFieldCol(key) {
   const [fk, tid] = String(key).split("|");
   const base = chGroupFieldByKey(fk);
   const tf = chTransformById(tid);
-  if (!base || !tf) { _chGroupCols.set(key, null); return null; }
+  if (!base || !tf) return null;
   const raw = (r) => (base.kind === "fn" ? (base.getVals(r) || []) : rowFacetItems(r, base).map((i) => i.raw));
   const col = {
     key, label: base.label + (tf.id ? ` · ${tf.label}` : ""),
@@ -1096,7 +1101,6 @@ function chGroupCol(key) {
   // list, and the order those buckets belong in.
   if (tf.keys) col.allKeys = tf.keys;
   if (tf.sort) col.keySort = tf.sort;
-  _chGroupCols.set(key, col);
   return col;
 }
 
@@ -1188,12 +1192,18 @@ const CH_BUILDER = {
   sync: () => {},
 };
 
-// field + transform -> the stored "field|transform" key (bare field when it's untransformed).
-function chSetGroupBy(fieldKey, tid) {
+// One part's field + transform -> the stored "field|transform" key (bare field when it's
+// untransformed), joined with the other parts when the grouping combines several.
+function chSetGroupBy(i, fieldKey, tid) {
   const base = chGroupFieldByKey(fieldKey);
   const fits = chTransformsFor(base).some((t) => t.id === (tid || ""));
-  chEditor.def.groupBy = fieldKey + (tid && fits ? "|" + tid : "");
+  const parts = chGroupParts(chEditor.def.groupBy);
+  parts[i] = { f: fieldKey, t: tid && fits ? tid : "" };
+  chEditor.def.groupBy = chGroupKey(parts);
 }
+
+// Does this challenge bucket by the Subplatform rules? Then its page offers to edit them.
+const chUsesSubplatform = (c) => !!c.usesSubplatform || chGroupFieldsOf(c).includes("__g_subplatform");
 
 function wireEditor(host) {
   const d = chEditor.def;
@@ -1202,11 +1212,29 @@ function wireEditor(host) {
   $("#chbCancel").onclick = close;
   $("#chbName").oninput = (e) => { d.name = e.target.value; };
   $("#chbIcon").oninput = (e) => { d.icon = e.target.value; };
-  // Changing the field re-renders: the transforms on offer come from its type, so the
+  // Changing a field re-renders: the transforms on offer come from its type, so the
   // second select's options change with it.
-  $("#chbGroup").onchange = (e) => { chSetGroupBy(e.target.value, ""); renderChallenges(); };
-  const gt = $("#chbGroupT");
-  if (gt) gt.onchange = (e) => { chSetGroupBy(String(d.groupBy).split("|")[0], e.target.value); chPreview(); };
+  for (const el of host.querySelectorAll("[data-gpart]")) {
+    const i = Number(el.dataset.gpart);
+    const part = () => chGroupParts(d.groupBy)[i];
+    if (el.dataset.gk === "f") el.onchange = () => { chSetGroupBy(i, el.value, ""); renderChallenges(); };
+    else if (el.dataset.gk === "t") el.onchange = () => { chSetGroupBy(i, part().f, el.value); chPreview(); };
+    else if (el.dataset.gk === "del") el.onclick = () => {
+      d.groupBy = chGroupKey(chGroupParts(d.groupBy).filter((_, j) => j !== i));
+      renderChallenges();
+    };
+  }
+  const add = $("#chbGroupAdd");
+  if (add) add.onclick = () => {
+    const parts = chGroupParts(d.groupBy);
+    const used = new Set(parts.map((p) => p.f));
+    const next = chGroupFields().find((c) => !used.has(c.key));
+    if (!next) return;
+    d.groupBy = chGroupKey([...parts, { f: next.key, t: "" }]);
+    renderChallenges();
+  };
+  const rules = $("#chbSubRules");
+  if (rules) rules.onclick = () => spOpenEditor();
 
   // The Pick tab's builder, pointed at this draft's tree (criteria.js).
   pkbUse(CH_BUILDER);

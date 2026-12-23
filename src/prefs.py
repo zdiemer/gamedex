@@ -53,12 +53,15 @@ log = logging.getLogger("gamedex.prefs")
 # dexlePractice / hiloPractice: the endless-practice tallies ({played, won} / {played, best}).
 #   Separate keys so the two games never read-modify-write one shared object.
 # theme: the light/dark choice, ["light"] / ["dark"], or [] to follow the OS.
+# subplatform: the Subplatform rule table One Per Platform buckets by, [{id, name, fb,
+#   label}] in match order, or [] for the built-in table. A few KB at most.
 # plan: the Plan tab's three queues — [{track, key}] in play order, at most 300 entries.
 #   The order is the only thing that page stores; completion and status are read off the
 #   sheet. A queue is minutes of deciding, and it has to be the same on every device.
 KEYS = {"views", "challenges", "picross", "dexle", "dexleProgress", "hilo",
         "hiloProgress", "dismissed", "swiped", "swipeSettings", "pickers", "pins",
-        "spooktober", "events", "plan", "picrossProgress", "birthday", "dexlePractice", "hiloPractice", "theme"}
+        "spooktober", "events", "plan", "picrossProgress", "birthday", "dexlePractice", "hiloPractice", "theme",
+        "subplatform"}
 MAX_BYTES = 256 * 1024      # a pref is a small list of definitions, not a payload
 
 

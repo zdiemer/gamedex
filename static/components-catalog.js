@@ -316,7 +316,7 @@ const COMPONENT_SOURCES = [
     "name": "chEditorHtml",
     "symbol": "chEditorHtml",
     "file": "components/collections/challenges.js",
-    "line": 357,
+    "line": 361,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -326,7 +326,7 @@ const COMPONENT_SOURCES = [
     "name": "chPreview",
     "symbol": "chPreview",
     "file": "components/collections/challenges.js",
-    "line": 406,
+    "line": 423,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -457,6 +457,86 @@ const COMPONENT_SOURCES = [
     "symbol": "patchGroupCovers",
     "file": "components/collections/groups.js",
     "line": 275,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spMountEditor-7e2c518819",
+    "legacyId": "subplatform-spMountEditor",
+    "name": "spMountEditor",
+    "symbol": "spMountEditor",
+    "file": "components/collections/subplatform.js",
+    "line": 8,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spPaintEditor-3a2f8f3a82",
+    "legacyId": "subplatform-spPaintEditor",
+    "name": "spPaintEditor",
+    "symbol": "spPaintEditor",
+    "file": "components/collections/subplatform.js",
+    "line": 17,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spEditorHtml-22d4b4a153",
+    "legacyId": "subplatform-spEditorHtml",
+    "name": "spEditorHtml",
+    "symbol": "spEditorHtml",
+    "file": "components/collections/subplatform.js",
+    "line": 27,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spRuleRowHtml-38fcd161b6",
+    "legacyId": "subplatform-spRuleRowHtml",
+    "name": "spRuleRowHtml",
+    "symbol": "spRuleRowHtml",
+    "file": "components/collections/subplatform.js",
+    "line": 49,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spRuleEditHtml-d368a6a6dd",
+    "legacyId": "subplatform-spRuleEditHtml",
+    "name": "spRuleEditHtml",
+    "symbol": "spRuleEditHtml",
+    "file": "components/collections/subplatform.js",
+    "line": 67,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spOpt-682b5dac0e",
+    "legacyId": "subplatform-spOpt",
+    "name": "spOpt",
+    "symbol": "spOpt",
+    "file": "components/collections/subplatform.js",
+    "line": 96,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spOpts-075d45b9e8",
+    "legacyId": "subplatform-spOpts",
+    "name": "spOpts",
+    "symbol": "spOpts",
+    "file": "components/collections/subplatform.js",
+    "line": 99,
+    "category": "Collections & challenges",
+    "tab": "groups"
+  },
+  {
+    "id": "components-collections-subplatform-js-spPartHtml-6f91a8af46",
+    "legacyId": "subplatform-spPartHtml",
+    "name": "spPartHtml",
+    "symbol": "spPartHtml",
+    "file": "components/collections/subplatform.js",
+    "line": 103,
     "category": "Collections & challenges",
     "tab": "groups"
   },
