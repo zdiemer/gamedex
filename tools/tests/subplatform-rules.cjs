@@ -313,6 +313,39 @@ const ready = () => typeof DATA !== 'undefined' && DATA && typeof ENRICH_READY !
     assert.deepEqual(await buckets(), before, 'reset restores every bucket');
     assert.deepEqual(await page.evaluate(() => prefsLocal('subplatform')), [], 'the default is stored as an empty table');
 
+    // Closing with unsaved edits asks first; an untouched draft just closes.
+    const confirmQ = '.np-scrim [role="alertdialog"]';
+    await page.click('#chSubRules');
+    await page.waitForSelector('.spx-ce .spx-rule');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.spx-ce', { state: 'detached' });
+    assert.equal(await page.locator(confirmQ).count(), 0, 'an untouched draft closes without asking');
+    await page.click('#chSubRules');
+    await page.waitForSelector('.spx-ce .spx-rule');
+    await page.fill('#spName', 'Unsaved name');
+    for (const how of ['Escape', 'backdrop', 'x', 'cancel']) {
+      if (how === 'Escape') await page.keyboard.press('Escape');
+      else if (how === 'backdrop') await page.mouse.click(3, 3);
+      else if (how === 'x') await page.click('.spx .ce-x');
+      else await page.click('[data-sp="cancel"]');
+      await page.waitForSelector(confirmQ);
+      await page.click('.np-scrim [data-np="cancel"]');          // Keep editing
+      await page.waitForSelector(confirmQ, { state: 'detached' });
+      assert.equal(await page.locator('.spx-ce').count(), 1, `${how}: keeping the edits keeps the dialog`);
+      assert.equal(await page.inputValue('#spName'), 'Unsaved name', `${how}: the edit survives`);
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(confirmQ);
+    await page.keyboard.press('Escape');                          // Escape on the question keeps editing too
+    await page.waitForSelector(confirmQ, { state: 'detached' });
+    assert.equal(await page.locator('.spx-ce').count(), 1, 'Escape on the question keeps the dialog');
+    await page.click('[data-sp="cancel"]');
+    await page.waitForSelector(confirmQ);
+    await page.click('.np-scrim [data-np="ok"]');                // Discard
+    await page.waitForSelector('.spx-ce', { state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => prefsLocal('subplatform')), [], 'discarding stores nothing');
+    assert.deepEqual(await buckets(), before, 'discarding leaves the buckets alone');
+
     // A custom challenge grouped by two fields combined.
     const combo = await page.evaluate(() => {
       const res = computeChallenge(chFromCustom({ id: 'combo-test', name: 'combo', groupBy: 'platform+releaseRegion', fb: '' }));
@@ -326,7 +359,7 @@ const ready = () => typeof DATA !== 'undefined' && DATA && typeof ENRICH_READY !
     assert.deepEqual(combo.rowKeys, ['SNES (Japan)']);
     assert.equal(combo.label, 'Platform × Release Region');
     assert.ok(combo.single, 'a stored single-field key still resolves');
-    console.log(`ok editor: reorder, edit, add, delete and reset; combined grouping has ${combo.n} buckets`);
+    console.log(`ok editor: reorder, edit, add, delete, reset and discard-confirm; combined grouping has ${combo.n} buckets`);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

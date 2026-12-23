@@ -74,15 +74,33 @@ const fs = require('node:fs');
    const dialog=openUiDialog({html:'<h3>Test</h3>',onClose:()=>closed++});
    dialog.host.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));
    dialog.close();
+   // canDismiss: Escape, the backdrop, the close button and dismiss() ask first; close() never does.
+   let asked=0, allow=false, gclosed=0;
+   const tick=()=>new Promise(r=>setTimeout(r,0));
+   const guarded=openUiDialog({html:'<h3>Guarded</h3>',onClose:()=>gclosed++,canDismiss:async()=>{asked++;return allow;}});
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));  // ignored while asking
+   await tick();
+   guarded.host.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); await tick();
+   guarded.host.querySelector('.ce-x').click(); await tick();
+   const refused={asked,open:guarded.host.isConnected,closed:gclosed};
+   allow=true; await guarded.dismiss();
+   const allowed={asked,open:guarded.host.isConnected,closed:gclosed};
+   const forced=openUiDialog({html:'<h3>Forced</h3>',onClose:()=>gclosed++,canDismiss:()=>{asked++;return false;}});
+   forced.close();
+   const guard={refused,allowed,forced:{asked,open:forced.host.isConnected,closed:gclosed}};
    window.removeEventListener('keydown',underlay);
    document.addEventListener=add; document.removeEventListener=remove;
-   return {before,result,afterNested,afterEdit,restored,escaped,closed,locks,left:uiDialogStack.length,listeners:listeners.size};
+   return {before,result,afterNested,afterEdit,restored,escaped,closed,locks,left:uiDialogStack.length,listeners:listeners.size,guard};
   });
   assert.equal(state.before,2); assert.equal(state.result,false);
   assert.equal(state.afterNested,2); assert.equal(state.afterEdit,1);
   assert.equal(state.restored,'editAction'); assert.equal(state.escaped,0);
   assert.equal(state.listeners,0); assert.equal(state.closed,1); assert.equal(state.left,0); assert.ok(state.locks>0);
+  assert.deepEqual(state.guard.refused,{asked:3,open:true,closed:0});
+  assert.deepEqual(state.guard.allowed,{asked:4,open:false,closed:1});
+  assert.deepEqual(state.guard.forced,{asked:4,open:false,closed:2});
   assert.deepEqual(errors,[]);
-  console.log('Dialogs: responsive themes, result APIs, replacement, nested Escape, focus restoration, backdrop, idempotent cleanup passed.');
+  console.log('Dialogs: responsive themes, result APIs, replacement, nested Escape, focus restoration, backdrop, dismissal guard, idempotent cleanup passed.');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
