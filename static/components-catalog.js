@@ -3833,7 +3833,7 @@ const COMPONENT_SOURCES = [
     "name": "openManual",
     "symbol": "openManual",
     "file": "components/shelf/media.js",
-    "line": 83,
+    "line": 90,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },

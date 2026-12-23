@@ -53,7 +53,8 @@ function mediaModelHtml(g) {
 function mediaPanelHtml(g) {
   const m = mediaFor(g.p);
   const art = mediaArt(g);
-  if (!m && !art.manual && !art.manualPdf) return "";
+  const archive = !!(art.manual || art.manualPdf);
+  if (!m && !archive && !art.ssManual) return "";
 
   const model = mediaModelHtml(g);
 
@@ -70,33 +71,46 @@ function mediaPanelHtml(g) {
     ${!m ? "" : `<div class="md-stage${model ? "" : " empty"}">${model || `<span class="md-nothing">Empty case</span>`}</div>`}
     <div class="md-side">
       ${m ? `<div class="md-what">${escapeHtml(mediaName(m, g.p))}</div>${provenance}` : ""}
-      ${art.manual || art.manualPdf
+      ${archive || art.ssManual
         ? `<button class="sh-btn primary" id="mdManual">${icon("i-review", 14)} Read the manual</button>
-           <span class="md-src">Internet Archive${art.manualPages ? ` · ${art.manualPages} pages` : ""}</span>`
+           <span class="md-src">${archive
+             ? `Internet Archive${art.manualPages ? ` · ${art.manualPages} pages` : ""}`
+             : `ScreenScraper${art.ssManualNote ? ` · ${escapeHtml(art.ssManualNote)}` : ""}`}</span>`
         : `<span class="md-src none">No manual found</span>`}
     </div>
   </div>`;
 }
 
 /* The manual itself. The Internet Archive's BookReader pages, zooms and searches a scan already —
-   building a PDF viewer to re-render something they already render would be daft. */
+   building a PDF viewer to re-render something they already render would be daft.
+
+   Three sources, best first: the Archive's PDF (our cached copy), their BookReader, and only
+   when the Archive has neither, ScreenScraper's PDF (also served off our volume once fetched).
+   g is a shelf row, or {mk, t, k} from the drawer. */
 function openManual(g) {
   const art = mediaArt(g);
-  if (!art.manual && !art.manualPdf) return;
+  const archive = !!(art.manual || art.manualPdf);
+  if (!archive && !art.ssManual) return;
   // Prefer our PVC-cached PDF in the browser's own viewer: a booklet opened before
   // comes off local disk in a blink. Only when the Archive item has no PDF do we
   // fall back to their BookReader embed (which boots over the network every time).
-  const pdf = art.manualPdf ? cManual(art.manualPdf) : "";
+  const ss = !archive;
+  const pdf = art.manualPdf ? cManual(art.manualPdf) : ss ? art.ssManual : "";
   const src = pdf ? `${pdf}#view=FitH` : art.manual;
-  const say = pdf ? "Loading the booklet…" : "Fetching the booklet from the Internet Archive…";
+  const say = ss ? "Fetching the booklet from ScreenScraper…"
+    : pdf ? "Loading the booklet…" : "Fetching the booklet from the Internet Archive…";
+  const from = ss ? `ScreenScraper${art.ssManualNote ? ` · ${art.ssManualNote}` : ""}` : "Internet Archive";
+  const out = ss
+    ? `<a class="sh-btn" href="${escapeHtml(art.ssManual)}" target="_blank" rel="noopener">Open the PDF ↗</a>`
+    : `<a class="sh-btn" href="${escapeHtml(art.manualUrl)}" target="_blank" rel="noopener">Open at the Archive ↗</a>`;
   const host = document.createElement("div");
   host.className = "md-scrim";
   host.innerHTML = `
     <div class="md-book" role="dialog" aria-label="Manual for ${escapeHtml(g.t)}">
       <div class="md-book-bar">
         <b>${escapeHtml(g.t)}</b>
-        <span class="muted">Instruction booklet · Internet Archive</span>
-        <a class="sh-btn" href="${escapeHtml(art.manualUrl)}" target="_blank" rel="noopener">Open at the Archive ↗</a>
+        <span class="muted">Instruction booklet · ${escapeHtml(from)}</span>
+        ${out}
         <button class="sh-btn" id="mdClose">Close</button>
       </div>
       <div class="md-book-body">
@@ -116,7 +130,18 @@ function openManual(g) {
      rather than a shimmer that never ends. */
   const frame = host.querySelector("iframe");
   const skel = host.querySelector(".md-skel");
-  frame.addEventListener("load", () => skel.classList.add("gone"), { once: true });
+  frame.addEventListener("load", () => {
+    skel.classList.add("gone");
+    /* ScreenScraper's booklet is fetched the first time anyone opens it, so it can be missing
+       for a while: their quota is spent for the day, or the fetch permits are busy. The route
+       says so with a 404, which would otherwise sit in the frame as a line of JSON. Same
+       origin, so the frame's document type can be read; a PDF viewer won't report JSON. */
+    let failed = false;
+    try { failed = ss && /json|text\/plain/.test(frame.contentDocument?.contentType || ""); } catch (_) {}
+    if (failed) {
+      host.querySelector(".md-book-body").innerHTML = `<p class="md-src none md-fail">ScreenScraper couldn't send this booklet just now. Try again later.</p>`;
+    }
+  }, { once: true });
   skeletonTimer = setTimeout(() => skel.classList.add("gone"), 12000);      // never shimmer forever
   host.querySelector("#mdClose").onclick = () => close();
 }

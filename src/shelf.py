@@ -40,6 +40,7 @@ from PIL import Image, ImageFilter, ImageOps
 
 from constants import BOT_UA
 from platforms import platform_key, platform_of_match_key
+from screenscraper import region_matches
 
 log = logging.getLogger("gamedex.shelf")
 
@@ -229,6 +230,14 @@ def _orient(im: Image.Image, want_ar: float) -> Image.Image:
     as_is = abs(math.log(ar / want_ar))
     turned = abs(math.log((1 / ar) / want_ar))
     return im.rotate(-90, expand=True) if turned < as_is - 0.35 else im
+
+
+def _manual_info(entry: dict, key: str) -> dict:
+    """Whose printing a ScreenScraper manual is: their region code, and whether it is the
+    copy you own (the box key ends in your sheet region). A US copy can be holding the only
+    booklet they had, a German one, and the reader should say so before you open it."""
+    region = (entry.get("manual") or {}).get("region", "")
+    return {"region": region, "own": region_matches(region, key.rsplit("#", 1)[-1])}
 
 
 class _NoArt(Exception):
@@ -577,6 +586,11 @@ class Shelf:
                 # Independent of `src`: a game wearing your own uploaded box art still
                 # has ScreenScraper's cartridge sitting inside it.
                 "media": bool(ss and ss.get("support")),
+                # A ScreenScraper scan of the instruction booklet, and whose printing it is
+                # ("us", "de"…): the reader falls back to it where the Internet Archive has no
+                # manual, and says so when it is not your region's. Fetched on demand behind
+                # /api/shelf/manual, like the medium.
+                "ssManual": _manual_info(ss, key) if ss and ss.get("manual") else None,
                 # the upload's own settings, so "Change art" can reopen and re-adjust it
                 "upload": up and {"kind": up.get("kind"), "rotate": up.get("rotate", 0),
                                   "faceRot": up.get("faceRot", 0),
@@ -811,6 +825,61 @@ class Shelf:
         if not path.exists():
             self._ss_media_build(key, safe, wait=SS_DEMAND_WAIT)
         return path.read_bytes() if path.exists() else None
+
+    # ---------- the manual ----------
+
+    def manual_keys(self, mk: str) -> list[dict]:
+        """Every box of this game with a ScreenScraper manual: [{key, region}], for the
+        drawer, which knows the game but not which box. Usually one; a game owned in two
+        regions can have two."""
+        prefix = mk + "#"
+        return [{"key": k, **_manual_info(e, k)}
+                for k, e in self._ss.items() if k.startswith(prefix) and e.get("manual")]
+
+    def manual(self, key: str) -> bytes | None:
+        """The instruction booklet ScreenScraper has for this box, as a PDF.
+
+        Same contract as media(): fetched the first time someone opens it, then read off the
+        volume forever, waiting a moment for a fetch permit rather than giving up. There is no
+        warm crawl. A booklet is megabytes rather than kilobytes and is opened one at a time,
+        so fetching all of them up front would spend the day's quota on manuals nobody reads."""
+        entry = self._ss.get(key) or {}
+        if not entry.get("manual"):
+            return None
+        safe = key.replace("/", "_")
+        path = self._sdir / f"{safe}.manual.pdf"
+        if not path.exists():
+            self._ss_manual_build(key, safe, wait=SS_DEMAND_WAIT)
+        return path.read_bytes() if path.exists() else None
+
+    def _ss_manual_build(self, key: str, safe: str, wait: float = 0) -> None:
+        """Fetch one booklet, once. Stamped on its own `.manual.done`, so a manual their
+        server can't produce is asked about exactly once; a spent quota is not stamped, so
+        it is tried again tomorrow."""
+        ref = (self._ss.get(key) or {}).get("manual")
+        done = self._sdir / f"{safe}.manual.done"
+        if not ref or done.exists() or not (self._ssc and self._ssc.usable()):
+            return
+        if not self._ss_demand.acquire(timeout=wait):
+            return
+        try:
+            with self._lock(key + "\x00manual"):
+                if done.exists():
+                    return
+                try:
+                    pdf = self._ssc.fetch_pdf(ref)
+                except Exception as e:
+                    # QuotaExceeded included: postponed, not resolved, so no stamp.
+                    log.warning("screenscraper manual %s: %s", key, e)
+                    return
+                if pdf:
+                    self._sdir.mkdir(parents=True, exist_ok=True)
+                    tmp = self._sdir / f"{safe}.manual.pdf.part"
+                    tmp.write_bytes(pdf)
+                    tmp.replace(self._sdir / f"{safe}.manual.pdf")
+                done.write_text("1")
+        finally:
+            self._ss_demand.release()
 
     def _ss_media_build(self, key: str, safe: str, blocking: bool = False,
                         wait: float = 0) -> None:

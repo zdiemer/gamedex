@@ -33,7 +33,7 @@ const SHELL_URLS = [
   "./components/media/media-carousel.js", "./components/drawer/drawer-detail.js", "./components/drawer/age-badge.js",
   "./components/admin/mapping-controls.js", "./components/lists/poster-card.js", "./components/controls/dialog.js",
   "./components/admin/component-library.js", "./component-library.js", "./components/feedback/enrich.js",
-  "./enrich.js", "./components/account/mine.js", "./mine.js",
+  "./enrich.js", "./manual-sources.js", "./components/account/mine.js", "./mine.js",
   "./components/drawer/hero.js", "./components/drawer/panels.js", "./panels.js",
   "./components/media/soundtrack.js", "./soundtrack.js", "./components/controls/data.js",
   "./data.js", "./components/drawer/launch.js", "./launch.js",

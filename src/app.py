@@ -1213,6 +1213,20 @@ def api_shelf_media(key: str):
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+@app.get("/api/shelf/manual")
+def api_shelf_manual(key: str):
+    """The instruction booklet ScreenScraper has for this box, as a PDF: the manual
+    reader's second source, behind the Internet Archive. Same key-in-the-query rule as the
+    faces. Fetched once and then served off the volume; 404 when there is none, or when the
+    fetch couldn't be made right now (quota, a busy permit)."""
+    pdf = SHELF.manual(key)
+    if pdf is None:
+        raise HTTPException(status_code=404, detail="no manual")
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable",
+                             "Content-Disposition": "inline"})
+
+
 def _platform_for(key: str) -> str | None:
     """The platform of the game a box key belongs to. Key is '<matchkey>#<region>'.
 
@@ -1807,7 +1821,10 @@ def enrichment_detail(key: str, igdb: int | None = None):
             "gametdb": enricher.get_secondary("gametdb", key),
             "pcgw": enricher.get_secondary("pcgw", key),
             "wikidata": enricher.get_secondary("wikidata", key),
-            "khinsider": enricher.get_secondary("khinsider", key)}
+            "khinsider": enricher.get_secondary("khinsider", key),
+            # ScreenScraper manuals for this game's boxes ([{key, region}], or null): the
+            # reader's fallback where the Internet Archive has none.
+            "ssmanual": SHELF.manual_keys(key) or None}
 
 
 # The drawer's soundtrack player. Two lazy hops KHInsider forces on us, each cached process-
