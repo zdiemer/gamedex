@@ -15,7 +15,7 @@
 
    No UI lives here. Loaded straight after pick.js, whose pickEligible it reads.
    challenges.js loads later in index.html, so the one thing borrowed from it —
-   CH_TEXT_GENRES — is read behind a typeof guard, the way pick.js reads isCandidate. */
+   CH_TEXT_GENRES — is read behind a typeof guard. */
 
 const RNG_SLOTS = [
   { id: "aaa",   label: "Modern AAA",   icon: "i-trophy",  tint: "var(--accent)",
