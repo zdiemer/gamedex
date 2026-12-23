@@ -71,6 +71,51 @@ const GLOBAL_SEARCH = { q: "" };
 
 const $ = (sel) => document.querySelector(sel);
 
+// ---- API requests -------------------------------------------------------
+// Every API error answers {"detail": "…"} (FastAPI's HTTPException); request validation
+// answers {"detail": [{msg, loc, …}]}. `error` is read as well so a body from an older
+// server, or a route that has not been converted yet, still says what went wrong.
+// Takes either a parsed body or an Error thrown by fetchJSON; returns `fallback` when
+// the server said nothing usable (a network failure, an HTML 502 page, an empty body).
+function apiErrorMessage(source, fallback = "") {
+  if (source instanceof Error) return source.detail || fallback;
+  if (!source || typeof source !== "object") return fallback;
+  const d = source.detail != null ? source.detail : source.error;
+  if (typeof d === "string") return d || fallback;
+  if (Array.isArray(d)) return d.map((e) => e && e.msg).filter(Boolean).join("; ") || fallback;
+  return fallback;
+}
+
+// fetch + ok check + JSON parse, in the one shape the features need. Resolves to the parsed
+// body of a 2xx answer (null for 204). Anything else rejects with an Error carrying
+// `.status` (the HTTP status; a 2xx when the body was not JSON), `.body` (the parsed error body, or null) and
+// `.detail` (the server's own message, or "") — read it with apiErrorMessage(err, fallback).
+// A network failure rejects with fetch's own TypeError, which has no .status.
+// `init` is passed to fetch unchanged, except `json`, which is sent as a JSON body
+// (POST unless `method` says otherwise).
+async function fetchJSON(url, init = {}) {
+  const { json, ...opts } = init;
+  if (json !== undefined) {
+    opts.method = opts.method || "POST";
+    opts.headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+    opts.body = JSON.stringify(json);
+  }
+  const r = await fetch(url, opts);
+  if (r.ok) {
+    if (r.status === 204) return null;
+    try { return await r.json(); } catch (_) {
+      const err = new Error(`${url}: the response was not JSON`);
+      err.status = r.status; err.body = null; err.detail = "";
+      throw err;
+    }
+  }
+  const body = await r.json().catch(() => null);
+  const detail = apiErrorMessage(body);
+  const err = new Error(detail || `${url} answered ${r.status}`);
+  err.status = r.status; err.body = body; err.detail = detail;
+  throw err;
+}
+
 // ---- formatting ---------------------------------------------------------
 function fmtHours(h) {
   const total = Math.round(h * 60);

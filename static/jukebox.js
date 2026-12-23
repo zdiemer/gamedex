@@ -89,8 +89,7 @@ function jbComposers() {
 async function jbAlbum(slug) {
   if (slug in JBC) return JBC[slug];
   try {
-    const r = await fetch(`api/khinsider/album?slug=${encodeURIComponent(slug)}`);
-    JBC[slug] = r.ok ? await r.json() : null;
+    JBC[slug] = await fetchJSON(`api/khinsider/album?slug=${encodeURIComponent(slug)}`);
   } catch (_) { JBC[slug] = null; }
   return JBC[slug];
 }

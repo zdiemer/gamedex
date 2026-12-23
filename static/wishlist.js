@@ -67,19 +67,15 @@ function wireWishlistMap(host, row) {
   const post = async (bodyExtra) => {
     err.hidden = true;
     try {
-      const r = await fetch("api/wishlist/match", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, appId, ...bodyExtra }),
-      });
-      if (r.ok) {
-        showToast("Wishlist mapping updated", "i-check");
-        WL = null; loadWishlist();           // re-pull + re-render with the new match
-        closeDrawer();
-        return;
-      }
-      const j = await r.json().catch(() => ({}));
-      err.textContent = j.detail || "Couldn't map that."; err.hidden = false;
-    } catch (_) { err.textContent = "Couldn't reach the server."; err.hidden = false; }
+      await fetchJSON("api/wishlist/match", { json: { provider, appId, ...bodyExtra } });
+    } catch (e) {
+      err.textContent = e.status ? apiErrorMessage(e, "Couldn't map that.") : "Couldn't reach the server.";
+      err.hidden = false;
+      return;
+    }
+    showToast("Wishlist mapping updated", "i-check");
+    WL = null; loadWishlist();           // re-pull + re-render with the new match
+    closeDrawer();
   };
   const go = box.querySelector("[data-wl-map-go]");
   const input = box.querySelector("[data-wl-map-input]");
@@ -105,8 +101,7 @@ const WL_COLUMNS = [
 
 async function loadWishlist() {
   try {
-    const r = await fetch("api/wishlist");
-    WL = r.ok ? ((await r.json()).items || []) : [];
+    WL = (await fetchJSON("api/wishlist")).items || [];
   } catch (_) { WL = []; }
   buildWishlistSheet();
   if (activeTab === "wishlist") renderAll();

@@ -96,7 +96,7 @@ function hlRecord() {
 }
 async function hlLoadPrefs() {
   try {
-    const j = await (await fetch("api/prefs")).json();
+    const j = await fetchJSON("api/prefs");
     const prefs = j.prefs || {};
     const s = prefs.hilo;
     hlRemoteProgress = prefs.hiloProgress || null;
@@ -169,8 +169,7 @@ function hlShareResult() {
 function hlStartPractice() {
   const seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const dim = hlPracticeDim;
-  fetch(`api/hilo/round?seed=${encodeURIComponent(seed)}&dim=${encodeURIComponent(dim)}`)
-    .then((r) => r.json())
+  fetchJSON(`api/hilo/round?seed=${encodeURIComponent(seed)}&dim=${encodeURIComponent(dim)}`)
     .then((j) => {
       if (!j.ok) return;
       HL.practice = { seed, dim };
@@ -221,11 +220,7 @@ async function hlGuess(dir) {
   try {
     const body = { n: HL.score, dir };
     if (HL.practice) { body.seed = HL.practice.seed; body.dim = HL.practice.dim; }
-    const r = await fetch("api/hilo/guess", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const j = await r.json();
+    const j = await fetchJSON("api/hilo/guess", { json: body });
     if (!j.ok) { HL.busy = false; return; }
 
     // Flash the challenger's number first; the board moves after a beat.
@@ -260,8 +255,7 @@ async function hlGuess(dir) {
 async function loadHilo() {
   await hlLoadPrefs();
   try {
-    const r = await fetch("api/hilo/daily");
-    const j = await r.json();
+    const j = await fetchJSON("api/hilo/daily");
     if (!j.ok) { HL.failed = true; HL.loaded = true; renderHilo(); return; }
     hlAdopt(j);
     if (hlLoad()) await hlSave(); // backfill a pre-sync device run to the account
@@ -279,7 +273,7 @@ async function hiloMetaInit() {
   hlMetaLoaded = true;
   await hlLoadPrefs();
   try {
-    const j = await (await fetch("api/hilo/daily")).json();
+    const j = await fetchJSON("api/hilo/daily");
     if (!j.ok) { HL.failed = true; HL.loaded = true; return; }
     hlAdopt(j);
     if (hlLoad()) await hlSave(); // backfill from whichever device is furthest along

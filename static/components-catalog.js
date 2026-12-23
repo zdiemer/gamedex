@@ -26,7 +26,7 @@ const COMPONENT_SOURCES = [
     "name": "mineAchHtml",
     "symbol": "mineAchHtml",
     "file": "components/account/mine.js",
-    "line": 51,
+    "line": 49,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -36,7 +36,7 @@ const COMPONENT_SOURCES = [
     "name": "mineShotsHtml",
     "symbol": "mineShotsHtml",
     "file": "components/account/mine.js",
-    "line": 95,
+    "line": 93,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -46,7 +46,7 @@ const COMPONENT_SOURCES = [
     "name": "mineReviewHtml",
     "symbol": "mineReviewHtml",
     "file": "components/account/mine.js",
-    "line": 108,
+    "line": 106,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -56,7 +56,7 @@ const COMPONENT_SOURCES = [
     "name": "mineFixHtml",
     "symbol": "mineFixHtml",
     "file": "components/account/mine.js",
-    "line": 127,
+    "line": 125,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -66,7 +66,7 @@ const COMPONENT_SOURCES = [
     "name": "achTip",
     "symbol": "achTip",
     "file": "components/account/mine.js",
-    "line": 143,
+    "line": 141,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -76,7 +76,7 @@ const COMPONENT_SOURCES = [
     "name": "achTipShow",
     "symbol": "achTipShow",
     "file": "components/account/mine.js",
-    "line": 158,
+    "line": 156,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -86,7 +86,7 @@ const COMPONENT_SOURCES = [
     "name": "openPlatformsDialog",
     "symbol": "openPlatformsDialog",
     "file": "components/account/mine.js",
-    "line": 178,
+    "line": 176,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -96,7 +96,7 @@ const COMPONENT_SOURCES = [
     "name": "platCardsHtml",
     "symbol": "platCardsHtml",
     "file": "components/account/mine.js",
-    "line": 223,
+    "line": 218,
     "category": "Account & personal data",
     "tab": "games"
   },
@@ -146,7 +146,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 262,
+    "line": 254,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -3153,7 +3153,7 @@ const COMPONENT_SOURCES = [
     "name": "buildOstDock",
     "symbol": "buildOstDock",
     "file": "components/media/soundtrack.js",
-    "line": 93,
+    "line": 91,
     "category": "Media & audio",
     "tab": "games"
   },
@@ -3163,7 +3163,7 @@ const COMPONENT_SOURCES = [
     "name": "drawOstDock",
     "symbol": "drawOstDock",
     "file": "components/media/soundtrack.js",
-    "line": 127,
+    "line": 125,
     "category": "Media & audio",
     "tab": "games"
   },
@@ -3173,7 +3173,7 @@ const COMPONENT_SOURCES = [
     "name": "drawOstProgress",
     "symbol": "drawOstProgress",
     "file": "components/media/soundtrack.js",
-    "line": 138,
+    "line": 136,
     "category": "Media & audio",
     "tab": "games"
   },
@@ -3183,7 +3183,7 @@ const COMPONENT_SOURCES = [
     "name": "setOstPlayIcon",
     "symbol": "setOstPlayIcon",
     "file": "components/media/soundtrack.js",
-    "line": 148,
+    "line": 146,
     "category": "Media & audio",
     "tab": "games"
   },

@@ -442,7 +442,7 @@ def api_pref_get(key: str, user: dict = Depends(require_admin)):
     try:
         value, rev = PREFS.get(key)
     except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(e))
     return {"value": value, "rev": rev}
 
 
@@ -457,17 +457,18 @@ async def api_prefs_put(key: str, request: Request, user: dict = Depends(require
         try:
             expected = int(tag.removeprefix("W/").strip('"'))
         except ValueError:
-            return JSONResponse({"error": "If-Match must be a pref revision"}, status_code=400)
+            raise HTTPException(status_code=400, detail="If-Match must be a pref revision")
     try:
         value = await request.json()
     except Exception:
-        return JSONResponse({"error": "body must be JSON"}, status_code=400)
+        raise HTTPException(status_code=400, detail="body must be JSON")
     try:
         rev = PREFS.put(key, value, expected_rev=expected)
     except prefs_mod.PrefConflict as c:
-        return JSONResponse({"error": "conflict", "value": c.value, "rev": c.rev}, status_code=409)
+        # Not an HTTPException: the client merges the server's copy, so it rides alongside.
+        return JSONResponse({"detail": "conflict", "value": c.value, "rev": c.rev}, status_code=409)
     except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True, "rev": rev}
 
 
@@ -527,10 +528,10 @@ def api_edit_field(body: FieldEdit, user: dict = Depends(require_admin)):
     """
     data = _live_data()
     if not data:
-        return JSONResponse({"error": "the sheet hasn't loaded yet"}, status_code=503)
+        raise HTTPException(status_code=503, detail="the sheet hasn't loaded yet")
     rows = edits_mod.find_rows(data, body.sheet, body.key)
     if not rows:
-        return JSONResponse({"error": "no row with that match key"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no row with that match key")
     real = [r for r in rows if not r.get("_rowId")]
     try:
         if not real:
@@ -548,7 +549,7 @@ def api_edit_field(body: FieldEdit, user: dict = Depends(require_admin)):
             value = EDITS.stage_field(body.sheet, body.key, body.column,
                                       body.value, real[0].get(body.column))
     except edits_mod.EditError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(exc))
     _write_through(data)
     # `rows` > 1 means two sheet rows share a match key, so the edit went to both.
     # Say so rather than letting it look like a single-row write.
@@ -602,7 +603,7 @@ def api_igdb_search(q: str, user: dict = Depends(require_admin)):
     one row per platform copy and IGDB keeps one entry per game.
     """
     if not _igdb.configured:
-        return JSONResponse({"error": "IGDB is not configured"}, status_code=400)
+        raise HTTPException(status_code=400, detail="IGDB is not configured")
     q = (q or "").strip()
     if len(q) < 2:
         return {"query": q, "results": []}
@@ -610,7 +611,7 @@ def api_igdb_search(q: str, user: dict = Depends(require_admin)):
         candidates = _igdb.search_candidates(q)
     except Exception as exc:
         edits_log.warning("igdb search %r failed: %s", q, exc)
-        return JSONResponse({"error": "IGDB search failed"}, status_code=502)
+        raise HTTPException(status_code=502, detail="IGDB search failed")
     out = []
     for c in candidates[:15]:
         rec = _igdb.enrichment_from_result(c)
@@ -642,17 +643,17 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     """
     data = _live_data()
     if not data:
-        return JSONResponse({"error": "the sheet hasn't loaded yet"}, status_code=503)
+        raise HTTPException(status_code=503, detail="the sheet hasn't loaded yet")
     record = None
     if body.igdbId:
         if not _igdb.configured:
-            return JSONResponse({"error": "IGDB is not configured"}, status_code=400)
+            raise HTTPException(status_code=400, detail="IGDB is not configured")
         try:
             record = _igdb.detail_by_id(body.igdbId)
         except Exception as exc:
             edits_log.warning("igdb %s failed: %s", body.igdbId, exc)
         if not record:
-            return JSONResponse({"error": f"IGDB has no game {body.igdbId}"}, status_code=404)
+            raise HTTPException(status_code=404, detail=f"IGDB has no game {body.igdbId}")
     # Your fields win over IGDB's suggestions: you may have corrected the genre to
     # the word this spreadsheet has used for twenty years. Empty ones do NOT win —
     # the add form posts every column it offers, and a blank box means "no opinion",
@@ -664,11 +665,10 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     try:
         key = EDITS.key_for_fields(body.sheet, fields)
     except edits_mod.EditError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(exc))
     if not key:
         title_field = edits_mod.SHEET_TITLE.get(body.sheet, "title")
-        return JSONResponse({"error": f"a new {body.sheet} row needs a {title_field}"},
-                            status_code=400)
+        raise HTTPException(status_code=400, detail=f"a new {body.sheet} row needs a {title_field}")
     # Refused rather than offered with a force flag: a match key IS the row identity
     # in phase 1, so a second row with the same title/platform/year could not be told
     # apart from the first — the overlay would retire it on the next poll for looking
@@ -676,7 +676,7 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     clash = edits_mod.find_rows(data, body.sheet, key)
     if clash:
         return JSONResponse(
-            {"error": "that copy is already in the collection — add a second copy in "
+            {"detail": "that copy is already in the collection — add a second copy in "
                       "the spreadsheet, where the rows can be told apart",
              "matchKey": key,
              "existing": {k: v for k, v in clash[0].items() if not k.startswith("_")}},
@@ -684,7 +684,7 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     try:
         staged = EDITS.add_row(body.sheet, fields, body.igdbId)
     except edits_mod.EditError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(exc))
 
     _write_through(data)
     matched = False
@@ -708,7 +708,7 @@ def api_update_staged(row_id: str, body: dict, user: dict = Depends(require_admi
     try:
         staged = EDITS.update_added(row_id, body or {})
     except edits_mod.EditError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(exc))
     data = _live_data()
     if data:
         # The injected row is already in the live dataset; rewrite its cells there
@@ -768,13 +768,13 @@ async def api_nas_put(request: Request):
     itself. With no NAS_TOKEN set the endpoint is closed, so forgetting to configure it fails shut
     rather than leaving a public write open."""
     if not NAS_TOKEN or request.headers.get("X-Nas-Token") != NAS_TOKEN:
-        return JSONResponse({"error": "forbidden"}, status_code=403)
+        raise HTTPException(status_code=403, detail="forbidden")
     try:
         body = await request.json()
     except ValueError:
-        return JSONResponse({"error": "body must be JSON"}, status_code=400)
+        raise HTTPException(status_code=400, detail="body must be JSON")
     if not isinstance(body.get("games"), dict):
-        return JSONResponse({"error": "games must be an object"}, status_code=400)
+        raise HTTPException(status_code=400, detail="games must be an object")
 
     global _nas
     _nas = {"generatedAt": int(body.get("generatedAt") or time.time()),
@@ -955,10 +955,10 @@ def api_shot(provider: str, id: str, user: dict | None = Depends(current_user)):
     row, never the query, so this can't be steered outside SHOTS_DIR. Owner-only —
     these are the account owner's own captures, so the public gets a 404."""
     if user is None:
-        return JSONResponse({"error": "not found"}, status_code=404)
+        raise HTTPException(status_code=404, detail="not found")
     row = PLATDB.shot_row(provider, id)
     if row is None:
-        return JSONResponse({"error": "no such screenshot"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no such screenshot")
     if row["filePath"]:
         p = SHOTS_DIR / row["filePath"]
         if p.is_file():
@@ -969,7 +969,7 @@ def api_shot(provider: str, id: str, user: dict | None = Depends(current_user)):
                             headers={"Cache-Control": "public, max-age=31536000, immutable"})
     if row["sourceUrl"]:                      # not downloaded yet — don't 404 the drawer
         return RedirectResponse(row["sourceUrl"], status_code=302)
-    return JSONResponse({"error": "not available"}, status_code=404)
+    raise HTTPException(status_code=404, detail="not available")
 
 
 def _games_meta(ids: str):
@@ -1125,7 +1125,7 @@ def _served_from_cache(cache, u: str, media_type: str):
     if hit is None:
         if cache.ok_url(u):
             return RedirectResponse(u, status_code=302)
-        return JSONResponse({"error": "bad url"}, status_code=400)
+        raise HTTPException(status_code=400, detail="bad url")
     data, ct = hit
     return Response(content=data, media_type=ct or media_type,
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
@@ -1157,7 +1157,7 @@ def api_manual_cover(u: str):
     doesn't draw the booklet."""
     img = MANUAL_COVERS.get(u)
     if img is None:
-        return JSONResponse({"error": "no cover"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no cover")
     return Response(content=img, media_type="image/jpeg",
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
@@ -1191,7 +1191,7 @@ def api_shelf_face(key: str, face: str):
     and a 6 MB scan is fetched exactly once in the lifetime of the volume."""
     img = SHELF.face(key, face)
     if img is None:
-        return JSONResponse({"error": "no wrap"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no wrap")
     return Response(content=img, media_type="image/jpeg",
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
@@ -1207,7 +1207,7 @@ def api_shelf_media(key: str):
     honest 404 while the warm pass is still working its way there."""
     img = SHELF.media(key)
     if img is None:
-        return JSONResponse({"error": "no media"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no media")
     return Response(content=img, media_type="image/webp",
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
@@ -1248,12 +1248,12 @@ async def api_shelf_upload(request: Request, key: str, kind: str = "wrap", rotat
     what we auto-resolved, which is how you fix a wrong match or a wrong box shape."""
     plat = _platform_for(key)
     if plat is None:
-        return JSONResponse({"error": "unknown game"}, status_code=404)
+        raise HTTPException(status_code=404, detail="unknown game")
     body = await request.body()
     if not body:
-        return JSONResponse({"error": "empty body"}, status_code=400)
+        raise HTTPException(status_code=400, detail="empty body")
     if len(body) > MAX_UPLOAD:
-        return JSONResponse({"error": "image too large (max 12 MB)"}, status_code=413)
+        raise HTTPException(status_code=413, detail="image too large (max 12 MB)")
     case = {"w": w, "h": h, "d": d} if None not in (w, h, d) else None
     # Front-only crop, as fractions of the rotated image. Absent → the whole image, which
     # is what every upload before this did.
@@ -1263,7 +1263,7 @@ async def api_shelf_upload(request: Request, key: str, kind: str = "wrap", rotat
         entry = SHELF.set_cover(key, body, kind=kind, platform=plat, rotate=int(rotate),
                                 x1=x1, x2=x2, case=case, face_rot=int(face_rot), crop=crop)
     except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
+        raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True, "src": "upload", "case": entry["case"], "v": entry["v"]}
 
 
@@ -1596,7 +1596,7 @@ def api_shelf_original(key: str):
     """The raw image the user uploaded — so the editor can reopen and re-adjust it."""
     got = SHELF.original(key)
     if got is None:
-        return JSONResponse({"error": "no upload"}, status_code=404)
+        raise HTTPException(status_code=404, detail="no upload")
     data, ct = got
     return Response(content=data, media_type=ct,
                     headers={"Cache-Control": "no-store"})
@@ -1840,7 +1840,7 @@ _khi_audio_cache: dict = {}
 def khinsider_album(slug: str):
     khi = _secondary.get("khinsider")
     if not khi:
-        return JSONResponse(status_code=404, content={"error": "khinsider disabled"})
+        raise HTTPException(status_code=404, detail="khinsider disabled")
     if slug not in _khi_album_cache:
         try:
             _khi_album_cache[slug] = khi.album(slug)
@@ -1848,7 +1848,7 @@ def khinsider_album(slug: str):
             _khi_album_cache[slug] = None
     rec = _khi_album_cache[slug]
     if not rec:
-        return JSONResponse(status_code=404, content={"error": "no such album"})
+        raise HTTPException(status_code=404, detail="no such album")
     return rec
 
 
@@ -1898,7 +1898,7 @@ _PRIMARY_FALLBACKS = ("ign", "steam", "gamespot", "launchbox", "keitai")
 @app.post("/api/enrichment/override")
 def enrichment_override(body: Override, user: dict = Depends(require_admin)):
     if not enricher:
-        return JSONResponse(status_code=400, content={"error": "enrichment disabled"})
+        raise HTTPException(status_code=400, detail="enrichment disabled")
     src = body.source or "igdb"
     # A primary-metadata source (igdb or a fallback) occupies the igdb slot.
     slot = "igdb" if (src == "igdb" or src in _PRIMARY_FALLBACKS) else src
@@ -1914,7 +1914,7 @@ def enrichment_override(body: Override, user: dict = Depends(require_admin)):
     else:
         client = _secondary.get(src)
     if client is None or not hasattr(client, "override_from_url"):
-        return JSONResponse(status_code=400, content={"error": f"source '{src}' can't be mapped"})
+        raise HTTPException(status_code=400, detail=f"source '{src}' can't be mapped")
 
     if not body.url or not body.url.strip():          # clear → back to auto
         enricher.clear_source_override(slot, body.key)
@@ -1922,7 +1922,7 @@ def enrichment_override(body: Override, user: dict = Depends(require_admin)):
     meta = enricher.meta_for(body.key) or {}
     record = client.override_from_url(meta.get("title", ""), body.url)
     if not record:
-        return JSONResponse(status_code=404, content={"error": "no match found for that URL"})
+        raise HTTPException(status_code=404, detail="no match found for that URL")
     enricher.set_source_override(slot, body.key, record)
     return {"status": "matched", "source": src, "record": record}
 
@@ -1980,7 +1980,7 @@ def api_translations():
 def api_translations_poll(user: dict = Depends(require_admin)):
     """Wake the watcher now instead of waiting out the poll interval."""
     if not translations:
-        return JSONResponse(status_code=404, content={"error": "translations disabled"})
+        raise HTTPException(status_code=404, detail="translations disabled")
     translations.kick()
     return {"ok": True}
 
@@ -1989,7 +1989,7 @@ def api_translations_poll(user: dict = Depends(require_admin)):
 def api_translations_seen(user: dict = Depends(require_admin)):
     """Clear the unseen-alert badge."""
     if not translations:
-        return JSONResponse(status_code=404, content={"error": "translations disabled"})
+        raise HTTPException(status_code=404, detail="translations disabled")
     translations.mark_seen()
     _tw_cache["data"] = None
     return {"ok": True}
@@ -2057,7 +2057,7 @@ def refresh(user: dict = Depends(require_admin)):
     try:
         changed = store.refresh_once()
     except Exception as exc:
-        return JSONResponse(status_code=502, content={"error": str(exc)})
+        raise HTTPException(status_code=502, detail=str(exc))
     meta = dict(store.snapshot()["meta"])
     meta["enrichment"] = enricher.stats() if enricher else {"enabled": False}
     return {"changed": changed, "meta": meta}

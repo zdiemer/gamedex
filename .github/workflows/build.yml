@@ -66,6 +66,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/prefs_rev.py
+      - name: API error shape tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/api_errors.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python

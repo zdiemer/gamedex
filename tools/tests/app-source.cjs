@@ -22,4 +22,15 @@ function coreTables() {
   });
   return decls.join('\n');
 }
-module.exports = { readAppSource, coreTables };
+// core.js's API request helpers (fetchJSON, apiErrorMessage), the whole "API requests"
+// section. A sandbox that loads a feature which fetches runs this first, exactly as the page
+// loads core.js first; the helpers call whatever `fetch` the sandbox stubs.
+function coreFetch() {
+  const core = fs.readFileSync(path.join(root, 'static', 'core.js'), 'utf8');
+  const m = core.match(/^\/\/ ---- API requests -+\n[\s\S]*?(?=^\/\/ ---- )/m);
+  if (!m || !/function fetchJSON\(/.test(m[0]) || !/function apiErrorMessage\(/.test(m[0])) {
+    throw new Error('core.js no longer has an "API requests" section with fetchJSON and apiErrorMessage');
+  }
+  return m[0];
+}
+module.exports = { readAppSource, coreTables, coreFetch };

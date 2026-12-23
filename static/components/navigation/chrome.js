@@ -172,7 +172,7 @@ function openPasswordDialog() {
       if (r.ok) { closeAuthModal(); showToast("Password changed", "i-check"); return; }
       if (r.status === 403) return fail("Your current password is wrong.");
       const j = await r.json().catch(() => ({}));
-      fail(j.detail || "Couldn't change the password.");
+      fail(apiErrorMessage(j, "Couldn't change the password."));
     } catch (_) { fail("Couldn't reach the server."); }
   });
 }

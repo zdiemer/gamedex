@@ -71,9 +71,7 @@ function wireSoundtrack(key, host) {
     if (!slug || slug === prev.slug) return;
     alts.disabled = true;
     try {
-      const r = await fetch("api/khinsider/album?slug=" + encodeURIComponent(slug));
-      if (!r.ok) throw new Error("album");
-      const album = await r.json();
+      const album = await fetchJSON("api/khinsider/album?slug=" + encodeURIComponent(slug));
       // Rebuild the alternates list around the newly-selected album: the old best rejoins
       // the pool, the new one leaves it.
       const pool = [{ slug: prev.slug, name: prev.name, type: prev.type, year: prev.year, url: prev.url },

@@ -465,8 +465,7 @@ async function fetchGamesMeta(ids, store, { batchSize = 400, onUpdate = null } =
     const batch = ids.slice(i, i + batchSize);
     let j = null;
     try {
-      const r = await fetch("api/games/meta?ids=" + batch.join(","));
-      if (r.ok) j = await r.json();
+      j = await fetchJSON("api/games/meta?ids=" + batch.join(","));
     } catch (_) { /* counted as failed below */ }
     if (!j) { batch.forEach((id) => failed.add(id)); continue; }
     const items = j.items || {};

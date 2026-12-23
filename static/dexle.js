@@ -98,7 +98,7 @@ function dxStreak() {
 }
 async function dxLoadPrefs() {
   try {
-    const j = await (await fetch("api/prefs")).json();
+    const j = await fetchJSON("api/prefs");
     const prefs = j.prefs || {};
     const s = prefs.dexle;
     dxRemoteProgress = prefs.dexleProgress || null;
@@ -172,8 +172,7 @@ function dxMergePractice(remote) {
 function dxStartPractice() {
   const seed = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const mode = dxPracticeMode;
-  fetch(`api/dexle/round?seed=${encodeURIComponent(seed)}&mode=${encodeURIComponent(mode)}`)
-    .then((r) => r.json())
+  fetchJSON(`api/dexle/round?seed=${encodeURIComponent(seed)}&mode=${encodeURIComponent(mode)}`)
     .then((j) => {
       if (!j.ok) return;
       DX.practice = { seed, mode };
@@ -278,11 +277,7 @@ async function dxGuess(title) {
   try {
     const body = { title: title || null, n: DX.guesses.length };
     if (DX.practice) { body.seed = DX.practice.seed; body.mode = DX.practice.mode; }
-    const r = await fetch("api/dexle/guess", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const j = await r.json();
+    const j = await fetchJSON("api/dexle/guess", { json: body });
     if (!j.ok) return;
     DX.guesses.push({ title: title || null, near: j.near || null });
     if (j.hint) DX.hints.push(j.hint);
@@ -311,8 +306,7 @@ function dxHash(s) {
 async function loadDexle() {
   await dxLoadPrefs();
   try {
-    const r = await fetch("api/dexle/daily");
-    const j = await r.json();
+    const j = await fetchJSON("api/dexle/daily");
     if (!j.ok) { DX.failed = true; DX.loaded = true; renderDexle(); return; }
     DX.date = j.date; DX.mode = j.mode; DX.clue = j.clue; DX.maxGuesses = j.maxGuesses || 6;
     DX.loaded = true; DX.failed = false;
@@ -333,7 +327,7 @@ async function dexleMetaInit() {
   dxMetaLoaded = true;
   await dxLoadPrefs();
   try {
-    const j = await (await fetch("api/dexle/daily")).json();
+    const j = await fetchJSON("api/dexle/daily");
     if (!j.ok) { DX.failed = true; DX.loaded = true; return; }
     DX.date = j.date; DX.mode = j.mode; DX.clue = j.clue; DX.maxGuesses = j.maxGuesses || 6;
     DX.loaded = true;

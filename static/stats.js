@@ -61,8 +61,7 @@ let RECS = null;                   // "because you liked …" (see src/recommend
 
 async function loadRecs() {
   try {
-    const res = await fetch("api/recommendations");
-    const j = await res.json();
+    const j = await fetchJSON("api/recommendations");
     RECS = j.items || [];
     // The "Because you liked…" shelf and nothing else — a full renderHome() here rebuilt
     // every <img> on the page, which now means wiping the covers that already painted.
@@ -75,8 +74,7 @@ async function loadRecs() {
 // happens (see enrich.snapshot_value). One point per day; useless on day one.
 async function loadValueHistory() {
   try {
-    const res = await fetch("api/value-history");
-    const j = await res.json();
+    const j = await fetchJSON("api/value-history");
     VALUE_HISTORY = j.history || [];
     if (activeTab === "stats" && VALUE_HISTORY.length > 1) renderStats();
   } catch (_) { VALUE_HISTORY = []; }

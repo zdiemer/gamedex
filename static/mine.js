@@ -104,9 +104,7 @@ const mineEntries = (key) => Object.entries(MINE[key] || {})
 
 async function loadMine() {
   try {
-    const r = await fetch("api/mine/all");
-    if (!r.ok) return;
-    const j = await r.json();
+    const j = await fetchJSON("api/mine/all");
     MINE_ENABLED = !!j.enabled;
     MINE = j.items || {};
   } catch (_) { /* personal data is a layer, never a dependency */ }
@@ -218,11 +216,7 @@ function wireMineDetail(el, key) {
     const input = box.querySelector("[data-fix-input]");
     const post = async (body) => {
       try {
-        const r = await fetch(`api/platforms/${provider}/match`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (!r.ok) return false;
+        await fetchJSON(`api/platforms/${provider}/match`, { json: body });
         delete MINED[key];
         await loadMine();
         loadMineDetail(key, el);
@@ -251,19 +245,14 @@ function wirePlatCards(host) {
       const btn = form.querySelector("[type=submit]");
       btn.disabled = true; btn.textContent = "Checking…";
       try {
-        const r = await fetch(`api/platforms/${p}/link`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ credentials }),
-        });
-        if (r.ok) {
-          showToast(`${MINE_PROVIDERS[p].label} linked, first sync started`, "i-check");
-          openPlatformsDialog();
-          return;
-        }
-        const j = await r.json().catch(() => ({}));
-        err.textContent = j.detail || "Couldn't link the account.";
+        await fetchJSON(`api/platforms/${p}/link`, { json: { credentials } });
+        showToast(`${MINE_PROVIDERS[p].label} linked, first sync started`, "i-check");
+        openPlatformsDialog();
+        return;
+      } catch (e) {
+        err.textContent = e.status ? apiErrorMessage(e, "Couldn't link the account.") : "Couldn't reach the server.";
         err.hidden = false;
-      } catch (_) { err.textContent = "Couldn't reach the server."; err.hidden = false; }
+      }
       btn.disabled = false; btn.textContent = "Link";
     });
     const sync = card.querySelector("[data-plat-sync]");
@@ -281,9 +270,7 @@ function wirePlatCards(host) {
       const poll = setInterval(async () => {
         if (!card.isConnected || ++ticks > 30) { clearInterval(poll); return; }
         try {
-          const r = await fetch("api/platforms");
-          if (!r.ok) return;
-          const s = ((await r.json()).providers || {})[p] || {};
+          const s = ((await fetchJSON("api/platforms")).providers || {})[p] || {};
           const label = card.querySelector("[data-plat-stage]");
           if (label) label.textContent = s.syncing ? ` · syncing (${s.syncing})…` : "";
           if (!s.syncing && ticks > 1) {   // finished — refresh counts, stop

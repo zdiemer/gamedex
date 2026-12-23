@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -21,6 +21,7 @@ function themeContext(local, getRemote) {
     // GET api/prefs/events → { value, rev }. Each remote swap is a new server revision.
     fetch: async () => ({ ok: true, json: async () => ({ value: getRemote().events, rev: ++rev }) }),
   });
+  vm.runInContext(coreFetch(), context);
   vm.runInContext(read("events.js"), context);
   vm.runInContext(read("themes.js"), context);
   return context;
@@ -77,6 +78,7 @@ function themeContext(local, getRemote) {
       return { ok: true, json: async () => ({ value: null, rev: 0 }) };
     },
   });
+  vm.runInContext(coreFetch(), queueContext);
   vm.runInContext(read("events.js"), queueContext);
   vm.runInContext("evState('sample').value = 1", queueContext);
   const firstSave = vm.runInContext("evSave()", queueContext);

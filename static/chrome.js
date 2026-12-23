@@ -511,21 +511,20 @@ $("#refresh").addEventListener("click", async () => {
   const btn = $("#refresh");
   btn.classList.add("spinning"); btn.disabled = true;
   try {
-    const res = await fetch("api/refresh", { method: "POST" });
-    const j = await res.json();
-    if (res.ok) {
-      const dres = await fetch("api/data", { cache: "no-store" });
-      if (dres.ok) {
-        DATA = await dres.json();
-        resetDerived();
-        buildWishlistSheet();
-        const en = DATA.meta && DATA.meta.enrichment;
-        ENRICH_ENABLED = !!(en && en.enabled !== false);
-        setFreshness(); renderAll(); loadAllEnrichment();
-      }
-      showToast(j.changed ? "Library updated" : "Already up to date", j.changed ? "i-check" : null);
-    } else showToast("Refresh failed: " + (j.error || res.status));
-  } catch (_) { showToast("Refresh failed"); }
+    const j = await fetchJSON("api/refresh", { method: "POST" });
+    const dres = await fetch("api/data", { cache: "no-store" });
+    if (dres.ok) {
+      DATA = await dres.json();
+      resetDerived();
+      buildWishlistSheet();
+      const en = DATA.meta && DATA.meta.enrichment;
+      ENRICH_ENABLED = !!(en && en.enabled !== false);
+      setFreshness(); renderAll(); loadAllEnrichment();
+    }
+    showToast(j.changed ? "Library updated" : "Already up to date", j.changed ? "i-check" : null);
+  } catch (e) {
+    showToast(e.status ? "Refresh failed: " + apiErrorMessage(e, String(e.status)) : "Refresh failed");
+  }
   finally { btn.classList.remove("spinning"); btn.disabled = false; }
 });
 
