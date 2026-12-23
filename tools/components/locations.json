@@ -220,6 +220,10 @@
       "components/statistics/stats.js",
       "stats.js"
     ],
+    "subplatform.js": [
+      "components/collections/subplatform.js",
+      "subplatform.js"
+    ],
     "swipe.js": [
       "components/recommendations/swipe.js",
       "swipe.js"

@@ -4,8 +4,9 @@
    (and the rest) on every Games row, and re-derives them when a Notes edit lands.
    The browser must take those fields rather than re-deriving them:
 
-   1. challenges.js buckets games by the served fields, and carries no copy of
-      the vocabularies (a copy drifts: it already used different field names).
+   1. The Subplatform rules (subplatform.js) bucket games by the served fields, and
+      neither they nor challenges.js carry a copy of the vocabularies (a copy drifts:
+      it already used different field names).
    2. editPost / editDrop patch the in-memory row with the `derived` fields the
       server returns, so the Steam -> GOG edit you just made moves the game to the
       right challenge bucket without a reload.
@@ -16,20 +17,21 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { readAppSource, coreFetch } = require('./app-source.cjs');
+const { readAppSource, coreFetch, subplatformSandbox, SUBPLATFORM_COLUMNS } = require('./app-source.cjs');
 
 const root = path.resolve(__dirname, '../..');
-const challenges = fs.readFileSync(path.join(root, 'static/challenges.js'), 'utf8');
 
-// ---- 1. challenges.js reads the served fields ------------------------------
-for (const copy of ['chNoteFacts', 'CH_DIGITAL_PLATFORMS', 'CH_SUBSCRIPTIONS',
-  'CH_LIMITED_PRINT', 'CH_MEDIA_FORMATS', 'CH_ACCESSORIES', '"Xbox Game Pass"', '"Super Scope"']) {
-  assert.ok(!challenges.includes(copy), `challenges.js re-derives Notes again (${copy})`);
+// ---- 1. the Subplatform rules read the served fields -------------------------
+// challenges.js no longer buckets by hand (subplatform.js holds the rule table), and
+// neither file carries a copy of the Notes vocabularies.
+for (const file of ['static/challenges.js', 'static/subplatform.js']) {
+  const src = fs.readFileSync(path.join(root, file), 'utf8');
+  for (const copy of ['chNoteFacts', 'CH_DIGITAL_PLATFORMS', 'CH_SUBSCRIPTIONS',
+    'CH_LIMITED_PRINT', 'CH_MEDIA_FORMATS', 'CH_ACCESSORIES', '"Xbox Game Pass"', '"Super Scope"']) {
+    assert.ok(!src.includes(copy), `${file} re-derives Notes again (${copy})`);
+  }
 }
-const start = challenges.indexOf('const CH_STOREFRONT');
-const end = challenges.indexOf('// ExcelGame.normal_title');
-assert.ok(start > 0 && end > start, 'platformCompletionId block not found');
-const bucket = vm.runInNewContext(challenges.slice(start, end) + '\nplatformCompletionId;');
+const bucket = subplatformSandbox(SUBPLATFORM_COLUMNS).spSubplatform;
 
 const cases = [
   [{ platform: 'PC', notes: 'Steam', digitalPlatform: 'Steam', owned: true }, 'PC (Steam)'],

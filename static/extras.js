@@ -171,6 +171,10 @@ const PREFS_KEYS = {
   birthday: "gamedex.birthday",
   // Light or dark, ["dark"], or [] to follow the OS (chrome.js). Same one-item shape.
   theme: "gamedex.theme",
+  // The Subplatform rule table, [{id, name, fb, label}] in match order, or [] for the
+  // built-in table (subplatform.js). Merged per rule by id, so a rule edited on the phone
+  // and another moved on the desktop both survive.
+  subplatform: "gamedex.subplatform",
 };
 
 const prefsLocal = (key) => {
@@ -201,6 +205,7 @@ const PREFS_ID = {
   swipeSettings: () => "only",
   birthday: () => "only",
   theme: () => "only",
+  subplatform: (r) => (r && r.id != null ? r.id : JSON.stringify(r)),
 };
 
 const PREFS_SYNC = {};
@@ -251,11 +256,17 @@ function prefsRepaint(keys) {
       if (activeTab === "stats") renderStats();
     }
   }
+  // A new rule table moves every subplatform bucket, whatever is on screen. Dropped before
+  // the caret check below, so the next render computes with it.
+  if (keys.has("subplatform") && typeof spRulesChanged === "function") spRulesChanged();
   const a = typeof document !== "undefined" ? document.activeElement : null;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   const has = (...k) => k.some((x) => keys.has(x));
   if (has("views")) renderViews();
-  if (activeTab === "challenges" && has("challenges")) renderChallenges();
+  // Not under the rule editor: it is painting its own draft and holds the builder, and
+  // closing it repaints the tab.
+  if (activeTab === "challenges" && has("challenges", "subplatform")
+    && !(typeof spEditorOpen === "function" && spEditorOpen())) renderChallenges();
   // Landing straight on ?tab=pick renders the tab before this lands, and the saved-picker
   // bar reads the mirror synchronously — so without this it paints an empty bar and keeps
   // it until you touch something.

@@ -69,7 +69,8 @@ const SHELL_URLS = [
   "./components/recommendations/wishlist.js", "./wishlist.js", "./components/drawer/extras.js",
   "./extras.js", "./components/shelf/shelf.js", "./shelf.js",
   "./components/collections/collections.js", "./collections.js", "./components/collections/challenges.js",
-  "./challenges.js", "./components/discovery/plan.js", "./plan.js",
+  "./challenges.js", "./components/collections/subplatform.js", "./subplatform.js",
+  "./components/discovery/plan.js", "./plan.js",
   "./components/admin/edits.js", "./edits.js",
   "./fonts/archivo-800.woff2", "./fonts/plex-sans.woff2", "./fonts/creepster.woff2",
   // One display face per seasonal event. They are only ever requested when a banner uses

@@ -188,7 +188,7 @@ function chDrawerHtml(row) {
   const chals = new Set(hits.map((h) => h.c.id)).size;
 
   const items = hits.map(({ c, res, key, rivals }) => {
-    const est = CH_ESTIMATED_FIELDS.has(chGroupField(c));
+    const est = chGroupFieldsOf(c).some((f) => CH_ESTIMATED_FIELDS.has(f));
     const sub = [chTagName(c.name), `${res.remaining.size} to go`, est ? "on its estimate" : ""]
       .filter(Boolean).join(" · ");
     const left = rivals
@@ -309,6 +309,8 @@ function renderChallenges() {
            <h1>${escapeHtml(c.name)}</h1>
            <p>${escapeHtml(c.blurb)}</p>
            ${times}
+           ${chUsesSubplatform(c) ? `<button type="button" class="btn ghost ch-subrules" id="chSubRules"
+             title="How a platform is split into subplatforms: Famicom, XBLA, Steam…">${icon("i-list", 14)} Subplatform rules</button>` : ""}
          </div>
          ${chRing(res.pct, 92)}
        </div>
@@ -334,6 +336,8 @@ function renderChallenges() {
   $("#chBack").onclick = () => { chState.open = null; chState.showAll = null; renderChallenges(); nav(); };
   const edit = $("#chEdit");
   if (edit) edit.onclick = () => chOpenEditor(c.custom);
+  const rules = $("#chSubRules");
+  if (rules) rules.onclick = () => spOpenEditor();
   const pickAll = $("#chPickAll");
   if (pickAll) pickAll.onclick = () => chPickFromBucket(res.c, rollable);
   for (const el of host.querySelectorAll(".ch-pickone")) {
@@ -356,11 +360,24 @@ function renderChallenges() {
 
 function chEditorHtml() {
   const d = chEditor.def;
-  const [gfk, gtid] = String(d.groupBy || "").split("|");
   const fields = chGroupFields();
-  const base = chGroupFieldByKey(gfk) || fields[0];
-  const transforms = chTransformsFor(base);
   const opt = (v, label, sel) => `<option value="${escapeHtml(v)}"${v === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  // One field, or several combined ("SNES (Japan)"): each part is a field and a transform.
+  const parts = chGroupParts(d.groupBy);
+  const partHtml = (p, i) => {
+    const base = chGroupFieldByKey(p.f) || fields[0];
+    const transforms = chTransformsFor(base);
+    return `<span class="chb-gpart">
+      ${i ? `<span class="chb-gx" aria-hidden="true">×</span>` : ""}
+      <select${i ? "" : ` id="chbGroup"`} data-gpart="${i}" data-gk="f" aria-label="Field ${i + 1}">${fields.map((c) => opt(c.key, c.label, base.key)).join("")}</select>
+      ${transforms.length > 1
+        ? `<select${i ? "" : ` id="chbGroupT"`} data-gpart="${i}" data-gk="t" aria-label="How to group field ${i + 1}">${transforms.map((t) => opt(t.id, t.label, p.t)).join("")}</select>`
+        : ""}
+      ${parts.length > 1 ? `<button type="button" class="chb-gdel" data-gpart="${i}" data-gk="del"
+        title="Stop combining this field" aria-label="Remove field ${i + 1}">✕</button>` : ""}
+    </span>`;
+  };
+  const usesSub = parts.some((p) => p.f === "__g_subplatform");
 
   pkbUse(CH_BUILDER);
   return `<div class="chb">
@@ -376,10 +393,10 @@ function chEditorHtml() {
     </label>
     <div class="chb-row"><span>One per…</span>
       <div class="chb-group">
-        <select id="chbGroup">${fields.map((c) => opt(c.key, c.label, base.key)).join("")}</select>
-        ${transforms.length > 1
-          ? `<select id="chbGroupT">${transforms.map((t) => opt(t.id, t.label, gtid || "")).join("")}</select>`
-          : ""}
+        ${parts.map(partHtml).join("")}
+        ${parts.length < CH_COMBINE_MAX ? `<button type="button" class="btn ghost chb-gadd" id="chbGroupAdd"
+          title="One bucket per combination, like Platform × Release Region">${icon("i-plus", 12)} Combine with another field</button>` : ""}
+        ${usesSub ? `<button type="button" class="linkbtn" id="chbSubRules">Edit the subplatform rules</button>` : ""}
         <em>Every game you've ever completed counts, the same rule the built-ins use.
           Clear the last bucket you can reach and the challenge starts over.</em>
       </div>

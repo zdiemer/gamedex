@@ -227,6 +227,8 @@ function switchTab(tab, reset) {
   if (reset) resetTab(tab);
   // The theme browser belongs to its current page, including during Back/Forward.
   if (tab !== activeTab) THM_BROWSER.dialog?.close();
+  // So does the Subplatform rules editor (subplatform.js), unsaved draft and all.
+  if (tab !== activeTab && typeof spEd !== "undefined") spEd.dialog?.close();
   // Pick's criteria sheet is a modal over its own tab and nothing else — leaving the tab
   // closes it through the front door, which also hands back the scroll lock it holds.
   // pickSheetSet, not pickSheetDismiss: dismiss peels one layer per call, and a criterion
