@@ -133,6 +133,8 @@ Key files:
 - `src/app.py` — FastAPI: `/api/data`, `/api/health`, enrichment endpoints, UI.
 - `src/igdb.py` — IGDB client (Twitch auth, one nested request per title) + matcher.
 - `src/enrich.py` — lazy, host-cached enrichment (SQLite on the PVC).
+  `src/enrich_store.py` holds its SQLite persistence and `src/enrich_backfills.py` its
+  version-stamped one-shot backfills; both are mixins `Enricher` inherits.
 - `src/pcgamingwiki.py`, `src/wikidata.py` — the two **exact-join, bulk** sources. They
   do no per-game fetching at all: each pulls its whole dataset once (Cargo API / SPARQL),
   caches it on the PVC, and every lookup is a dict hit. PCGamingWiki joins on the Steam

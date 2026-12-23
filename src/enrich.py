@@ -5,6 +5,10 @@ backfilled, with its own rate-limited worker, queue, and SQLite table on the PVC
 
 matchKeys (normalized title | platform | year) are stamped onto every served row
 as `_k`; sources resolve independently and are merged at read time.
+
+This module keeps the queues, the workers and the value-history loop. SQLite persistence
+is in enrich_store.py and the version-stamped backfills in enrich_backfills.py; Enricher
+inherits both, and the stamps are re-exported here.
 """
 
 from __future__ import annotations
@@ -12,13 +16,18 @@ from __future__ import annotations
 import json
 import re
 import logging
-import sqlite3
 import threading
 import time
-import urllib.parse
-from collections import Counter, deque
+from collections import deque
 from datetime import datetime, timezone
 
+from enrich_backfills import (                               # noqa: F401 (re-exported)
+    CART_PLATFORMS, CRITIC_VERSION, EXTRAS_VERSION, FRANCHISE_VERSION, GAMETDB_VERSION,
+    MANUAL_COVERS_VERSION, MANUALS_FILES_VERSION, MATCH_QUERY_VERSION, PCGW_VERSION,
+    RELATIONS_VERSION, RELEASE_REFRESH_DAYS, RELEASE_VERSION, STORES_VERSION,
+    TITLE_RULE_VERSION, EnricherBackfills,
+)
+from enrich_store import EnricherStore, _now               # noqa: F401 (re-exported)
 from match_validator import MatchValidator
 from matchkey import SHEET_TITLE, match_key_for
 from scraper_health import ScraperHealth
@@ -285,63 +294,12 @@ from pcgamingwiki import PLATFORMS as _PCGW_PLATFORMS       # noqa: E402
 from cooptimus import PLATFORMS as _COOP_SYSTEM_IDS          # noqa: E402
 _COOP_PLATFORMS = frozenset(_COOP_SYSTEM_IDS)
 
-_now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 # Defaults only: app.py reads VALUE_RESCRAPE_DAYS / RELEASE_REFRESH_DAYS from the
 # environment and passes them to Enricher, so importing this module reads no config.
 VALUE_RESCRAPE_DAYS = 7
-# Bump when the shape or the source map of `stores` changes — the backfill
-# rebuilds every record instead of skipping the ones that already have a value.
-STORES_VERSION = "4"
-RELATIONS_VERSION = "3"
-FRANCHISE_VERSION = "1"    # bump to re-fetch franchises onto already-matched records
-# v2 adds IGDB's PLAYER score (`rating`) alongside the critic aggregate. v1 wrote
-# criticRating and skipped any record that had it, so the player score needs a bump to
-# reach the 98.8% of the library where it is still null.
-CRITIC_VERSION = "2"       # bump to re-fetch IGDB's critic + player scores onto matched records
-EXTRAS_VERSION = "2"       # keywords / engines / age rating / perspectives
-# Bump when igdb.py learns to reach titles its queries used to miss — the backfill
-# re-asks IGDB about every game a fallback source had to answer for. v1 is the
-# diacritic repair: IGDB's search endpoint does not index a name carrying one, so
-# 65 titles on the sheet (nearly all macron romanisations) were answered by IGN.
-MATCH_QUERY_VERSION = "1"
-# Bump when MatchValidator stops accepting a title pair it used to: the purge drops
-# cached secondary matches the current rule would refuse. v1 is the shared-edition
-# rule — Metacritic had "Hades II - Nintendo Switch 2 Edition" scored as Zelda.
-TITLE_RULE_VERSION = "1"
-# Full first-release date + IGDB release status onto already-matched records. Bump to re-ask
-# (a status MOVES: a game leaves early access, a storefront delists one), which is the whole
-# point of the health check reading it.
-RELEASE_VERSION = "1"
-# How often the unfinished games (early access, alpha, beta…) get their status re-asked. See
-# backfill_release: the steady-state pass is a couple of hundred ids, not the library.
-RELEASE_REFRESH_DAYS = 7.0
-# GameTDB is dump-backed, so a re-match is free — bump this and every disc picks up the
-# new record shape (this bump adds the box front, `cover`).
-GAMETDB_VERSION = "2"
-# One metadata call per already-matched manual, to recover the page count and the PDF that
-# _files() computed and threw away. v2: v1 counted loose image files and so reported "1
-# page" for any scanned booklet (its pages live in a _jp2.zip; the one loose image is the
-# Archive's thumbnail). The count now comes from scandata.xml, and v2 re-does every row.
-MANUALS_FILES_VERSION = "2"
-# Written when a manual-cover warm pass completes — observability only, never a
-# skip: newly matched manuals must be picked up on every boot, and the per-item
-# "done" marker is the cover file itself on the PVC (see backfill_manual_covers).
-MANUAL_COVERS_VERSION = "1"
-# The platforms whose shelf case is a cardboard sleeve, not a hinged shell — the
-# `kind: "cart"` rows of MEDIA in static/media.js (keep the two in step). The
-# shelf only draws a booklet in a hinged lid (opensBy() === "hinge"), so warming
-# covers for these would download PDFs nobody's case will ever show.
-CART_PLATFORMS = frozenset({
-    "NES", "Nintendo Entertainment System", "SNES", "Super Nintendo",
-    "Nintendo 64", "Game Boy", "Game Boy Color", "Game Boy Advance",
-    "Sega Genesis", "Game Gear", "Virtual Boy", "Nintendo Virtual Boy",
-    "Atari 2600", "Neo-Geo", "WonderSwan",
-})
-# Bump to discard PCGamingWiki rows written while its dump was still incomplete.
-PCGW_VERSION = "2"
 
 
-class Enricher:
+class Enricher(EnricherStore, EnricherBackfills):
     def __init__(self, igdb_client, db_path: str, backfill: bool = False,
                  secondary: dict = None, fallback=None,
                  value_rescrape_days: int = VALUE_RESCRAPE_DAYS,
@@ -375,8 +333,7 @@ class Enricher:
         self._parked = {s: set() for s in self._sources if s in _WAITS_ON_IGDB}
         self._workers = {}
 
-        self._db_lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._open_store(db_path)
         # The whole-library light map (get_all_light) costs ~3s to build — it JSON-parses
         # every matched record — and it was rebuilt on EVERY request, holding the DB lock that
         # long (starving the page's fast per-page get_light) and holding a connection that long
@@ -388,25 +345,6 @@ class Enricher:
         self._all_light_cache = None
         self._all_light_ver = -1
         self._all_light_ts = 0.0
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS enrichment(match_key TEXT PRIMARY KEY, igdb_id INTEGER,"
-            " status TEXT, score INTEGER, data TEXT, updated_at TEXT, manual INTEGER DEFAULT 0)"
-        )
-        for src in self._secondary:
-            self._db.execute(
-                f"CREATE TABLE IF NOT EXISTS {src}(match_key TEXT PRIMARY KEY, status TEXT,"
-                f" data TEXT, updated_at TEXT, manual INTEGER DEFAULT 0)"
-            )
-            if "manual" not in {r[1] for r in self._db.execute(f"PRAGMA table_info({src})")}:
-                self._db.execute(f"ALTER TABLE {src} ADD COLUMN manual INTEGER DEFAULT 0")
-        if "manual" not in {r[1] for r in self._db.execute("PRAGMA table_info(enrichment)")}:
-            self._db.execute("ALTER TABLE enrichment ADD COLUMN manual INTEGER DEFAULT 0")
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS value_history("
-            " day TEXT PRIMARY KEY, total REAL, games INTEGER, priced INTEGER)"
-        )
-        self._db.execute("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)")
-        self._db.commit()
         # Workers report every lookup to it; app.py gives it a notifier and starts it.
         self.health = ScraperHealth(self)
 
@@ -464,16 +402,6 @@ class Enricher:
                 "SELECT day,total,games,priced FROM value_history ORDER BY day"
             ).fetchall()
         return [{"day": d, "total": t, "games": g, "priced": p} for d, t, g, p in rows]
-
-    def _kv_get(self, k):
-        with self._db_lock:
-            row = self._db.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
-        return row[0] if row else None
-
-    def _kv_set(self, k, v):
-        with self._db_lock:
-            self._db.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", (k, v))
-            self._db.commit()
 
     def _days_since_scrape(self):
         last = self._kv_get("gameye_scraped")
@@ -554,9 +482,6 @@ class Enricher:
                 log.warning("value snapshot failed: %s", exc)
             if self._stop.wait(24 * 3600):
                 return
-
-    def _table(self, src):
-        return "enrichment" if src == "igdb" else src
 
     def appid_for(self, key):
         """The Steam appid for a key: the one the admin's linked library says
@@ -649,45 +574,12 @@ class Enricher:
                  len(key_meta), self._backfill, self._sources)
 
     # -- db helpers ---------------------------------------------------------
-    def _get(self, table, keys):
-        if not keys:
-            return {}
-        out = {}
-        with self._db_lock:
-            qs = ",".join("?" * len(keys))
-            rows = self._db.execute(
-                f"SELECT match_key,status,data FROM {table} WHERE match_key IN ({qs})",
-                keys).fetchall()
-        for mk, status, data in rows:
-            out[mk] = (status, json.loads(data) if data else None)
-        return out
-
-    def _status(self, table, key):
-        with self._db_lock:
-            row = self._db.execute(f"SELECT status FROM {table} WHERE match_key=?", (key,)).fetchone()
-        return row[0] if row else None
-
     def _save_igdb(self, key, enrichment, score, manual=False):
         try:
             self._write_igdb(key, enrichment, score, manual)
         finally:
             # After the commit, outside the DB lock: a source parked on this key can run now.
             self._unpark(key)
-
-    def _write_igdb(self, key, enrichment, score, manual):
-        status = "matched" if enrichment else "no_match"
-        with self._db_lock:
-            if not manual:
-                row = self._db.execute("SELECT manual FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                if row and row[0]:
-                    return
-            self._db.execute(
-                "INSERT OR REPLACE INTO enrichment"
-                "(match_key,igdb_id,status,score,data,updated_at,manual) VALUES(?,?,?,?,?,?,?)",
-                (key, enrichment.get("igdbId") if enrichment else None, status, score,
-                 json.dumps(enrichment) if enrichment else None, _now(), 1 if manual else 0),
-            )
-            self._db.commit()
 
     def _unpark(self, key):
         """IGDB has an answer for `key`: hand it back to every source that parked it."""
@@ -712,19 +604,6 @@ class Enricher:
             self._parked[src].add(key)
         if self._status("enrichment", key) is not None:
             self._unpark(key)
-
-    def _save_secondary(self, src, key, data, manual=False):
-        with self._db_lock:
-            if not manual:   # don't let an auto result clobber a manual override
-                row = self._db.execute(f"SELECT manual FROM {src} WHERE match_key=?", (key,)).fetchone()
-                if row and row[0]:
-                    return
-            self._db.execute(
-                f"INSERT OR REPLACE INTO {src}(match_key,status,data,updated_at,manual) VALUES(?,?,?,?,?)",
-                (key, "matched" if data else "no_match", json.dumps(data) if data else None,
-                 _now(), 1 if manual else 0),
-            )
-            self._db.commit()
 
     # -- manual override (IGDB) --------------------------------------------
     def set_override(self, key, enrichment):
@@ -865,15 +744,6 @@ class Enricher:
                 out.update(extract(entry[1]))
         return out
 
-    def _manual(self, table, keys):
-        """The subset of keys whose match was set by hand."""
-        if not keys:
-            return set()
-        with self._db_lock:
-            qs = ",".join("?" * len(keys))
-            return {r[0] for r in self._db.execute(
-                f"SELECT match_key FROM {table} WHERE manual=1 AND match_key IN ({qs})", keys)}
-
     def get_light(self, keys):
         igdb = self._get("enrichment", keys)
         manual = self._manual("enrichment", keys)
@@ -902,46 +772,9 @@ class Enricher:
                 pending.append(k)
         return items, pending
 
-    def all_records(self):
-        """{match_key: igdb record} for every matched game. Used by the recommender,
-        which needs the `similar_games` list we've been storing all along."""
-        out = {}
-        for mk, data in self._light_rows("enrichment", "data"):
-            if not data:
-                continue
-            try:
-                out[mk] = json.loads(data)
-            except (TypeError, ValueError):
-                continue
-        return out
-
     @property
     def normalize(self):
         return self._validator.normalize
-
-    def resolved_no_match(self):
-        """Keys we looked up and found nothing for — in NO source.
-
-        The light map only carries MATCHED games, so the frontend cannot tell
-        "still looking" from "looked, found nothing": both are simply absent. That
-        is why an unmatchable game shimmered forever. Say so explicitly.
-
-        A game counts as resolved only when the PRIMARY lookup has finished; the
-        secondary sources can still be catching up without holding a cover hostage,
-        since none of them provide one except as a fallback we would have stored.
-        """
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key FROM enrichment WHERE status='no_match'"
-            ).fetchall()
-        return [r[0] for r in rows]
-
-    def change_count(self):
-        """The connection's total INSERT/UPDATE/DELETE count — a cheap monotonic version for
-        cache invalidation (the /api/enrichment/all response cache keys on it, same as the
-        light-map cache below)."""
-        with self._db_lock:
-            return self._db.total_changes
 
     # The cover chain and nothing else — the exact fields coverSrc() walks, in the order it
     # walks them (static/enrich.js). Everything else in the light map is for facets, sorts,
@@ -979,24 +812,6 @@ class Enricher:
         # Full-map readers share this build, even on concurrent misses.
         with self._all_light_lock:
             return self._build_all_light()
-
-    def _light_rows(self, table, columns):
-        # Keyset pages bound raw JSON memory and release the DB lock between
-        # batches. Writes during the scan invalidate this version on the next
-        # refresh; no single response needs a transaction spanning every table.
-        last = None
-        while True:
-            where = " AND match_key > ?" if last is not None else ""
-            with self._db_lock:
-                rows = self._db.execute(
-                    f"SELECT match_key,{columns} FROM {table} WHERE status='matched'"
-                    f"{where} ORDER BY match_key LIMIT 256",
-                    (last,) if last is not None else (),
-                ).fetchall()
-            if not rows:
-                return
-            last = rows[-1][0]
-            yield from rows
 
     def _build_all_light(self):
         now = time.monotonic()
@@ -1040,12 +855,6 @@ class Enricher:
             return e[0], (e[1] if e[0] == "matched" else None)
         self.request([key])
         return "pending", None
-
-    def get_secondary(self, src, key):
-        if src not in self._secondary:
-            return None
-        entry = self._get(src, [key]).get(key)
-        return entry[1] if (entry and entry[0] == "matched") else None
 
     def stats(self):
         with self._db_lock:
@@ -1207,366 +1016,6 @@ class Enricher:
                     with self._lock:
                         self._queued[src].discard(key)
 
-    def backfill_stores(self):
-        """One-off: add `stores` to records matched before we asked IGDB for them.
-
-        Cheap — fetch-by-id batches 500 games per call, so the whole library is
-        ~30 requests rather than 14.5k searches. Steam-sourced fallback records
-        get theirs parsed straight out of the stored URL, no network at all.
-        """
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, igdb_id, data FROM enrichment WHERE status='matched' AND data IS NOT NULL"
-            ).fetchall()
-
-        stale = self._kv_get("stores_version") != STORES_VERSION
-        need, steam_fixed = {}, 0
-        for key, igdb_id, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            if rec.get("stores") and not stale:
-                continue
-            m = re.search(r"/app/(\d+)", rec.get("url") or "")
-            if (rec.get("source") == "Steam") and m:
-                rec["stores"] = {"steam": {"id": m.group(1),
-                                           "url": f"https://store.steampowered.com/app/{m.group(1)}/"}}
-                with self._db_lock:
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?",
-                                     (json.dumps(rec), key))
-                steam_fixed += 1
-            elif igdb_id:
-                need.setdefault(int(igdb_id), []).append(key)
-        if steam_fixed:
-            with self._db_lock:
-                self._db.commit()
-
-        if not need or not self._igdb.configured:
-            log.info("stores backfill: %d from Steam URLs, nothing to fetch", steam_fixed)
-            return
-        log.info("stores backfill: fetching storefront ids for %d games", len(need))
-        found = 0
-        try:
-            stores = self._igdb.stores_for(list(need))
-        except Exception as exc:
-            log.warning("stores backfill failed: %s", exc)
-            return
-        with self._db_lock:
-            for gid, st in stores.items():
-                # Every row sharing this IGDB id — the same game on PS5 and PC is
-                # two rows and both want the appid.
-                for key in need.get(gid, []):
-                    row = self._db.execute("SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                    if not row or not row[0]:
-                        continue
-                    rec = json.loads(row[0])
-                    rec["stores"] = st
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?", (json.dumps(rec), key))
-                    found += 1
-            self._db.commit()
-        self._kv_set("stores_version", STORES_VERSION)
-        log.info("stores backfill: %d games got storefront ids (+%d from Steam URLs)", found, steam_fixed)
-
-    def backfill_relations(self):
-        """Add IGDB's relationship graph (parent/dlcs/remakes/ports/…) to matched
-        records. Fetch-by-id, 500 per request — the whole library in ~30 calls."""
-        if not self._igdb.configured:
-            return
-        stale = self._kv_get("relations_version") != RELATIONS_VERSION
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, igdb_id, data FROM enrichment"
-                " WHERE status='matched' AND igdb_id IS NOT NULL AND data IS NOT NULL"
-            ).fetchall()
-        need = {}
-        for key, igdb_id, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            if rec.get("relations") and not stale:
-                continue
-            need.setdefault(int(igdb_id), []).append(key)
-        if not need:
-            return
-        log.info("relations backfill: fetching the graph for %d games", len(need))
-        found = 0
-        try:
-            rels = self._igdb.relations_for(list(need))
-        except Exception as exc:
-            log.warning("relations backfill failed: %s", exc)
-            return
-        with self._db_lock:
-            for gid, rel in rels.items():
-                for key in need.get(gid, []):
-                    row = self._db.execute("SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                    if not row or not row[0]:
-                        continue
-                    rec = json.loads(row[0])
-                    rec["relations"] = rel
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?", (json.dumps(rec), key))
-                    found += 1
-            self._db.commit()
-        self._kv_set("relations_version", RELATIONS_VERSION)
-        log.info("relations backfill: %d games linked", found)
-
-    def backfill_franchises(self):
-        """Franchises are fetched at match time but weren't always stored. Backfill them
-        onto matched records by id, 500 per request — a few calls for the whole library."""
-        if not self._igdb.configured:
-            return
-        stale = self._kv_get("franchise_version") != FRANCHISE_VERSION
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, igdb_id, data FROM enrichment"
-                " WHERE status='matched' AND igdb_id IS NOT NULL AND data IS NOT NULL"
-            ).fetchall()
-        need = {}
-        for key, igdb_id, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            if rec.get("franchises") is not None and not stale:
-                continue
-            need.setdefault(int(igdb_id), []).append(key)
-        if not need:
-            self._kv_set("franchise_version", FRANCHISE_VERSION)
-            return
-        log.info("franchise backfill: fetching franchises for %d games", len(need))
-        try:
-            frans = self._igdb.franchises_for(list(need))
-        except Exception as exc:
-            log.warning("franchise backfill failed: %s", exc)
-            return
-        found = 0
-        with self._db_lock:
-            for gid, names in frans.items():
-                for key in need.get(gid, []):
-                    row = self._db.execute("SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                    if not row or not row[0]:
-                        continue
-                    rec = json.loads(row[0])
-                    rec["franchises"] = names          # [] is a valid answer: "none"
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?", (json.dumps(rec), key))
-                    found += 1
-            # ids IGDB returned nothing for still get an explicit [] so we don't re-ask.
-            for gid, keys in need.items():
-                if gid in frans:
-                    continue
-                for key in keys:
-                    row = self._db.execute("SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                    if not row or not row[0]:
-                        continue
-                    rec = json.loads(row[0])
-                    rec.setdefault("franchises", [])
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?", (json.dumps(rec), key))
-            self._db.commit()
-        self._kv_set("franchise_version", FRANCHISE_VERSION)
-        log.info("franchise backfill: %d records updated", found)
-
-    def backfill_extras(self):
-        """Keywords, engines, age rating and perspectives onto already-matched records.
-
-        Perspectives were being FETCHED and stored all along and simply never sent to the
-        browser; the other three are new fields. Rather than re-match 14,000 games, fetch
-        them by igdb id, 500 to a request — a couple of dozen calls for the whole library."""
-        if not self._igdb.configured:
-            return
-        stale = self._kv_get("extras_version") != EXTRAS_VERSION
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, igdb_id, data FROM enrichment"
-                " WHERE status='matched' AND igdb_id IS NOT NULL AND data IS NOT NULL"
-            ).fetchall()
-        need = {}
-        for key, igdb_id, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            if rec.get("keywords") is not None and not stale:
-                continue
-            need.setdefault(int(igdb_id), []).append(key)
-        if not need:
-            self._kv_set("extras_version", EXTRAS_VERSION)
-            return
-        log.info("extras backfill: fetching keywords/engines/ratings for %d games", len(need))
-        stats = {"found": 0}
-
-        def write(batch, asked):
-            """Commit each chunk as it lands. 13,854 games is a long walk, and holding the
-            lot in memory to write at the end means one 429 near the finish throws away
-            everything — which is exactly what happened the first time."""
-            with self._db_lock:
-                for gid in asked:
-                    got = batch.get(gid)
-                    for key in need.get(gid, []):
-                        row = self._db.execute(
-                            "SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                        if not row or not row[0]:
-                            continue
-                        rec = json.loads(row[0])
-                        if got:
-                            rec.update(got)
-                            stats["found"] += 1
-                        else:
-                            # IGDB knows nothing: write empties so we never ask again.
-                            rec.setdefault("keywords", [])
-                            rec.setdefault("engines", [])
-                            rec.setdefault("perspectives", [])
-                            rec.setdefault("ageRating", None)
-                        self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?",
-                                         (json.dumps(rec), key))
-                self._db.commit()
-
-        try:
-            self._igdb.extras_for(list(need), on_chunk=write)
-        except Exception as exc:
-            log.warning("extras backfill stopped early: %s (progress is saved)", exc)
-            return
-        self._kv_set("extras_version", EXTRAS_VERSION)
-        log.info("extras backfill: %d records updated", stats["found"])
-
-    def backfill_critic(self):
-        """IGDB's two outside opinions — aggregated_rating (the EXTERNAL CRITIC score) and
-        rating (what IGDB's own PLAYERS think). We always asked for both and stored neither,
-        so every older record is missing them. The critic score is the best fallback for a
-        game Metacritic never covered.
-
-        v2 adds the player score, which had been quietly null on 98.8% of the library: the
-        field was in the record shape, in the light map and read by the prediction model,
-        but only games matched after it was added ever got one. IGDB has a player score for
-        61% of this library, and for the games that are NOT on the sheet it is the only
-        player score there is — GameFAQs lives in a spreadsheet column a catalogue game
-        hasn't got. Worth 0.45 points of prediction error on those. See predict.js."""
-        if not self._igdb.configured:
-            return
-        stale = self._kv_get("critic_version") != CRITIC_VERSION
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, igdb_id, data FROM enrichment"
-                " WHERE status='matched' AND igdb_id IS NOT NULL AND data IS NOT NULL"
-            ).fetchall()
-        need = {}
-        for key, igdb_id, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            # Both keys, so a record written by v1 (critic only) is still picked up here.
-            if "criticRating" in rec and "userRating" in rec and not stale:
-                continue
-            need.setdefault(int(igdb_id), []).append(key)
-        if not need:
-            self._kv_set("critic_version", CRITIC_VERSION)
-            return
-        log.info("critic backfill: fetching IGDB critic + player scores for %d games", len(need))
-        try:
-            got = self._igdb.critic_for(list(need))
-        except Exception as exc:
-            log.warning("critic backfill failed: %s", exc)
-            return
-        found = players = 0
-        with self._db_lock:
-            for gid, keys in need.items():
-                vals = got.get(gid) or {}
-                for key in keys:
-                    row = self._db.execute("SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                    if not row or not row[0]:
-                        continue
-                    rec = json.loads(row[0])
-                    # None is a valid answer here — it means "nobody scored this" — so write
-                    # it rather than skipping, or the next pass re-fetches it forever.
-                    rec["criticRating"] = vals.get("criticRating")
-                    rec["criticCount"] = vals.get("criticCount")
-                    rec["userRating"] = vals.get("userRating")
-                    rec["userRatingCount"] = vals.get("userRatingCount")
-                    self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?", (json.dumps(rec), key))
-                    if vals.get("criticRating") is not None:
-                        found += 1
-                    if vals.get("userRating") is not None:
-                        players += 1
-            self._db.commit()
-        self._kv_set("critic_version", CRITIC_VERSION)
-        log.info("critic backfill: %d games got a critic score, %d got a player score",
-                 found, players)
-
-    def backfill_release(self):
-        """IGDB's full first-release date and release STATUS onto already-matched records.
-
-        Unlike every other pass here, this one is not a one-off: a release status is the rare
-        IGDB field that MOVES after we've stored it — a game leaves early access, a storefront
-        delists one. So it runs forever, and the two halves cost very different amounts:
-
-          * the first sweep asks for every matched record that has no status key yet (or all
-            of them after a RELEASE_VERSION bump) — 500 flat ids a request, ~30 calls;
-          * every RELEASE_REFRESH_DAYS after that it re-asks ONLY the records whose stored
-            status is non-null, i.e. the games IGDB itself says are unfinished (early access,
-            alpha, beta, cancelled, rumored). That is a few hundred ids, one or two calls, and
-            it is the only set whose status can still flip to Released. A null status needs no
-            refresh: it already means released, and a future release DATE becomes past without
-            anyone re-fetching it, because the health check compares it to today in the
-            browser.
-        """
-        if not self._igdb.configured:
-            return
-        first = True
-        while not self._stop.is_set():
-            stale = first and self._kv_get("release_version") != RELEASE_VERSION
-            with self._db_lock:
-                rows = self._db.execute(
-                    "SELECT match_key, igdb_id, data FROM enrichment"
-                    " WHERE status='matched' AND igdb_id IS NOT NULL AND data IS NOT NULL"
-                ).fetchall()
-            need = {}
-            for key, igdb_id, raw in rows:
-                try:
-                    rec = json.loads(raw)
-                except Exception:
-                    continue
-                # Missing the field entirely, or version-bumped, or stored as unfinished —
-                # that last one is the recurring refresh set.
-                if not stale and "igdbStatus" in rec and rec.get("igdbStatus") is None:
-                    continue
-                need.setdefault(int(igdb_id), []).append(key)
-            if need:
-                log.info("release backfill: fetching status + release date for %d games", len(need))
-                stats = {"n": 0}
-
-                def write(batch, asked):
-                    """Commit per chunk, so a 429 two thirds in keeps what already landed."""
-                    with self._db_lock:
-                        for gid in asked:
-                            got = batch.get(gid)
-                            for key in need.get(gid, []):
-                                row = self._db.execute(
-                                    "SELECT data FROM enrichment WHERE match_key=?", (key,)).fetchone()
-                                if not row or not row[0]:
-                                    continue
-                                rec = json.loads(row[0])
-                                # Both keys are written even when IGDB knows nothing, because
-                                # a present-and-null status is the answer "it's released" and
-                                # is what takes this record out of the refresh set.
-                                rec["igdbReleaseDate"] = (got or {}).get("igdbReleaseDate")
-                                rec["igdbStatus"] = (got or {}).get("igdbStatus")
-                                self._db.execute("UPDATE enrichment SET data=? WHERE match_key=?",
-                                                 (json.dumps(rec), key))
-                                stats["n"] += 1
-                        self._db.commit()
-
-                try:
-                    self._igdb.status_for(list(need), on_chunk=write)
-                except Exception as exc:
-                    log.warning("release backfill stopped early: %s (progress is saved)", exc)
-                else:
-                    self._kv_set("release_version", RELEASE_VERSION)
-                    log.info("release backfill: %d records updated", stats["n"])
-            first = False
-            if self._stop.wait(self._release_refresh_days * 86400):
-                return
-
     def _await_reindex(self) -> bool:
         """True once the first spreadsheet poll has landed. start() runs before it, so a
         backfill that reads _key_meta has nothing to work with at boot."""
@@ -1577,275 +1026,6 @@ class Enricher:
             if self._stop.wait(20):
                 return False
         return False
-
-    def reset_pcgw(self):
-        """Throw away PCGamingWiki rows resolved against an INCOMPLETE dump.
-
-        1.29.0 shipped with the dump abandoning itself on a 429 a third of the way through,
-        and `ready` returning true for a partial map — so every PC game the walk hadn't
-        reached yet was resolved to `no_match`, and a no_match is written once and never
-        revisited. Those rows are not findings; they're an artefact of a truncated fetch.
-        Delete them (never a hand-pinned one) and let them be asked again properly.
-        """
-        if "pcgw" not in self._secondary:
-            return
-        if self._kv_get("pcgw_version") == PCGW_VERSION:
-            return
-        with self._db_lock:
-            n = self._db.execute(
-                "DELETE FROM pcgw WHERE COALESCE(manual,0)=0").rowcount
-            self._db.commit()
-        self._kv_set("pcgw_version", PCGW_VERSION)
-        log.info("pcgw: cleared %d rows resolved against a partial dump", n)
-
-    def purge_refused_matches(self):
-        """Drop cached secondary matches that the current title rule would refuse.
-
-        A match is written once and never re-judged, so tightening MatchValidator
-        protects only the games matched after it. This finds the rest by the one
-        pairing the tightening removed — two titles sharing nothing but an edition
-        ("Raiden V: Director's Cut" filed under Ghost of Tsushima) — and deletes
-        them so the next request() asks the source again. IGDB's own table is left
-        out: it matched on alternative names the cache does not keep, so the stored
-        name alone cannot convict it ("Galaxy Fräulein Yuna" is rightly "Ginga
-        Ojousama Densetsu Yuna"). Hand-pinned rows are never touched.
-        """
-        if not self._key_meta or self._kv_get("title_rule_version") == TITLE_RULE_VERSION:
-            return
-        purged = Counter()
-        with self._db_lock:
-            for src in self._secondary:
-                try:
-                    rows = self._db.execute(
-                        f"SELECT match_key, data FROM {src}"
-                        " WHERE status='matched' AND data IS NOT NULL AND COALESCE(manual,0)=0"
-                    ).fetchall()
-                except sqlite3.Error:
-                    continue            # a source whose table has another shape
-                doomed = []
-                for key, raw in rows:
-                    title = (self._key_meta.get(key) or {}).get("title")
-                    try:
-                        rec = json.loads(raw)
-                    except ValueError:
-                        continue
-                    name = (rec.get("name") or rec.get("title")) if isinstance(rec, dict) else None
-                    if title and isinstance(name, str) and \
-                            self._validator.shares_only_an_edition(title, name):
-                        doomed.append((key,))
-                if doomed:
-                    self._db.executemany(f"DELETE FROM {src} WHERE match_key=?", doomed)
-                    purged[src] = len(doomed)
-            self._db.commit()
-        self._kv_set("title_rule_version", TITLE_RULE_VERSION)
-        log.info("title rule: purged %d cached matches it now refuses %s",
-                 sum(purged.values()), dict(purged))
-
-    def _start_rematch(self):
-        """Launch backfill_matches() once per process, after reindex() has the titles."""
-        if not self._igdb or not self._igdb.configured:
-            return
-        if self._kv_get("match_query_version") == MATCH_QUERY_VERSION:
-            return
-        with self._lock:
-            if self._rematch_started:
-                return                  # reindex() runs on every library refresh
-            self._rematch_started = True
-        threading.Thread(target=self.backfill_matches, name="match-rematch", daemon=True).start()
-
-    def backfill_matches(self):
-        """Re-ask IGDB about the games a fallback source had to answer for.
-
-        A miss is written down once and never revisited, which is right while the
-        matcher is unchanged and wrong the moment it learns to reach titles it used
-        to miss. Bumping MATCH_QUERY_VERSION re-opens those verdicts.
-
-        Only the non-ASCII titles: they are what the current bump is about, and it
-        keeps the pass to a couple of hundred requests instead of re-crawling the
-        several hundred games that are genuinely not in IGDB. A row that still does
-        not match is LEFT ALONE — overwriting a working IGN record with a fresh
-        no_match would lose the cover and genres the fallback is there to supply.
-        """
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key FROM enrichment"
-                " WHERE COALESCE(manual,0)=0 AND (status='no_match' OR igdb_id IS NULL)"
-            ).fetchall()
-        todo = []
-        for (key,) in rows:
-            meta = self._key_meta.get(key)
-            title = (meta or {}).get("title")
-            if title and not title.isascii():
-                todo.append((key, meta))
-        if not todo:
-            self._kv_set("match_query_version", MATCH_QUERY_VERSION)
-            log.info("match backfill: nothing left for IGDB to reconsider")
-            return
-
-        log.info("match backfill: re-asking IGDB about %d unmatched titles", len(todo))
-        found = 0
-        for key, meta in todo:
-            if self._stop.is_set():
-                return                  # resumable: the stamp is only written on a full pass
-            try:
-                enrichment, score = self._igdb.match(
-                    meta["title"], platform=meta.get("platform"),
-                    release_year=meta.get("year"), developer=meta.get("developer"),
-                    publisher=meta.get("publisher"), franchise=meta.get("franchise"))
-            except Exception as exc:
-                log.debug("match backfill: %s failed: %s", meta["title"], exc)
-                continue
-            if not enrichment:
-                continue
-            self._save_igdb(key, enrichment, score)
-            found += 1
-            log.info("match backfill: %s -> %s", meta["title"], enrichment.get("name"))
-        self._kv_set("match_query_version", MATCH_QUERY_VERSION)
-        log.info("match backfill: %d of %d now match IGDB", found, len(todo))
-
-    def backfill_gametdb(self):
-        """Re-match GameTDB when the record shape changes.
-
-        This is the one source where a full re-match is free: it is served from a cached
-        dump on the PVC, so a "scrape" is a dict lookup and there is no rate limit to
-        respect. Bumping GAMETDB_VERSION is therefore the whole migration — which is how
-        the box front reaches records that were matched before it existed.
-        """
-        if "gametdb" not in self._secondary:
-            return
-        if self._kv_get("gametdb_version") == GAMETDB_VERSION:
-            return
-        if not self._await_reindex():
-            return
-        n = self.refresh_source("gametdb")
-        self._kv_set("gametdb_version", GAMETDB_VERSION)
-        log.info("gametdb: re-queued %d discs for the new record shape", n)
-
-    def backfill_manual_files(self):
-        """Fill in the page count and the PDF for manuals matched before we recorded them.
-
-        Deliberately NOT a refresh_source(): that would re-run the Archive.org *search* for
-        every retro game, and we already know each item's identifier. One metadata call per
-        manual we already hold is the cheap half of the same job.
-        """
-        client = self._secondary.get("manuals")
-        if not client or self._kv_get("manuals_files_version") == MANUALS_FILES_VERSION:
-            return
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, data FROM manuals WHERE status='matched' AND data IS NOT NULL"
-            ).fetchall()
-
-        # An earlier pass counted the Archive's own __ia_thumb.jpg and so wrote "1 page"
-        # onto real booklets. Re-deriving all of them takes hours (this top-up shares a
-        # rate limiter with the matcher), and until then the drawer would keep showing a
-        # number we KNOW is false — so strip the bad ones first, in one local pass that
-        # touches no network.
-        #
-        # Keyed on pages==1, the bug's own signature, and NOT on the version marker: that
-        # marker is only written when the whole pass completes, so a run interrupted by a
-        # deploy leaves it unset. Keying on the version would also mean re-stripping the
-        # good counts on every restart, and a pass this slow would then never converge.
-        # A genuinely 1-page manual is not a thing; if one exists we simply recount it.
-        # One pass: strip the bad counts and build the work-list from the SAME decoded
-        # record, so the two can never disagree about what still needs doing. Anything left
-        # with no page count is, by definition, what this backfill has to go and fetch —
-        # which also makes it resumable: the pass takes hours and a deploy in the middle of
-        # it must not start again from zero.
-        cleared, need = 0, []
-        with self._db_lock:
-            for key, raw in rows:
-                try:
-                    rec = json.loads(raw)
-                except Exception:
-                    continue
-                if rec.get("pages") == 1:
-                    rec.pop("pages", None)
-                    self._db.execute(
-                        "UPDATE manuals SET data=? WHERE match_key=? AND COALESCE(manual,0)=0",
-                        (json.dumps(rec), key))
-                    cleared += 1
-                if rec.get("identifier") and rec.get("pages") is None:
-                    need.append((key, rec))
-            self._db.commit()
-        if cleared:
-            log.info("manuals: cleared %d bogus 1-page counts; recounting properly", cleared)
-        if not need:
-            self._kv_set("manuals_files_version", MANUALS_FILES_VERSION)
-            return
-        log.info("manuals: topping up page counts for %d booklets", len(need))
-        done = 0
-        for key, rec in need:
-            if self._stop.is_set():
-                return                      # resumable: the version is only set on success
-            try:
-                info = client._files(rec["identifier"])
-            except Exception as exc:
-                log.debug("manuals: top-up failed for %s: %s", rec["identifier"], exc)
-                continue
-            pdf = info.get("pdf")
-            rec["pages"] = info.get("pages")
-            rec["pdf"] = (f"https://archive.org/download/{rec['identifier']}/"
-                          f"{urllib.parse.quote(pdf)}") if pdf else None
-            with self._db_lock:
-                # manual=1 is a hand-pinned mapping; never overwrite one from a backfill.
-                self._db.execute(
-                    "UPDATE manuals SET data=? WHERE match_key=? AND COALESCE(manual,0)=0",
-                    (json.dumps(rec), key))
-                self._db.commit()
-            done += 1
-            if done % 100 == 0:
-                log.info("manuals: %d/%d topped up", done, len(need))
-        self._kv_set("manuals_files_version", MANUALS_FILES_VERSION)
-        log.info("manuals: %d booklets now carry a page count", done)
-
-    def backfill_manual_covers(self):
-        """Pre-render each manual's front cover so the shelf's lid never loads cold.
-
-        Deliberately NOT gated on its kv marker, unlike the other backfills: those
-        converge and are done forever, but manuals keep getting matched, and each
-        new one needs its cover. The per-item "done" marker is the cover file (or
-        failure marker) on the PVC — warm() is a stat call on a hit — so running
-        the whole pass on every boot is cheap, resumable, and self-healing. The
-        version is written on completion for observability only, never to skip.
-        """
-        if not self.manual_cover_warm or "manuals" not in self._secondary:
-            return
-        if not self._await_reindex():           # platforms come from _key_meta
-            return
-        self._stop.wait(120)                    # let the startup peak pass first
-        if self._stop.is_set():
-            return
-        with self._db_lock:
-            rows = self._db.execute(
-                "SELECT match_key, data FROM manuals WHERE status='matched' AND data IS NOT NULL"
-            ).fetchall()
-        todo = []
-        for key, raw in rows:
-            try:
-                rec = json.loads(raw)
-            except Exception:
-                continue
-            plat = (self._key_meta.get(key) or {}).get("platform")
-            # Cardboard sleeves have no lid to hold a booklet against.
-            if rec.get("pdf") and plat not in CART_PLATFORMS:
-                todo.append(rec["pdf"])
-        warmed = 0
-        for n, url in enumerate(todo, 1):
-            if self._stop.is_set():
-                return                          # resumable: the disk files ARE the progress
-            try:
-                cold = self.manual_cover_warm(url)
-            except Exception as exc:
-                log.debug("manual covers: warm failed for %s: %s", url, exc)
-                continue
-            if cold:
-                warmed += 1
-                if warmed % 25 == 0:
-                    log.info("manual covers: %d rendered (%d/%d checked)", warmed, n, len(todo))
-                self._stop.wait(2.0)            # politeness to archive.org, only on cold work
-        self._kv_set("manual_covers_version", MANUAL_COVERS_VERSION)
-        log.info("manual covers: pass complete — %d of %d rendered this boot", warmed, len(todo))
 
     def start(self):
         # Synchronously, and BEFORE anything is queued: reindex() calls request(), which
