@@ -27,6 +27,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
+import regions
 from constants import BOT_UA
 
 log = logging.getLogger("gamedex.gametdb")
@@ -67,7 +68,12 @@ PLATFORMS = {"Nintendo Wii": "wii", "Nintendo GameCube": "gamecube", "Nintendo W
 _REGION_DIR = {"NTSC-U": "US", "NTSC-J": "JA", "PAL": "EN", "NTSC-K": "KO", "NTSC-T": "ZH"}
 # The same folders keyed on a game id's 4th character (RMG*E*01), for the id-only text dump.
 ID_REGION_DIR = {"E": "US", "J": "JA", "P": "EN", "K": "KO"}
-_REGION_ORDER = ["US", "EN", "JA"]        # try mine first, then Europe, then Japan
+# Each folder as a regions.TERRITORY code, so a pressing is ranked by the one shared
+# region table rather than an order of our own. ZH is NTSC-T, Taiwan's pressings.
+# Known gap: _parse files a pressing with no XML region (81 in the 2026-12 dump, mostly
+# channels and homebrew) or PAL-R (21, Russia) under US, so it also ranks as a US pressing
+# rather than as unlabelled. On the live library (2026-12-23) that decides no pick.
+FOLDER_REGION = {"US": "US", "EN": "EU", "JA": "JP", "KO": "KR", "ZH": "TW"}
 
 
 def title_key(s: str) -> str:
@@ -189,16 +195,14 @@ class GameTdbClient:
             return None
 
         # Several regional pressings share a title. Prefer the one whose year agrees with the
-        # sheet, then my region — a US disc for a US shelf.
+        # sheet, then the copy's own region (regions.rank): a US disc for a US copy, a PAL
+        # disc for a European one. A blank releaseRegion ranks as North America.
         year = meta.get("year")
+        want = meta.get("releaseRegion")
 
         def rank(r):
             same_year = 0 if (year and r.get("year") == year) else 1
-            try:
-                reg = _REGION_ORDER.index(r["region"])
-            except ValueError:
-                reg = len(_REGION_ORDER)
-            return (same_year, reg)
+            return (same_year, regions.rank(FOLDER_REGION.get(r["region"], r["region"]), want))
 
         best = sorted(rows, key=rank)[0]
         gid, region, path = best["id"], best["region"], best["path"]
