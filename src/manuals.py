@@ -28,6 +28,7 @@ import urllib.parse
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -40,7 +41,6 @@ META = "https://archive.org/metadata/{}"
 EMBED = "https://archive.org/embed/{}"
 DETAILS = "https://archive.org/details/{}"
 DOWNLOAD = "https://archive.org/download/{}/{}"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 # Manuals are a physical-media thing. A game bought on Steam in 2021 never had one, and asking
 # about 14,000 of them would be 14,000 requests for nothing.
@@ -116,7 +116,7 @@ class ManualClient:
     def __init__(self, validator: MatchValidator = None):
         self._v = validator or MatchValidator()
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = _UA
+        self._s.headers["User-Agent"] = BOT_UA
         self._limiter = RateLimiter(3)              # the Archive is a charity; don't hammer it
 
     @property
@@ -136,14 +136,14 @@ class ManualClient:
                   ("fl[]", "identifier"), ("fl[]", "title"), ("fl[]", "year"),
                   ("fl[]", "collection")]
         self._limiter.wait()
-        r = self._s.get(SEARCH, params=params, timeout=25)
+        r = self._s.get(SEARCH, params=params, timeout=HTTP_TIMEOUT)
         r.raise_for_status()
         return (r.json().get("response") or {}).get("docs") or []
 
     def _files(self, identifier: str) -> dict:
         """What the item actually contains — is there a PDF, and how many pages?"""
         self._limiter.wait()
-        r = self._s.get(META.format(identifier), timeout=25)
+        r = self._s.get(META.format(identifier), timeout=HTTP_TIMEOUT)
         r.raise_for_status()
         j = r.json() or {}
         files = j.get("files") or []
@@ -178,7 +178,7 @@ class ManualClient:
             return None                       # no page record: say nothing rather than guess
         self._limiter.wait()
         try:
-            r = self._s.get(DOWNLOAD.format(identifier, urllib.parse.quote(name)), timeout=25)
+            r = self._s.get(DOWNLOAD.format(identifier, urllib.parse.quote(name)), timeout=HTTP_TIMEOUT)
             r.raise_for_status()
         except Exception as exc:
             log.debug("manuals: scandata failed for %s: %s", identifier, exc)

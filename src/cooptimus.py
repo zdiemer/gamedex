@@ -36,6 +36,7 @@ import xml.etree.ElementTree as ET
 
 from curl_cffi import requests as crequests
 
+from constants import HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -122,7 +123,7 @@ class CooptimusClient:
                 API,
                 params={"search": "true", "name": title, "system": str(PLATFORMS[platform])},
                 impersonate="chrome",
-                timeout=25,
+                timeout=HTTP_TIMEOUT,
             )
             if r.status_code != 200 or "<game" not in r.text:
                 return None

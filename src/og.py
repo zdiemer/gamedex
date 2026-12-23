@@ -21,6 +21,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from constants import BOT_UA
+
 log = logging.getLogger("gamedex.og")
 
 W, H = 1200, 630
@@ -68,7 +70,9 @@ def _cover_bytes(url: str, cache) -> bytes | None:
     # Cache off (local dev without a writable dir) — fetch directly; the card
     # is rendered at most once a day, so an uncached miss costs nothing.
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "gamedex-og/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": BOT_UA})
+        # Short: this runs while a share-card request waits, and a missing cover
+        # only drops one tile.
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.read()
     except Exception:

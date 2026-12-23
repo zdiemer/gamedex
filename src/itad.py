@@ -27,6 +27,7 @@ import logging
 
 import requests
 
+from constants import HTTP_TIMEOUT
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.itad")
@@ -58,7 +59,7 @@ class ItadClient:
                         "want the plain API KEY from isthereanydeal.com/apps/my/, "
                         "not the OAuth clientId/secret", r.status_code)
 
-    def _get(self, path, params=None, timeout=20):
+    def _get(self, path, params=None, timeout=HTTP_TIMEOUT):
         params = dict(params or {}); params["key"] = self._key
         self._limiter.wait()
         r = requests.get(f"{BASE}{path}", params=params, timeout=timeout)
@@ -66,7 +67,7 @@ class ItadClient:
         r.raise_for_status()
         return r.json()
 
-    def _post(self, path, body, params=None, timeout=25):
+    def _post(self, path, body, params=None, timeout=HTTP_TIMEOUT):
         params = dict(params or {}); params["key"] = self._key
         self._limiter.wait()
         r = requests.post(f"{BASE}{path}", params=params, json=body, timeout=timeout)

@@ -23,13 +23,13 @@ from __future__ import annotations
 import base64
 import logging
 import re
-import time
 
 import requests
 from curl_cffi import requests as browser_requests
 from urllib.parse import quote
 
-from ratelimiter import RateLimiter
+from constants import HTTP_TIMEOUT
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.epic_user")
 
@@ -46,18 +46,19 @@ REDIRECT_HINT = ("https://www.epicgames.com/id/api/redirect?clientId="
                  + CLIENT_ID + "&responseType=code")
 
 
-class EpicUserClient:
+class EpicUserClient(BaseUserClient):
     name = "epic"
     ach_per_sync = 0            # Epic achievements aren't on these services
     hot_drain = False
 
     def __init__(self):
-        self._limiter = RateLimiter(4)
+        super().__init__(rate=4)
 
     # ---- auth ----------------------------------------------------------------
     def _token(self, creds: dict) -> str:
-        if creds.get("accessToken") and time.time() < (creds.get("accessExpires") or 0) - 60:
-            return creds["accessToken"]
+        cached = self._cached_token(creds)
+        if cached:
+            return cached
         if creds.get("refreshToken"):
             data = {"grant_type": "refresh_token", "refresh_token": creds["refreshToken"]}
         else:
@@ -75,27 +76,22 @@ class EpicUserClient:
         r = requests.post(f"{ACCOUNT}/account/api/oauth/token", data=data,
                           headers={"Authorization": f"Basic {_BASIC}",
                                    "Content-Type": "application/x-www-form-urlencoded"},
-                          timeout=25)
+                          timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
             raise ValueError("Epic rejected the code — get a fresh authorizationCode"
                              " from the login link (codes are single-use)")
         r.raise_for_status()
         j = r.json()
-        creds["accessToken"] = j["access_token"]
-        creds["refreshToken"] = j.get("refresh_token") or creds.get("refreshToken")
-        creds["accessExpires"] = time.time() + int(j.get("expires_in") or 3600)
+        self._store_token(creds, j)
         creds["accountId"] = j.get("account_id") or creds.get("accountId")
         creds["displayName"] = j.get("displayName") or creds.get("displayName")
         creds.pop("code", None)
         return creds["accessToken"]
 
-    def _get(self, creds, url, params=None, timeout=25):
-        self._limiter.wait()
-        r = requests.get(url, params=params,
-                         headers={"Authorization": f"Bearer {self._token(creds)}",
-                                  "Accept": "application/json"}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
+    def _get(self, creds, url, params=None):
+        return self._request_json("GET", url, params=params,
+                                  headers={"Authorization": f"Bearer {self._token(creds)}",
+                                           "Accept": "application/json"})
 
     def validate(self, creds: dict) -> dict:
         self._token(creds)               # exchange the code; raises on bad input
@@ -197,7 +193,7 @@ class EpicUserClient:
                             "start": len(entries), "count": 50},
                     headers={"Authorization": f"Bearer {self._token(creds)}",
                              "Accept": "application/json"},
-                    timeout=25, allow_redirects=False)
+                    timeout=HTTP_TIMEOUT, allow_redirects=False)
                 r.raise_for_status()
                 payload = r.json()
                 if not isinstance(payload, dict) or payload.get("errors"):
@@ -250,18 +246,5 @@ class EpicUserClient:
                  "addedAt": item.get("created"),
                  "extra": {"namespace": item["sandboxId"]}} for item in entries]
 
-    # ---- not available -------------------------------------------------------------
-    def fetch_achievements(self, creds, app_id):
-        return None
-
-    def fetch_screenshots(self, creds, cursor):
-        return [], cursor
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Achievements, screenshots, reviews: not on these services, so
+    # BaseUserClient's empty stages stand.

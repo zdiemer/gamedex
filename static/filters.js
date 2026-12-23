@@ -95,13 +95,20 @@ function withinEdits(a, b, max) {
   }
   return prev[lb] <= max;
 }
+// The typo pass is a rescue, and it is most of a search's cost: edit distance against every
+// word of every row that DIDN'T match literally, on every keystroke. So it only runs when the
+// literal matches are scarce. Twenty literal hits mean the spelling is fine (or near enough to
+// find what you meant), and fuzzy extras would only pad the list with near-misses.
+const SEARCH_FUZZY_GATE = 20;
+
 // One query term against a prepared haystack (folded string + its word list): literal
-// substring, then numeral twin (VII↔7), then a typo within edit distance of some word.
-function termInHay(t, s, words) {
+// substring, then numeral twin (VII↔7), then — when `fuzzy` — a typo within edit distance of
+// some word.
+function termInHay(t, s, words, fuzzy = true) {
   if (s.includes(t)) return true;
   const alt = numeralAlt(t);
   if (alt && s.includes(alt)) return true;
-  const max = fuzzyDist(t);
+  const max = fuzzy ? fuzzyDist(t) : 0;
   if (max) for (const w of words) if (withinEdits(t, w, max)) return true;
   return false;
 }
@@ -137,12 +144,23 @@ function searchGenreHay(row) {
   _genreHay.set(row, { e: _enrichEpoch, h });
   return h;
 }
-function matchesSearch(row, terms, cols) {
+function matchesSearch(row, terms, cols, fuzzy = true) {
   if (!terms.length) return true;
   const hay = rowHaystack(row, cols);
   const genre = searchGenreHay(row);      // same for every term — resolve each once
   return terms.every((t) =>
-    termInHay(t, hay.s, hay.words) || termInHay(t, genre.s, genre.words));
+    termInHay(t, hay.s, hay.words, fuzzy) || termInHay(t, genre.s, genre.words, fuzzy));
+}
+
+// Free-text search over one or more [rows, searchable column keys] sources, with the typo pass
+// gated on scarcity: a literal-only pass first, and the typo pass only when all the sources
+// TOGETHER have fewer than `gate` literal hits (the global search reads two sheets and gates
+// on their sum). Returns { lists, fuzzy }: lists[i] holds sources[i]'s matches, and `fuzzy`
+// says whether typo matching ran — pass it to searchScore so the ranking agrees.
+function searchRowsGated(sources, terms, gate = SEARCH_FUZZY_GATE) {
+  const literal = sources.map(([rows, cols]) => rows.filter((row) => matchesSearch(row, terms, cols, false)));
+  if (literal.reduce((n, l) => n + l.length, 0) >= gate) return { lists: literal, fuzzy: false };
+  return { lists: sources.map(([rows, cols]) => rows.filter((row) => matchesSearch(row, terms, cols, true))), fuzzy: true };
 }
 
 // ---- relevance scoring (the site search ranks by this) -------------------
@@ -165,27 +183,29 @@ function literalTier(folded, words, term) {
   for (const w of words) if (w.startsWith(term)) return 2.2;      // a word starts with it
   return folded.includes(term) ? 1 : 0;                           // buried substring, else no hit
 }
-function fieldMatchTier(folded, term) {
+function fieldMatchTier(folded, term, fuzzy = true) {
   const words = folded.split(/[^a-z0-9]+/);
   let tier = literalTier(folded, words, term);
   if (tier === 6) return tier;                                    // nothing beats an exact hit
   const alt = numeralAlt(term);
   if (alt) tier = Math.max(tier, literalTier(folded, words, alt));
-  if (tier >= 1) return tier;
+  if (tier >= 1 || !fuzzy) return tier;
   const max = fuzzyDist(term);                                    // typo tolerance, ranked last
   if (max) for (const w of words) if (withinEdits(term, w, max)) return 0.5;
   return 0;
 }
 // Total relevance of a row for the query terms: each term scores its single best-weighted field,
 // and the terms sum. Higher is more relevant.
-function searchScore(row, terms) {
+// `fuzzy` mirrors whether the search itself ran the typo pass: when it didn't, a near-miss
+// shouldn't lift a row's rank either.
+function searchScore(row, terms, fuzzy = true) {
   let total = 0;
   for (const t of terms) {
     let best = 0;
     for (const [key, w] of SEARCH_FIELD_WEIGHTS) {
       const v = row[key];
       if (v == null || v === "") continue;
-      const tier = fieldMatchTier(foldText(v), t);
+      const tier = fieldMatchTier(foldText(v), t, fuzzy);
       if (tier) { const s = w * tier; if (s > best) best = s; }
     }
     total += best;
@@ -208,9 +228,7 @@ function searchedRows() {
   if (_searchBase.tab === activeTab && _searchBase.q === st.search) return _searchBase.rows;
   const terms = foldText(st.search).split(/\s+/).filter(Boolean);
   const sCols = searchCols();
-  const rows = terms.length
-    ? sheet().rows.filter((row) => matchesSearch(row, terms, sCols))
-    : sheet().rows;
+  const rows = terms.length ? searchRowsGated([[sheet().rows, sCols]], terms).lists[0] : sheet().rows;
   _searchBase = { tab: activeTab, q: st.search, rows };
   return rows;
 }

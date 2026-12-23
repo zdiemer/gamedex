@@ -6,6 +6,7 @@ from unittest import mock
 import requests
 
 import hltb
+from constants import BOT_UA
 from scraper_health import describe
 
 CHALLENGE = """<!doctype html><html lang="en"><head>
@@ -50,8 +51,10 @@ class HltbClientTest(unittest.TestCase):
 
     def test_user_agent_names_this_client(self):
         # Fastly challenges a script that claims to be a browser.
-        self.assertNotIn("Mozilla", hltb._UA)
-        self.assertIn("gamedex", hltb._UA)
+        ua = self.c._base_headers()["User-Agent"]
+        self.assertNotIn("Mozilla", ua)
+        self.assertIn("gamedex", ua)
+        self.assertEqual(ua, BOT_UA)
 
     def test_init_and_search_send_the_same_user_agent(self):
         # The init token encodes the UA, so the search must reuse it.
@@ -60,8 +63,8 @@ class HltbClientTest(unittest.TestCase):
         self.assertEqual(got["name"], "Hollow Knight")
         self.assertEqual(got["main"], 26.99)
         (_, init_h), (_, search_h) = self.sent
-        self.assertEqual(init_h["User-Agent"], hltb._UA)
-        self.assertEqual(search_h["User-Agent"], hltb._UA)
+        self.assertEqual(init_h["User-Agent"], BOT_UA)
+        self.assertEqual(search_h["User-Agent"], BOT_UA)
         self.assertEqual(search_h["x-auth-token"], "t")
 
     def test_challenge_page_on_init_names_status_type_and_title(self):

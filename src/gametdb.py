@@ -27,9 +27,10 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
+from constants import BOT_UA
+
 log = logging.getLogger("gamedex.gametdb")
 
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 # GAMECUBE IS BEHIND A QUERY FLAG, and finding that out cost an hour, so: plain `wiitdb.zip` is
 # Wii only — its 88 GameCube-looking ids are homebrew hacks ("Smash Melee: SD Remix"), which is
@@ -86,7 +87,7 @@ class GameTdbClient:
         self._map: dict[str, list[dict]] = {}
         import requests        # here, not at the top: tools import this module's tables
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = _UA
+        self._s.headers["User-Agent"] = BOT_UA
         self._load()
 
     @property
@@ -153,6 +154,7 @@ class GameTdbClient:
         games: dict[str, list[dict]] = {}
         for dump, (url, art_path) in DUMPS.items():
             try:
+                # A whole-catalogue zip dump, tens of MB: well past an API call's budget.
                 r = self._s.get(url, timeout=60)
                 r.raise_for_status()
                 z = zipfile.ZipFile(io.BytesIO(r.content))

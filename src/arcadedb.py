@@ -16,13 +16,12 @@ import re
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.arcadedb")
 
 _URL = "https://adb.arcadeitalia.net/service_scraper.php"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 def _clean(v):
@@ -49,7 +48,7 @@ class ArcadeDbClient:
             _URL,
             params={"ajax": "query_mame", "game_name": romset, "use_parent": 1,
                     "resize": 0, "lang": "en"},
-            headers={"User-Agent": _UA}, timeout=30,
+            headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
         results = (r.json() or {}).get("result") or []

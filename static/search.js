@@ -13,14 +13,15 @@
 
    Loaded after table.js / preview.js; shares their card, cover and preview helpers. */
 
-// Rows of ONE sheet matching the folded search terms, using that sheet's own searchable
-// columns (+ the shared genre haystack). Independent of activeTab, unlike filters.js's
-// searchedRows(), because the global search reads several sheets at once.
-function searchSheetRows(sheetKey, terms) {
-  const sh = DATA && DATA.sheets && DATA.sheets[sheetKey];
-  if (!sh || !sh.rows) return [];
-  const cols = sh.columns.filter((c) => c.search).map((c) => c.key);
-  return sh.rows.filter((row) => matchesSearch(row, terms, cols));
+// The [rows, searchable columns] of each named sheet, for searchRowsGated (filters.js):
+// independent of activeTab, unlike searchedRows(), because the global search reads several
+// sheets at once — and gates its typo pass on their COMBINED literal hits.
+function searchSheetSources(sheetKeys) {
+  return sheetKeys.map((key) => {
+    const sh = DATA && DATA.sheets && DATA.sheets[key];
+    if (!sh || !sh.rows) return [[], []];
+    return [sh.rows, sh.columns.filter((c) => c.search).map((c) => c.key)];
+  });
 }
 
 // The entry the app calls (renderAll on tab-switch / deep-link / back-forward, AND the top-bar

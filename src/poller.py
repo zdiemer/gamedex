@@ -117,6 +117,7 @@ class DataStore:
         # when nothing changed. Harmless if ignored — the hash check below still
         # guards against a needless re-parse.
         headers = {"If-None-Match": self._etag} if self._etag else {}
+        # The whole workbook, via Dropbox's redirect chain: a large download, not an API call.
         resp = requests.get(self._url, timeout=90, allow_redirects=True, headers=headers)
         if resp.status_code == 304:
             log.info("poll: not modified (304)")
