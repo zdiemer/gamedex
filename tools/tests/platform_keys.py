@@ -220,5 +220,85 @@ class CaseUnchanged(unittest.TestCase):
                 self.assertEqual(shelf.case_mm(plat), old_case_mm(old_plat), key)
 
 
+# ---- the source tables (#112) --------------------------------------------------
+# Each of these is looked up with a copy's platform as the sheet spells it, either
+# exactly (the enrichment gates) or through platform_key() (screenscraper.system_id,
+# manuals.serves). Either way a key the sheet never spells is a platform the source is
+# silently never asked about: "Neo Geo" (ScreenScraper), "Game Gear" and "Amiga"
+# (manuals), "Mac" (PCGamingWiki, steamx) all were.
+_stub("curl_cffi", requests=types.SimpleNamespace(Session=object, get=None))
+
+# Frozen: screenscraper.SYSTEME_ID before #112, as the sheet's names reached it.
+OLD_SYSTEME_ID_REACHED = {
+    "NES": 3, "Famicom Disk System": 106, "e-Reader": 119, "SNES": 4, "Nintendo 64": 14,
+    "Nintendo GameCube": 13, "Nintendo Wii": 16, "Nintendo Wii U": 18,
+    "Nintendo Switch": 225, "Nintendo Switch 2": 296, "Game Boy": 9, "Game Boy Color": 10,
+    "Game Boy Advance": 12, "Nintendo DS": 15, "New Nintendo 3DS": 17, "Nintendo 3DS": 17,
+    "Virtual Boy": 11, "PlayStation": 57, "PlayStation 2": 58, "PlayStation 3": 59,
+    "PlayStation 4": 60, "PlayStation 5": 284, "PlayStation Portable": 61,
+    "PlayStation Vita": 62, "Xbox": 32, "Xbox 360": 33, "Xbox One": 34, "Sega Genesis": 1,
+    "Sega Master System": 2, "Sega Game Gear": 21, "Sega Saturn": 22, "Sega Dreamcast": 23,
+    "Sega CD": 20, "Sega 32X": 19, "Atari 2600": 26, "Atari 5200": 40, "Atari 7800": 41,
+    "Atari Jaguar": 27, "Atari Lynx": 28, "3DO": 29, "TurboGrafx-16": 31,
+    "ColecoVision": 48, "Intellivision": 115, "WonderSwan": 45, "WonderSwan Color": 46,
+    "Philips CD-i": 133, "Vectrex": 102,
+}
+NEWLY_ASKED = {"Neo-Geo": 142, "Neo-Geo Pocket": 25, "Neo-Geo Pocket Color": 82}
+
+
+class SourceTables(unittest.TestCase):
+    def test_keyed_by_sheet_names(self):
+        import cooptimus
+        import gametdb
+        import manuals
+        import pcgamingwiki
+        import screenscraper
+        tables = {
+            "screenscraper.SYSTEME_ID": screenscraper.SYSTEME_ID,
+            "manuals.PLATFORMS": manuals.PLATFORMS,
+            "manuals.PLATFORM_ALIASES": manuals.PLATFORM_ALIASES,
+            "pcgamingwiki.PLATFORMS": pcgamingwiki.PLATFORMS,
+            "gametdb.PLATFORMS": gametdb.PLATFORMS,
+            "cooptimus.PLATFORMS": cooptimus.PLATFORMS,
+        }
+        for name, table in tables.items():
+            stray = sorted(k for k in table if k not in SHEET)
+            self.assertEqual(stray, [], f"{name} has keys the sheet never spells")
+
+    def test_inline_gates_are_sheet_names(self):
+        # The gates enrich.py writes inline rather than importing from a client.
+        import ast
+        # Found on the import path (src/ here, /app/src in CI) without importing it.
+        src = open(importlib.util.find_spec("enrich").origin).read()
+        gate = next(n for n in ast.walk(ast.parse(src))
+                    if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_SOURCE_GATE")
+        for key, fn in zip(gate.value.keys, gate.value.values):
+            for node in ast.walk(fn):
+                if (isinstance(node, ast.Compare) and isinstance(node.ops[0], ast.In)
+                        and isinstance(node.left, ast.Call)
+                        and ast.unparse(node.left) == "m.get('platform')"
+                        and isinstance(node.comparators[0], (ast.Tuple, ast.Set, ast.List))):
+                    for elt in node.comparators[0].elts:
+                        self.assertIn(elt.value, SHEET, f"_SOURCE_GATE[{key.value!r}]")
+
+    def test_screenscraper_system_ids(self):
+        import screenscraper
+        for v in SHEET:
+            want = OLD_SYSTEME_ID_REACHED.get(v) or NEWLY_ASKED.get(v)
+            self.assertEqual(screenscraper.system_id(v), want, v)
+            self.assertEqual(screenscraper.system_id(v.lower()), want, v)
+        self.assertIsNone(screenscraper.system_id(None))
+        self.assertIsNone(screenscraper.system_id(""))
+
+    def test_manuals_serves(self):
+        import manuals
+        for v in ("Sega Game Gear", "Commodore Amiga", "SNES", "Neo-Geo"):
+            self.assertTrue(manuals.ManualClient.serves(v), v)
+            self.assertTrue(manuals.ManualClient.serves(v.lower()), v)
+        self.assertTrue(manuals.ManualClient.serves("Super Nintendo"))   # an alias, folded
+        for v in ("PC", "Nintendo Switch", None, ""):
+            self.assertFalse(manuals.ManualClient.serves(v), v)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

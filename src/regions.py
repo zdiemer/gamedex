@@ -35,12 +35,20 @@ A label this module does not know (`XX`) is the opposite of unlabelled. It names
 market, just not one we can place, so it ranks after every known one and is never
 admissible.
 
+ScreenScraper (src/screenscraper.py) ranks through it too, with one extra kind of label:
+its worldwide and composite entries, which are UNIVERSAL — the box whatever you own.
+
 Pinned by tools/tests/cover_regions.py.
 """
 
 from __future__ import annotations
 
 UNKNOWN = ""
+# A printing made for every market at once: ScreenScraper's worldwide ("wor") entry, a
+# region-free card with one printing worldwide. Unlike an unlabelled printing, this one
+# is KNOWN to be the box you own, whatever your market, so it ranks with your own
+# market's best printings and counts as yours (`own`).
+UNIVERSAL = "WORLD"
 
 # A printing's territory -> (the market whose box it is, its place within that market).
 # Markets are named by their sheet region. The place within a market only orders printings
@@ -110,6 +118,8 @@ def rank(region: str | None, sheet_region: str | None = None) -> tuple[int, int]
     code = (region or "").strip().upper()
     if not code:
         return (_UNLABELLED, 0)
+    if code == UNIVERSAL:
+        return (_OWN, 0)
     t = TERRITORY.get(code)
     if t is None:
         return (_UNPLACED, 0)
@@ -124,3 +134,10 @@ def admissible(region: str | None, sheet_region: str | None = None) -> bool:
     """Could this printing be the box you own? Your own market's, or one with no label.
     For sources that treat the region as a constraint rather than a preference."""
     return rank(region, sheet_region)[0] in (_OWN, _UNLABELLED)
+
+
+def own(region: str | None, sheet_region: str | None = None) -> bool:
+    """Is this printing the box you own: your own market's, or one made for every market?
+    Stricter than `admissible`, which also lets an unlabelled printing through: a badge
+    that names the region must not claim a box it cannot place is yours."""
+    return rank(region, sheet_region)[0] == _OWN

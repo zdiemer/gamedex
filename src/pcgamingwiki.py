@@ -42,8 +42,10 @@ log = logging.getLogger("gamedex.pcgamingwiki")
 API = "https://www.pcgamingwiki.com/w/api.php"
 PAGE = "https://www.pcgamingwiki.com/wiki/{}"
 
-# Only PC-family platforms have a Steam appid to join on.
-PLATFORMS = {"PC", "Mac", "Linux"}
+# Only PC-family platforms have a Steam appid to join on. Keyed by the sheet's own names
+# (src/platforms.py): the sheet says "Mac OS", so a "Mac" key skipped every Mac game, and
+# it has no Linux platform at all.
+PLATFORMS = {"PC", "Mac OS"}
 
 # The five Cargo tables worth joining, and the fields on each that survived verification.
 # Joined on _pageID (not _pageName) — a page's rows across tables share the page id.

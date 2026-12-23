@@ -33,6 +33,7 @@ from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
 from match_validator import MatchValidator
+from platforms import platform_key
 import textnorm
 
 log = logging.getLogger("gamedex.manuals")
@@ -45,14 +46,20 @@ DOWNLOAD = "https://archive.org/download/{}/{}"
 
 # Manuals are a physical-media thing. A game bought on Steam in 2021 never had one, and asking
 # about 14,000 of them would be 14,000 requests for nothing.
+# Keyed by the sheet's own platform names (ExcelPlatform values, see src/platforms.py):
+# the enrichment gate looks a copy's platform up here exactly, so a key the sheet never
+# spells silently skips the platform. "Game Gear" and "Amiga" did, for every one of
+# their games. tools/tests/platform_keys.py rejects such a key.
 PLATFORMS = {
-    "NES", "Nintendo Entertainment System", "SNES", "Super Nintendo", "Nintendo 64",
+    "NES", "SNES", "Nintendo 64",
     "Nintendo GameCube", "Nintendo Wii", "Nintendo Wii U", "Nintendo DS", "Nintendo 3DS",
-    "Game Boy", "Game Boy Color", "Game Boy Advance", "Virtual Boy", "Nintendo Virtual Boy",
-    "Sega Genesis", "Sega Master System", "Sega Saturn", "Sega Dreamcast", "Game Gear", "Sega CD",
+    "Game Boy", "Game Boy Color", "Game Boy Advance", "Virtual Boy",
+    "Sega Genesis", "Sega Master System", "Sega Saturn", "Sega Dreamcast", "Sega Game Gear",
+    "Sega CD",
     "PlayStation", "PlayStation 2", "PlayStation 3", "PlayStation Portable", "PlayStation Vita",
     "Xbox", "Xbox 360", "Atari 2600", "Atari 7800", "Atari Lynx", "Neo-Geo", "TurboGrafx-16",
-    "3DO", "WonderSwan", "MSX", "Commodore 64", "Amiga", "ColecoVision", "Intellivision",
+    "3DO", "WonderSwan", "MSX", "Commodore 64", "Commodore Amiga", "ColecoVision",
+    "Intellivision",
 }
 
 
@@ -74,7 +81,7 @@ PLATFORM_ALIASES = {
     "Sega Master System": ("master system", "sms"),
     "Sega Saturn": ("saturn",),
     "Sega Dreamcast": ("dreamcast", "dc"),
-    "Game Gear": ("game gear",),
+    "Sega Game Gear": ("game gear",),
     "PlayStation": ("playstation", "psx", "ps1", "psone"),
     "PlayStation 2": ("playstation 2", "ps2"),
     "PlayStation 3": ("playstation 3", "ps3"),
@@ -84,6 +91,7 @@ PLATFORM_ALIASES = {
     "Atari 2600": ("atari 2600", "2600", "vcs"),
     "TurboGrafx-16": ("turbografx", "pc engine"),
     "Neo-Geo": ("neo geo", "neo-geo", "aes", "mvs"),
+    "Commodore Amiga": ("amiga",),
 }
 _ALL_ALIASES = sorted({a for v in PLATFORM_ALIASES.values() for a in v}, key=len, reverse=True)
 
@@ -124,7 +132,7 @@ class ManualClient:
 
     @staticmethod
     def serves(platform: str | None) -> bool:
-        return (platform or "") in PLATFORMS
+        return platform_key(platform or "") in PLATFORMS
 
     def _search(self, title: str, rows: int = 6) -> list[dict]:
         # Quote the title so a multi-word game is one phrase, not five loose terms.
@@ -235,7 +243,7 @@ class ManualClient:
             return None
 
         want = textnorm.alnum(title)
-        aliases = PLATFORM_ALIASES.get(platform or "", ())
+        aliases = PLATFORM_ALIASES.get(platform_key(platform or ""), ())
 
         # SCORE THEM ALL, THEN TAKE THE BEST — never the first that clears the bar.
         # The Archive's own relevance ranking put "Mega Man 2: The Power Fighters" (an arcade
