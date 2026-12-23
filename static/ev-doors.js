@@ -47,7 +47,7 @@ const doorsPool = () => evPool("doors", (r) => evOwnedUnfinished(r) && doorsIsWi
 // Door 25 is not drawn from the pool at all: it is the best thing you own and haven't
 // finished, which is the only present this app is in a position to give you.
 function doorsGift() {
-  const rate = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : (r.metacriticRating || 0));
+  const rate = (r) => (combinedRating(r) ?? 0);
   return evPool("doors-gift", evOwnedUnfinished).slice().sort((a, b) => rate(b) - rate(a))[0] || null;
 }
 

@@ -155,7 +155,7 @@ function jbPlay(cur, resetErrors = true) {
 
 // ---- lifecycle --------------------------------------------------------------
 function jbStart() {
-  if (typeof stopSoundtrack === "function") stopSoundtrack();   // one radio at a time
+  stopSoundtrack();   // one radio at a time
   if (!JB.audio) {
     const audio = new Audio();
     audio.preload = "none";

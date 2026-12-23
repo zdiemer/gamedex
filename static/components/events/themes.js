@@ -247,9 +247,7 @@ function thmRender(host) {
     el.onclick = () => { thmResize(t, el.dataset.thmn); repaint(); };
   });
   evWirePicker(host, repaint, used);
-  if (typeof maybeEnrich === "function") {
-    maybeEnrich(run.slate.filter(Boolean).map(evRow).filter(Boolean).concat(pool.slice(0, 40)));
-  }
+  maybeEnrich(run.slate.filter(Boolean).map(evRow).filter(Boolean).concat(pool.slice(0, 40)));
 }
 
 /* ---- the landing page --------------------------------------------------------
@@ -324,7 +322,7 @@ function thmLandingRender(host) {
   });
   const resume = document.getElementById("thmResume");
   if (resume) resume.onclick = () => thmGo(current.id);
-  if (typeof maybeEnrich === "function") maybeEnrich(recent.map((x) => x.row));
+  maybeEnrich(recent.map((x) => x.row));
 }
 
 /* ---- the banner ------------------------------------------------------------

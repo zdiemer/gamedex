@@ -5,9 +5,7 @@
 function bhmRender(host) {
   const ev = EV.byId.blackhistory;
   const { rows, studios, done, ready } = bhmStats();
-  const rate = (row) => typeof combinedRating === "function"
-    ? (combinedRating(row) ?? 0)
-    : (row.metacriticRating || 0);
+  const rate = (row) => combinedRating(row) ?? 0;
   const bucket = (row) => row.completed ? 2 : row.playable === "Yes" ? 0 : 1;
   const sorted = rows.slice().sort((a, b) =>
     bucket(a) - bucket(b) || rate(b) - rate(a) ||
@@ -37,5 +35,5 @@ function bhmRender(host) {
       target="_blank" rel="noreferrer">Xbox and Gameheads' Black creator spotlight</a>.</p>
   </div>`;
 
-  if (typeof maybeEnrich === "function") maybeEnrich(sorted.slice(0, 60));
+  maybeEnrich(sorted.slice(0, 60));
 }

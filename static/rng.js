@@ -226,7 +226,6 @@ const rngPriorityOk = (r) => priorityRank(r.priority) !== 1;
 const RNG_UNREADABLE = new Set(["None", "Partial"]);
 function rngLanguageOk(r) {
   if (!RNG_UNREADABLE.has(r.english)) return true;
-  if (typeof CH_TEXT_GENRES === "undefined") return true;
   return !CH_TEXT_GENRES.has(r.genre);
 }
 
@@ -334,7 +333,7 @@ const rngPlayingRows = () =>
     .filter((r) => r.title && rngIsPlaying(r))
     .sort((a, b) => String(a.title).localeCompare(String(b.title)));
 
-const rngPinList = () => (typeof prefsLocal === "function" ? prefsLocal("pins") : []);
+const rngPinList = () => prefsLocal("pins");
 
 /* track -> match key. A pin naming a track that doesn't exist is dropped rather than
    kept: the three tracks are a fixed set, and a stale entry from an older shape must not

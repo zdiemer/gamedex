@@ -80,7 +80,7 @@ function planClearLineHtml(sig) {
     ? `${rivals} other unplayed game${rivals === 1 ? "" : "s"} could clear it too`
     : `nothing else in your library can clear it`;
   return `<p class="plan-clear">${icon("i-target", 11)}
-    <b>${escapeHtml(String(key))}</b> in ${escapeHtml(typeof chTagName === "function" ? chTagName(name) : name)} — ${escapeHtml(tail)}</p>`;
+    <b>${escapeHtml(String(key))}</b> in ${escapeHtml(chTagName(name))} — ${escapeHtml(tail)}</p>`;
 }
 
 /* ---- a queued game ------------------------------------------------------
@@ -482,7 +482,7 @@ function planSkeletonHtml() {
    row — which also means a re-render after an edit can't leave a stale closure behind. */
 function renderPlan() {
   const host = $("#plan");
-  if (!host || typeof DATA === "undefined" || !DATA) return;
+  if (!host || !DATA) return;
   if (planLoading()) { host.innerHTML = planHeroHtml() + planSkeletonHtml(); return; }
 
   host.innerHTML = planHeroHtml()
@@ -575,5 +575,5 @@ function wirePlanResults(el) {
 // Ask for the per-game record (cover, time to beat) of what is on screen.
 function planWarm(nodes) {
   const rows = [...nodes].map((n) => rngRowByKey(n.dataset.pk)).filter(Boolean);
-  if (rows.length && typeof maybeEnrich === "function") maybeEnrich(rows);
+  if (rows.length) maybeEnrich(rows);
 }

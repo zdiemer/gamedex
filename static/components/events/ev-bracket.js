@@ -88,5 +88,5 @@ function brRender(host) {
     showToast(n ? `${n} seeds drawn` : "Nothing is marked Will Play or Must Play yet");
     brRender(host); evWireTiles(host);
   };
-  if (typeof maybeEnrich === "function") maybeEnrich(st.seeds.map(evRow).filter(Boolean));
+  maybeEnrich(st.seeds.map(evRow).filter(Boolean));
 }

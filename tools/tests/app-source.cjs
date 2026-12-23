@@ -10,4 +10,16 @@ function readAppSource(filename, options) {
   if (!files) return fs.readFileSync(filename, options);
   return files.map(file => fs.readFileSync(path.join(root, 'static', file), options)).join('\n');
 }
-module.exports = { readAppSource };
+// The shared constant tables from core.js that feature files read at load time (the month
+// names). Extracted rather than restated, so a sandbox can't drift from the real table;
+// core.js itself needs a browser and isn't loaded whole.
+function coreTables() {
+  const core = fs.readFileSync(path.join(root, 'static', 'core.js'), 'utf8');
+  const decls = ['MONTH_NAMES', 'MONTH_ABBR'].map((name) => {
+    const m = core.match(new RegExp(`^const ${name} = [\\s\\S]*?;$`, 'm'));
+    if (!m) throw new Error(`core.js no longer declares ${name}`);
+    return m[0];
+  });
+  return decls.join('\n');
+}
+module.exports = { readAppSource, coreTables };

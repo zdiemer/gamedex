@@ -179,10 +179,10 @@ function chLedgerHtml(results) {
 }
 
 function chDrawerHtml(row) {
-  if (typeof DATA === "undefined" || !DATA || !DATA.sheets) return "";
+  if (!DATA || !DATA.sheets) return "";
   // historyOf joins both sheets: a game marked Completed nowhere but present on the
   // Finished Games sheet is still beaten, and still has nothing to clear.
-  if (typeof historyOf === "function" && historyOf(row).beaten) return "";
+  if (historyOf(row).beaten) return "";
   const hits = chWouldClear(row);
   if (!hits.length) return "";
   const chals = new Set(hits.map((h) => h.c.id)).size;

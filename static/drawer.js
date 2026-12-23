@@ -32,7 +32,7 @@ function drawerBack() {
   const destination = drawerReturn;
   if (!destination) return;
   closeDrawer(true);
-  if (!restoringDrawer && typeof syncURL === "function") syncURL(false);
+  if (!restoringDrawer) syncURL(false);
   destination.open();
 }
 const drawerTitleOf = (row) => String(row.title || row.game || "back");
@@ -140,18 +140,18 @@ function closeDrawer(silent) {
     return;
   }
   const wasOpen = !$("#overlay").hidden;
-  if (typeof stopSoundtrack === "function") stopSoundtrack();   // silence the player on close
+  stopSoundtrack();   // silence the player on close
   $("#overlay").hidden = true; drawerStack = []; drawerReturn = null;
   // Nulled, not just hidden: most readers guard on !$("#overlay").hidden but several don't
   // (panels.js, hero.js), and openDrawerFrom pushes drawerRow onto the back-stack — a stale
   // one renders a "← back to <game you already closed>" button. It also pinned the last
   // row's _members/_igdb alive for the session.
   drawerRow = null; drawerSheet = null;
-  if (silent !== true && !restoringDrawer && wasOpen && typeof syncURL === "function") syncURL(false);
-  if (typeof setDocTitle === "function") setDocTitle();   // back to the tab's title
+  if (silent !== true && !restoringDrawer && wasOpen) syncURL(false);
+  setDocTitle();   // back to the tab's title
   // If this drawer was opened FROM attract mode, closing it hands the screen straight
   // back to the slideshow (which re-locks scroll itself) — don't also kick the tour.
-  if (typeof attractResume === "function" && attractResume()) return;
+  if (attractResume()) return;
   syncScrollLock();
   // The pointerdown that closed this fired while the overlay was still open, so the tour
   // refused to arm itself. Now that it's shut, start the clock.
@@ -170,15 +170,15 @@ function anyOverlayOpen() {
     || !$("#navdrawer").hidden                                    // the main nav menu
     || !$("#lightbox").hidden
     || !$("#attract-overlay").hidden                             // full-screen attract mode
-    || (typeof cmdk !== "undefined" && cmdk.open)
+    || cmdk.open
     || $("#facets").classList.contains("open")
-    || (typeof uiDialogStack !== "undefined" && uiDialogStack.length > 0)
+    || uiDialogStack.length > 0
     || !!document.querySelector(".ce-scrim")                        // cover editor
     || !!document.querySelector(".np-scrim")                        // name-a-view/picker prompt
     // Pick's criteria sheet. clientHeight guards the desktop, where the "sheet" is
     // display:contents — no box, nothing over the page, nothing to lock for.
     || !!document.querySelector(".pick-shwrap.open")?.clientHeight
-    || (typeof shCur !== "undefined" && shCur >= 0);               // shelf 3D pull
+    || shCur >= 0;               // shelf 3D pull
 }
 function syncScrollLock() {
   const on = anyOverlayOpen();

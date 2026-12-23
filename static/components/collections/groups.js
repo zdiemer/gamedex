@@ -59,7 +59,7 @@ function groupFavHtml(s) {
   if (!best) return "";
   const i = s.games.indexOf(best);
   const cs = coverSrc(ENRICH[best._k], "cover_big");
-  const h = typeof historyOf === "function" ? historyOf(best) : {};
+  const h = historyOf(best);
   const bits = [best.platform, best.releaseYear].filter(Boolean).map(String).map(escapeHtml).join(" · ");
   const when = h.finished ? `Finished ${escapeHtml(fmtDate(h.finished))}` : "";
   const played = h.playTime != null ? `${escapeHtml(fmtHours(h.playTime))} played` : "";
@@ -89,7 +89,7 @@ function groupGameRow(g, i) {
      tick rather than a green one, because it isn't this copy you beat, and hovering says
      which one was. It's also what explains why Play next stepped over this line. */
   const other = g.completed ? null
-    : (typeof alreadyPlayed === "function" ? alreadyPlayed(g) : null);
+    : alreadyPlayed(g);
   const state = g.completed ? "done" : g.playingStatus ? "playing"
     : other ? "alt" : g.owned ? "owned" : "missing";
   const mark = { done: "✓", playing: "▶", alt: "✓", owned: "•", missing: "" }[state];
@@ -147,7 +147,7 @@ function _renderGroups() {
             <p class="muted">${s.games.length} games · ${s.done} completed · ${s.owned} owned</p>
             <div class="ch-bar big" style="margin:14px 0 0"><span style="width:${(s.pct * 100).toFixed(1)}%"></span></div>
           </div>
-          ${typeof chRing === "function" ? chRing(s.pct, 84) : ""}
+          ${chRing(s.pct, 84)}
         </div>
         ${groupStatsHtml(s)}
         ${groupFavHtml(s)}
@@ -260,7 +260,7 @@ const GROUP_ART = [
    re-rendered the tab — a game that map doesn't hold yet stayed a grey tile (#59). Home had
    the same gap (see renderHome). maybeEnrich skips keys already known or in flight. */
 function requestGroupCovers(host) {
-  if (!host || typeof maybeEnrich !== "function") return;
+  if (!host) return;
   const rows = [];
   for (const a of GROUP_ART) {
     host.querySelectorAll(a.card).forEach((el) => {

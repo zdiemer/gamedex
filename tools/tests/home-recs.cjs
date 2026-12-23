@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreTables } = require('./app-source.cjs');
 /* Home's rec shelves skip games already beaten in another version: an IGDB version
    family, or a trailing edition suffix (Royal, Remastered…). Same-name reboots survive. */
 const vm = require('node:vm'); const assert = require('node:assert/strict');
@@ -16,6 +16,7 @@ ctx.DATA = { sheets: {
     { game: 'Chrono Trigger', releaseYear: 2008 },
   ] } } };
 vm.createContext(ctx);
+vm.runInContext(coreTables(), ctx);
 for (const f of ['relations', 'challenges', 'home']) vm.runInContext(readAppSource(`static/${f}.js`), ctx);
 ctx.alreadyPlayed = (r) => r._k === 'e' ? { how: 'version' } : null;
 const got = vm.runInContext('hRows().filter(homePlayedElsewhere).map(r => r.title)', ctx);

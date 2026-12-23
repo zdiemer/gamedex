@@ -140,7 +140,7 @@ const hzConfDetail = (r) => {
 
 // Sheet rows that a provider's wishlist still lists, matched by matchKey or IGDB id.
 function hzWishOnSheet(provider) {
-  const wl = (typeof WL !== "undefined" && WL) || [];
+  const wl = WL || [];
   const mine = wl.filter((w) => w.provider === provider);
   const keys = new Set(mine.filter((w) => w.matchKey).map((w) => w.matchKey));
   const igdbs = new Set(mine.filter((w) => w.igdbId).map((w) => Number(w.igdbId)));
@@ -156,7 +156,6 @@ function hzWishOnSheet(provider) {
 // Steam hours) and that actually clocked time. GOG and itch report no playtime,
 // so they never contribute.
 function hzPlatHours(r) {
-  if (typeof MINE === "undefined") return [];
   const plat = String(r.platform || "").toLowerCase();
   const out = [];
   for (const [p, it] of mineEntries(r._k)) {
@@ -419,10 +418,9 @@ const HEALTH_CHECKS = [
     why: "A compilation where you've completed some of the games inside but never marked the "
        + "collection itself complete. Either there's more to play, or the parent row needs ticking.",
     find: () => {
-      if (typeof buildCollections !== "function") return [];
       buildCollections();
       const out = [];
-      for (const c of (typeof collectionsAll === "function" ? collectionsAll() : [])) {
+      for (const c of collectionsAll()) {
         if (!c.parent || c.complete) continue;
         if (!c.members.length) continue;
         out.push(c.parent);
@@ -430,7 +428,7 @@ const HEALTH_CHECKS = [
       return out;
     },
     detail: (r) => {
-      const c = typeof collectionOfParent === "function" ? collectionOfParent(r) : null;
+      const c = collectionOfParent(r);
       return c ? `${c.members.length} of its games completed, collection not marked complete` : "";
     },
   },

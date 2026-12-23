@@ -114,7 +114,7 @@ function gpKey(key) {
 function gpScope() {
   if (!$("#attract-overlay").hidden) return "attract";
   if (!$("#lightbox").hidden) return "lightbox";
-  if (typeof cmdk !== "undefined" && cmdk.open) return "cmdk";
+  if (cmdk.open) return "cmdk";
   if (!$("#navdrawer").hidden) return "nav";
   if (!$("#sheet").hidden) return "sheet";
   if (!$("#overlay").hidden) return "drawer";
@@ -323,7 +323,7 @@ function gpKonami(token) {
     gpKonamiAt++;
     if (gpKonamiAt === GP_KONAMI.length) {
       gpKonamiAt = 0;
-      if (typeof konamiRun === "function") konamiRun();
+      konamiRun();
     }
   } else {
     // A wrong token that is itself a valid opening Up restarts at 1, so pressing

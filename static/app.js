@@ -20,7 +20,7 @@ function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challen
   const special = SPECIAL_TABS.includes(mode);
   $("#componentLibrary").hidden = mode !== "components";
   if (mode !== "components") disposeComponentLibrary();
-  if (mode !== "home" && typeof cancelHomeChallenges === "function") cancelHomeChallenges();
+  if (mode !== "home") cancelHomeChallenges();
   $("#searchpage").hidden = mode !== "search";
   $("#stats").hidden = mode !== "stats";
   $("#picker").hidden = mode !== "pick";
@@ -42,14 +42,14 @@ function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challen
   $("#translations").hidden = mode !== "translations";
   // Leaving a daily-game tab mid-practice falls back to today's round, so Home and
   // the Daily page never mistake a practice round for the daily (mirrors shelfTeardown).
-  if (mode !== "dexle" && typeof dexleTeardown === "function") dexleTeardown();
-  if (mode !== "hilo" && typeof hiloTeardown === "function") hiloTeardown();
+  if (mode !== "dexle") dexleTeardown();
+  if (mode !== "hilo") hiloTeardown();
   // The Shelf's 3D pull can't animate itself shut onto a host that's about to be hidden,
   // and shCur >= 0 is one of the things anyOverlayOpen() counts (drawer.js) — so a box
   // left out kept the whole PAGE scroll-locked on every tab you visited afterwards. Here
   // rather than in TAB_RESET.shelf because back/forward deliberately doesn't reset, and
   // the lock has to be released either way.
-  if (mode !== "shelf" && typeof shelfTeardown === "function") shelfTeardown();
+  if (mode !== "shelf") shelfTeardown();
   $(".resultbar").hidden = special;
   $("#pager").style.display = special ? "none" : "";
   document.querySelector(".facets").style.display = special ? "none" : "";
@@ -58,7 +58,7 @@ function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challen
   $("#fabSort").hidden = special;
   document.documentElement.removeAttribute("data-home-boot");
   if (special) {
-    if (typeof disposeTimeline === "function") disposeTimeline();
+    disposeTimeline();
     setSheet(false); setFacets(false);
     $("#tablewrap").hidden = true;
     $("#gridwrap").hidden = true;
@@ -71,7 +71,7 @@ function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challen
 // painted the message). Recommend isn't in SPECIAL_TABS — it's only "special" while its
 // catalogue data isn't ready yet — so this stands in for setSpecialMode's special branch.
 function recsGate(host = "recs") {
-  if (typeof disposeTimeline === "function") disposeTimeline();
+  disposeTimeline();
   setSpecialMode(null);                       // hide the other special hosts, reset base state
   $("#" + host).hidden = false;
   $(".resultbar").hidden = true;
@@ -82,7 +82,7 @@ function recsGate(host = "recs") {
 }
 
 function _renderAll() {
-  if (activeTab !== "recs" && typeof cancelRecsWork === "function") cancelRecsWork();
+  if (activeTab !== "recs") cancelRecsWork();
   // Recomputed by the row branch at the bottom. Cleared here so that navigating away from
   // a held list — clicking Home while it waits — doesn't leave the flag set behind you.
   ENRICH_WAITING = false;
@@ -103,7 +103,7 @@ function _renderAll() {
   if (activeTab === "spooktober") { setSpecialMode("spooktober"); renderSpooktober(); return; }
   // Every other seasonal event, plus the preview board. One branch for all of them: the
   // registry knows which tab belongs to which event, and claims it or doesn't (events.js).
-  if (typeof evRenderTab === "function" && evRenderTab(activeTab)) return;
+  if (evRenderTab(activeTab)) return;
   if (activeTab === "search") { setSpecialMode("search"); renderSearch(); return; }
   // Recommend is a sheet-backed tab (synthetic DATA.sheets.recs, recs.js), but its data only
   // exists once the IGDB catalogue + taste model are ready. Until then recsReady() paints a
@@ -226,12 +226,12 @@ function switchTab(tab, reset) {
   if (tab === "components" && !IS_ADMIN) tab = "home";
   if (reset) resetTab(tab);
   // The theme browser belongs to its current page, including during Back/Forward.
-  if (tab !== activeTab && typeof THM_BROWSER !== "undefined") THM_BROWSER.dialog?.close();
+  if (tab !== activeTab) THM_BROWSER.dialog?.close();
   // Pick's criteria sheet is a modal over its own tab and nothing else — leaving the tab
   // closes it through the front door, which also hands back the scroll lock it holds.
   // pickSheetSet, not pickSheetDismiss: dismiss peels one layer per call, and a criterion
   // popover open inside the sheet would soak up the only call this makes.
-  if (activeTab === "pick" && tab !== "pick" && typeof pickSheetSet === "function") pickSheetSet(false);
+  if (activeTab === "pick" && tab !== "pick") pickSheetSet(false);
   // A render-dedup counter, not user state — a stale count from the tab you just left
   // would suppress the one repaint the enrichment poll exists to trigger (panels.js).
   lastGroupedCount = -1;
@@ -277,14 +277,14 @@ function syncURL(push) {
     if (groupState.q) p.set("grq", groupState.q);
     if (groupState.sort && groupState.sort !== "size") p.set("gsort", groupState.sort);
   } else if (activeTab === "shelf") {
-    if (SHELF.filter) p.set("shf", SHELF.filter);
-    if (SHELF.plat) p.set("shp", SHELF.plat);
+    if (shelfState.filter) p.set("shf", shelfState.filter);
+    if (shelfState.plat) p.set("shp", shelfState.plat);
   } else if (activeTab === "plan") {
     planStateToURL(p);
   } else if (activeTab === "challenges") {
     if (chState.open) p.set("ch", chState.open);
     if (chState.showAll) p.set("chall", chState.showAll);
-  } else if (typeof EV !== "undefined" && EV.byId[activeTab]?.urlState) {
+  } else if (EV.byId[activeTab]?.urlState) {
     // An event page with a view of its own (Themes: which theme, or none for the landing).
     EV.byId[activeTab].urlState.write(p);
   } else if (activeTab === "stats") {
@@ -307,7 +307,7 @@ function syncURL(push) {
   lastNavKey = p.toString();
   // An open game rides on top as ?game=<matchkey> (+ &gs=<sheet> when it isn't the default games
   // sheet), so a detail view is shareable and lives in browser history.
-  if (typeof drawerRow !== "undefined" && drawerRow && drawerRow._k && !$("#overlay").hidden) {
+  if (drawerRow && drawerRow._k && !$("#overlay").hidden) {
     p.set("game", drawerRow._k);
     if (typeof drawerSheet === "string" && drawerSheet && drawerSheet !== "games") p.set("gs", drawerSheet);
   }
@@ -323,7 +323,7 @@ function applyStateFromURL() {
   tab = ["home", "games", "completed", "onOrder", "groups", "stats", "pick", "plan", "challenges",
          "health", "shelf", "picross", "dexle", "hilo", "daily", "recs", "swipe", "wishlist", "search",
          "translations", "spooktober", "events", "components"]
-    .concat(typeof EVENT_TABS !== "undefined" ? EVENT_TABS : []).includes(tab) ? tab : "home";
+    .concat(EVENT_TABS).includes(tab) ? tab : "home";
   // The Pick tab's three-at-once RNG mode moved to Plan, which rolls per track; an old
   // RNG link lands where that roll lives now rather than on a single-game picker.
   if (tab === "pick" && p.get("pm") === "rng") tab = "plan";
@@ -331,8 +331,7 @@ function applyStateFromURL() {
   // Home rather than a tab the nav deliberately hides.
   // The preview board moves the app's clock and shows every event's state; it is a
   // workshop tool, not a page, so it lands on Home for anyone who isn't the owner.
-  if ((tab === "wishlist" || tab === "health" || tab === "events" || tab === "swipe" || tab === "components")
-      && typeof IS_ADMIN !== "undefined" && !IS_ADMIN) tab = "home";
+  if ((tab === "wishlist" || tab === "health" || tab === "events" || tab === "swipe" || tab === "components") && !IS_ADMIN) tab = "home";
   if (SPECIAL_TABS.includes(tab)) {
     if (tab === "components") COMPONENT_LIBRARY.id = componentLibraryId(p.get("component"));
     if (tab === "search") GLOBAL_SEARCH.q = p.get("gq") || "";
@@ -353,8 +352,8 @@ function applyStateFromURL() {
       // Without this the editor outranked the ?ch= you actually asked for.
       chEditor.open = false; chEditor.def = null;
     }
-    if (tab === "shelf") { SHELF.filter = p.get("shf") || ""; SHELF.plat = p.get("shp") || ""; }
-    if (typeof EV !== "undefined" && EV.byId[tab]?.urlState) EV.byId[tab].urlState.read(p);
+    if (tab === "shelf") { shelfState.filter = p.get("shf") || ""; shelfState.plat = p.get("shp") || ""; }
+    if (EV.byId[tab]?.urlState) EV.byId[tab].urlState.read(p);
     if (tab === "stats") {
       const s = p.get("s");
       statsState.section = STATS_SECTIONS.some((x) => x.id === s) ? s : "overview";
@@ -428,7 +427,7 @@ function tabQueryKey() {
 function applyDrawerFromURL() {
   const p = new URLSearchParams(location.search);
   const g = p.get("game");
-  const cur = (typeof drawerRow !== "undefined" && drawerRow && !$("#overlay").hidden) ? drawerRow._k : null;
+  const cur = (drawerRow && !$("#overlay").hidden) ? drawerRow._k : null;
   if (g === cur || (!g && !cur)) return;            // already matches — nothing to do
   restoringDrawer = true;
   try {
@@ -467,11 +466,11 @@ function setDocTitle() {
   // An open game names itself ("Chrono Trigger · Gamedex"); otherwise the tab does ("All
   // Games · Gamedex"), and Home is just "Gamedex".
   let lead = "";
-  if (typeof drawerRow !== "undefined" && drawerRow && !$("#overlay").hidden) {
+  if (drawerRow && !$("#overlay").hidden) {
     lead = String(drawerRow.title || drawerRow.game || "");
   } else {
     const btn = document.querySelector(`#tabs button[data-tab="${activeTab}"] span`);
-    const ev = typeof evById === "function" ? evById(activeTab) : null;
+    const ev = evById(activeTab);
     const label = btn ? btn.textContent.trim()
       : ev ? ev.name
       : activeTab === "events" ? "Seasonal events"
@@ -502,9 +501,9 @@ function resetDerived() {
   resetTaste();
   resetRelations();
   _completedFranchises = null;
-  if (typeof chReset === "function") chReset();
-  if (typeof scheduleHomeChallenges === "function") scheduleHomeChallenges();
-  if (typeof resetCatalogue === "function") resetCatalogue();
+  chReset();
+  scheduleHomeChallenges();
+  resetCatalogue();
   for (const k of Object.keys(_cmdkFacets)) delete _cmdkFacets[k];
 }
 
@@ -539,14 +538,14 @@ async function load() {
   if (ENRICH_ENABLED) updateEnrichStatus(en);
   setFreshness();
   // How much of what's on screen is staged rather than in the workbook (edits.js).
-  if (typeof editsSyncCounts === "function") editsSyncCounts();
+  editsSyncCounts();
   // Covers BEFORE the first render, not after it. The head asked for them at ~60ms and they
   // are a fraction of the sheet's size, so by now this is almost always already resolved —
   // awaiting it costs nothing and buys a first paint with real box art on it instead of a
   // grid of placeholders that fill in seconds later.
   // Start the hero detail/image while the cover map is still in flight.
   const bootTab = new URLSearchParams(location.search).get("tab") || "home";
-  if (bootTab === "home" && typeof homePlaying === "function") loadHeroShot(homePlaying());
+  if (bootTab === "home") loadHeroShot(homePlaying());
   await applyCoverMap();
   restoreFromURL();             // restore tab/filters/sort/view + any deep-linked game drawer
   /* The whole-library map (global covers + IGDB facets, polls during backfill) — started
@@ -576,16 +575,15 @@ async function load() {
   loadPrefs();                  // saved views + custom challenges follow you between browsers
   // The Spooktober calendar is object-shaped and loads itself (spooktober.js), and only
   // in season — off-season nothing on screen reads it, so nothing should fetch it.
-  if (typeof spookLoadPrefs === "function" && spookInSeason()) spookLoadPrefs();
+  if (spookInSeason()) spookLoadPrefs();
   /* The other events share one prefs object, and the same rule applies: fetch it when
      something on screen is going to read it — an event tab, the preview board, or a Home
      banner whose own line is built out of that state. Otherwise it is a request to be told
      about twelve events nobody is looking at. */
-  if (typeof evLoadPrefs === "function"
-      && (evIsTab(activeTab) || activeTab === "events" || evTopBanner())) evLoadPrefs();
+  if (evIsTab(activeTab) || activeTab === "events" || evTopBanner()) evLoadPrefs();
   // A preview date survives a reload (sessionStorage), so the pill that says so has to come
   // back with it — otherwise the app is quietly in December and nothing says why.
-  if (typeof evPreviewChrome === "function") evPreviewChrome();
+  evPreviewChrome();
   loadValueHistory();           // daily collection-value snapshots (for the trend chart)
   loadRecs();                   // "because you liked …"
 }

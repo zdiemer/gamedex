@@ -104,13 +104,13 @@ const mediaUrl = (k) => `api/shelf/media?key=${encodeURIComponent(k)}`;
    one of those, the fallback disc may still stand in for the object, with the provenance line
    saying plainly which it is. */
 function hasBoxContents(g) {
-  const e = (typeof ENRICH !== "undefined" && ENRICH[g.mk]) || {};
+  const e = ENRICH[g.mk] || {};
   return !!(g.media || e.discArt || e.manualEmbed || e.manualPdf);
 }
 
 // The art for the medium, best first.
 function mediaArt(g) {
-  const e = (typeof ENRICH !== "undefined" && ENRICH[g.mk]) || {};
+  const e = ENRICH[g.mk] || {};
   return {
     // The medium itself, scanned: cartridge, card or disc, cut out on transparency.
     scan: g.media ? mediaUrl(g.k) : null,

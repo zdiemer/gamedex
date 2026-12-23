@@ -216,7 +216,7 @@ function buildRecsSheet(force) {
     resetSearchCache();
     mergeRecsMeta();
     renderAll();
-    if (typeof applyDrawerFromURL === "function") applyDrawerFromURL();
+    applyDrawerFromURL();
   };
   enqueue();
   return false;
@@ -263,7 +263,7 @@ async function loadRecsMeta(pageRows) {
 // time) and the previews light up on the next hover.
 function patchRecsMeta() {
   mergeRecsMeta();
-  if (activeTab === "recs" && typeof patchEnrichedCells === "function") patchEnrichedCells();
+  if (activeTab === "recs") patchEnrichedCells();
 }
 
 function resetRecs() {

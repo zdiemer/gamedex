@@ -126,7 +126,7 @@ function pickCard(row) {
   // launchHtml, not rommHtml: it composes BOTH — "Play now" via RomM and the storefront the
   // copy you own actually came from. The pick is a game you're deciding whether to play right
   // now, so the way to start playing it belongs on the card, not one click away in the drawer.
-  const play = typeof launchHtml === "function" ? launchHtml(row) : "";
+  const play = launchHtml(row);
 
   // Only promise a trailer when there is one.
   const hint = rec.video ? `<span class="pick-hint">Hover for the trailer</span>` : "";
@@ -372,7 +372,7 @@ function renderPicker() {
   // no longer ships (see _BULK_DROP in enrich.py), because three surfaces showing one game
   // each are not worth 1.9 MB on every page load. Ask for this one game's; postEnrich
   // re-renders the picker when it lands, and the button appears.
-  if (pickState.picked && typeof maybeEnrich === "function") maybeEnrich([pickState.picked]);
+  if (pickState.picked) maybeEnrich([pickState.picked]);
 
   // "Custom filter" is a readout of where you've ended up, not a thing you can
   // choose — selecting it should leave the tree you built alone.

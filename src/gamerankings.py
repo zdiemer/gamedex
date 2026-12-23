@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import pathlib
 import re
 
 log = logging.getLogger("gamedex.gamerankings")
 
-_PATH = pathlib.Path(os.environ.get("GAMERANKINGS_DATA", "/app/data/gamerankings.json"))
+# The archive baked into the image. app.py overrides it from GAMERANKINGS_DATA.
+DEFAULT_PATH = pathlib.Path("/app/data/gamerankings.json")
 ARCHIVE = "https://gr.blade.sk"          # the community mirror; gamerankings.com is dead
 
 
@@ -33,7 +33,7 @@ def _norm(t: str) -> str:
 
 
 class GameRankings:
-    def __init__(self, path: pathlib.Path = _PATH):
+    def __init__(self, path: pathlib.Path = DEFAULT_PATH):
         self._idx: dict[str, list] = {}
         try:
             self._idx = json.loads(path.read_text())

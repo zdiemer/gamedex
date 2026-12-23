@@ -29,7 +29,7 @@ const brYearState = () => {
 };
 const brSeeded = () => brYearState().seeds.length === BR_SEEDS;
 
-const brRate = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : (+r.metacriticRating || 0));
+const brRate = (r) => (combinedRating(r) ?? 0);
 const brCandidates = () => evPool("bracket",
   (r) => evOwnedUnfinished(r) && ["Will Play", "Must Play"].includes(String(r.priority || "")));
 

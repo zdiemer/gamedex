@@ -69,8 +69,8 @@ $("#navToggle").addEventListener("click", () => setNav(true));
 $("#navClose").addEventListener("click", () => setNav(false));
 $("#navBackdrop").addEventListener("click", () => setNav(false));
 // Attract mode sits at the foot of the menu now — close the drawer, then take the screen.
-$("#navAttract").addEventListener("click", () => { setNav(false); if (typeof openAttract === "function") openAttract(); });
-$("#navJukebox").addEventListener("click", () => { setNav(false); if (typeof jbToggle === "function") jbToggle(); });
+$("#navAttract").addEventListener("click", () => { setNav(false); openAttract(); });
+$("#navJukebox").addEventListener("click", () => { setNav(false); jbToggle(); });
 $("#clear").addEventListener("click", () => {
   const st = tabState[activeTab];
   st.search = ""; st.facets = {}; st.page = 1;
@@ -203,10 +203,9 @@ function currentTheme() {
 }
 // Make an explicit choice: saved (and synced when signed in), applied, charts recoloured.
 function setThemeChoice(t) {
-  if (typeof prefsSave === "function") prefsSave("theme", [t]);
-  else try { localStorage.setItem(THEME_KEY, JSON.stringify([t])); } catch (_) {}
+  prefsSave("theme", [t]);
   applyTheme(t);
-  if (activeTab === "stats" && typeof renderStats === "function") renderStats();   // recolour the charts' text
+  if (activeTab === "stats") renderStats();   // recolour the charts' text
 }
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
@@ -254,19 +253,17 @@ function cmdkTabs() {
   // Seasonal, so it comes and goes: in season the palette reaches the event page like any
   // other, out of season it isn't offered (the URL still works — a link people saved in
   // October shouldn't 404 in March).
-  if (typeof spookInSeason === "function" && spookInSeason())
+  if (spookInSeason())
     tabs.push({ id: "spooktober", label: "Spooktober — your October calendar", icon: "i-pumpkin" });
   // The rest of the seasonal events, on the same terms: offered while they're on, always
   // reachable by URL. Out of season they'd be eleven dead entries in a palette that already
   // lists twenty (events.js owns the windows).
-  if (typeof EV !== "undefined") {
-    for (const ev of EV.list) {
-      if (ev.external || !evBannerOn(ev)) continue;
-      tabs.push({ id: ev.id, label: `${ev.name}: ${ev.blurb || ev.structure}`, icon: ev.icon });
-    }
-    if (typeof IS_ADMIN !== "undefined" && IS_ADMIN)
-      tabs.push({ id: "events", label: "Seasonal events: the preview board", icon: "i-calendar" });
+  for (const ev of EV.list) {
+    if (ev.external || !evBannerOn(ev)) continue;
+    tabs.push({ id: ev.id, label: `${ev.name}: ${ev.blurb || ev.structure}`, icon: ev.icon });
   }
+  if (IS_ADMIN)
+    tabs.push({ id: "events", label: "Seasonal events: the preview board", icon: "i-calendar" });
   // Home lost its nav button (the logo goes there now), but the palette should still reach it.
   tabs.unshift({ id: "home", label: "Home", icon: "i-home" });
   return tabs;
@@ -277,15 +274,12 @@ function cmdkTabs() {
 // palette still reaches every corner of the menu.
 function cmdkActions() {
   const acts = [];
-  if (typeof openAttract === "function")
-    acts.push({ kind: "Action", label: "Attract mode", run: () => openAttract() });
+  acts.push({ kind: "Action", label: "Attract mode", run: () => openAttract() });
   // The write surfaces (edits.js) are dialogs rather than tabs, so the tab scan
   // misses them the same way it misses Attract mode. Admin-only, like their buttons.
-  if (typeof IS_ADMIN !== "undefined" && IS_ADMIN) {
-    if (typeof openAddGame === "function")
-      acts.push({ kind: "Action", label: "Add a game", run: () => openAddGame() });
-    if (typeof openPendingEdits === "function")
-      acts.push({ kind: "Action", label: "Pending edits", run: () => openPendingEdits() });
+  if (IS_ADMIN) {
+    acts.push({ kind: "Action", label: "Add a game", run: () => openAddGame() });
+    acts.push({ kind: "Action", label: "Pending edits", run: () => openPendingEdits() });
   }
   return acts;
 }
@@ -455,7 +449,7 @@ $("#drawerBody").addEventListener("click", (e) => {
   const rn = e.target.closest(".rec-dismiss");
   if (rn) {
     e.preventDefault(); e.stopPropagation();
-    if (typeof recsDismiss === "function") recsDismiss(+rn.dataset.recNo);
+    recsDismiss(+rn.dataset.recNo);
     closeDrawer();
     return;
   }
@@ -484,7 +478,7 @@ document.addEventListener("keydown", (e) => {
   if (cmdk.open) setCmdk(false);
   else if (!$("#navdrawer").hidden) setNav(false);
   else if (!$("#sheet").hidden) setSheet(false);
-  else if (typeof pickSheetDismiss === "function" && pickSheetDismiss()) { /* Pick's criteria sheet */ }
+  else if (pickSheetDismiss()) { /* Pick's criteria sheet */ }
   // Esc unwinds the drawer history one step at a time, then closes.
   else if (drawerCanBack() && !$("#overlay").hidden) drawerBack();
   else closeDrawer();

@@ -11,7 +11,7 @@ function renderAll() {
 
 // Holding for the map: show the skeleton we booted with, not a list we know is wrong.
 function renderEnrichWait() {
-  if (typeof disposeTimeline === "function") disposeTimeline();
+  disposeTimeline();
   $("#facets").innerHTML = "";     // the counts would be wrong for exactly the same reason
   $("#tablewrap").hidden = true;
   $("#timeline").hidden = true;
@@ -27,7 +27,7 @@ function updateNavHere() {
   const el = $("#navHere");
   if (!el) return;
   const btn = document.querySelector(`#tabs button[data-tab="${activeTab}"]`);
-  const ev = typeof evById === "function" ? evById(activeTab) : null;
+  const ev = evById(activeTab);
   const label = btn ? (btn.querySelector("span") || {}).textContent
     : ev ? ev.name
     : activeTab === "events" ? "Seasonal events"

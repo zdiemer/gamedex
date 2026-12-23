@@ -58,7 +58,7 @@ function relationsHtml(detail) {
 function editionsHtml(row) {
   let ms = row._members;
   if ((!ms || ms.length < 2) && row._k && !row._collection && !row._wlOnly
-      && (typeof drawerSheet === "undefined" || drawerSheet === "games")) {
+      && drawerSheet === "games") {
     const sibs = gamesByGid().get(cachedGameId(row)) || [];
     if (sibs.length >= 2 && sibs.includes(row)) ms = sibs;
   }
@@ -75,7 +75,7 @@ function editionsHtml(row) {
       const mark = cur ? `<span class="rl-b-cur">Viewing</span>`
         : m.completed ? `<span class="rl-b-done">✓ Beaten</span>`
         : m.owned ? `<span class="rl-b-owned">● Owned</span>` : "";
-      const mine = typeof minePillsHtml === "function" ? minePillsHtml(m._k) : "";
+      const mine = minePillsHtml(m._k);
       return `<button class="rl-copy${cur ? " cur" : ""}" data-rlc="${i}">
         <span class="rl-copy-t">${bits}${kind ? ` <span class="rl-tag">${escapeHtml(kind)}</span>` : ""}</span>${mark}${
         mine ? `<span class="rl-copy-mine mine-pills">${mine}</span>` : ""}</button>`;
