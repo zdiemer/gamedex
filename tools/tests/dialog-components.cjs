@@ -14,8 +14,9 @@ const fs = require('node:fs');
   await page.evaluate(() => selectEntry('dialogs'));
   // Exercise the actual compatibility wrappers without booting API-backed app chrome.
   const chrome = readAppSource('static/chrome.js','utf8');
+  const auth = readAppSource('static/auth.js','utf8');
   const edits = readAppSource('static/edits.js','utf8');
-  await page.addScriptTag({content: 'let authDialog = null;\n'+chrome.match(/function closeAuthModal\([^\n]*/)[0]+'\n'+chrome.match(/function openAuthModal\([^]*?^}/m)[0]});
+  await page.addScriptTag({content: 'let authDialog = null;\n'+auth.match(/function closeAuthModal\([^\n]*/)[0]+'\n'+chrome.match(/function openAuthModal\([^]*?^}/m)[0]});
   await page.addScriptTag({content: 'const esc = value => escapeHtml(String(value));\n'+'let editDialog = null;\n'+edits.match(/function editsModal\([^]*?^}/m)[0]});
   for (const width of [390,1280]) {
    await page.setViewportSize({width,height:900});
