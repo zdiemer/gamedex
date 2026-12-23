@@ -50,6 +50,10 @@ function showToast(msg, ico) {
 function applyAdminUI() {
   const acct = $("#account");
   $("#refresh").hidden = !IS_ADMIN;          // the endpoint is gated too; hide the button
+  // Barcode scanning spends the server's small daily lookup allowance (scan.js), so it's
+  // owner-only like the route behind it.
+  const scan = $("#scanBtn");
+  if (scan) scan.hidden = !IS_ADMIN;
   // The Wishlist tab lists the account owner's platform wishlist — owner-only, and the
   // data endpoint is gated to match. Hidden in the markup by default (no flash for the
   // public); revealed only once we know we're signed in.

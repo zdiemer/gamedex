@@ -96,6 +96,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/og_game_cards.py
+      - name: Barcode lookup tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/upc_barcodes.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python

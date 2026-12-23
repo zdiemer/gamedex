@@ -311,6 +311,21 @@ button .ico, a .ico { pointer-events: none; }
 .field input:placeholder-shown ~ .search-x { display: none; }
 /* Undo the field's magnifier positioning — this .ico lives inside the button. */
 .search-x .ico { position: static; color: inherit; }
+/* The barcode button (scan.js, owner only) sits at the box's right edge, and steps left of
+   the ✕ once there's text, so scanning the next box never means clearing the last search. */
+.search-scan {
+  position: absolute; right: 5px; width: 30px; height: 30px; border: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--muted); cursor: pointer;
+  transition: background .15s var(--ease), color .15s var(--ease);
+}
+.search-scan:hover { background: var(--accent-soft); color: var(--accent); }
+.search-scan::before { content: ""; position: absolute; inset: -7px; }   /* 44px touch target */
+.search-scan .ico { position: static; color: inherit; }
+.search-scan[hidden] { display: none; }
+.field input:not(:placeholder-shown) ~ .search-scan { right: 33px; }
+.field-top:has(.search-scan:not([hidden])) input { padding-right: 40px; }
+.field-top:has(.search-scan:not([hidden])) input:not(:placeholder-shown) { padding-right: 70px; }
 /* The inline per-list filter that sits in the result bar. Smaller than the top-bar box, and it
    grows to take the slack between the Filters button and the count without shoving them. */
 .field-inline { flex: 0 1 240px; min-width: 130px; }
@@ -548,6 +563,74 @@ button .ico, a .ico { pointer-events: none; }
 .s-chip.done    { color: var(--good); background: var(--good-soft); }
 .s-chip.order   { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
 @media (max-width: 760px) { .searchpage { padding: 10px 12px 24px; } }
+
+/* Barcode scan: "do I own this?" from the box in your hand (scan.js,
+   components/lists/scan.js). A .ce dialog; the verdict is the one line that matters. */
+.ce.scan-dialog { max-width: 520px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.scan-h { display: flex; align-items: center; gap: 8px; }
+.scan-h .ico { color: var(--accent); flex: none; }
+.scan-view {
+  position: relative; margin: 14px 0 4px; border-radius: var(--r-sm); overflow: hidden;
+  background: #000; aspect-ratio: 4 / 3; max-height: 40vh; width: 100%;
+}
+.scan-view[hidden] { display: none; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* The aim box. Its shadow dims the rest of the frame, so it reads as "put the bars here". */
+.scan-aim {
+  position: absolute; left: 12%; right: 12%; top: 32%; bottom: 32%;
+  border: 2px solid rgba(255, 255, 255, .9); border-radius: 10px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, .32);
+}
+.scan-hint {
+  position: absolute; left: 0; right: 0; bottom: 10px; text-align: center;
+  color: #fff; font-size: 12.5px; text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+}
+.scan-note { color: var(--muted); font-size: 13px; margin: 10px 0; }
+.scan-lbl { display: block; color: var(--muted); font-size: 12px; margin: 14px 0 6px; }
+.scan-row { display: flex; gap: 8px; }
+.scan-row input, .scan-answer input[type="search"] {
+  flex: 1; min-width: 0; width: 100%; box-sizing: border-box;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  color: var(--text); padding: 9px 11px; font: 400 15px var(--font);   /* 15px+: no iOS zoom */
+}
+.scan-row input:focus, .scan-answer input[type="search"]:focus {
+  outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.scan-product { margin: 16px 0 8px; font-size: 13px; overflow-wrap: anywhere; }
+.scan-verdict {
+  font: 800 18px/1.25 var(--display); letter-spacing: -.01em;
+  padding: 11px 13px; border-radius: var(--r-sm); margin-bottom: 12px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+}
+.scan-verdict.is-yes {
+  color: var(--good); background: var(--good-soft);
+  border-color: color-mix(in srgb, var(--good) 35%, transparent);
+}
+.scan-verdict.is-maybe {
+  color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+.scan-learned {
+  font: 600 10px/1 var(--font); text-transform: uppercase; letter-spacing: .03em; vertical-align: middle;
+  padding: 3px 7px; margin-left: 6px; border-radius: 999px; color: var(--accent); background: var(--accent-soft);
+}
+.scan-answer .card.scan-card { width: 150px; text-align: left; }
+.scan-sub {
+  font: 600 11px/1.2 var(--font); text-transform: uppercase; letter-spacing: .05em;
+  color: var(--muted); margin: 16px 0 6px;
+}
+.scan-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.scan-cands:not(:empty) { margin-top: 6px; }
+.scan-cand {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.scan-cand-t { min-width: 0; }
+.scan-cand-t b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+.scan-cand-t .muted { font-size: 12px; }
+.scan-cand .btn { flex: none; padding: 6px 11px; }
+.scan-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; justify-content: flex-end; }
 .linkbtn { background: none; border: none; color: var(--accent-2); cursor: pointer; font-size: 12.5px; font-family: inherit; }
 .linkbtn:hover { text-decoration: underline; }
 .linkbtn.danger { color: var(--bad); }
