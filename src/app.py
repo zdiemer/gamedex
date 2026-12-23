@@ -1315,22 +1315,13 @@ PICROSS = picross_mod.Picross(os.environ.get("PICROSS_DIR", "/data/picross"))
 
 
 def _picross_candidates() -> list[dict]:
-    """Games worth waking up to. A cover you'd RECOGNISE, so: something I own or finished,
-    with real box art — a 15x15 silhouette of a game I've never heard of is just a shape."""
+    """The library's Picross pool. A function, so the daily build only pays for it on a
+    cache miss (see Picross.daily)."""
     if not enricher:
         return []
     data = store.snapshot()["data"]
-    light = enricher.get_all_light()          # {matchKey: {cover, ...}}
-    out = []
-    for r in data.get("games", {}).get("rows", []):
-        if not (r.get("owned") or r.get("completed")):
-            continue
-        cover = (light.get(r.get("_k")) or {}).get("cover")
-        if not cover:
-            continue
-        out.append({"key": r["_k"], "title": r.get("title"), "platform": r.get("platform"),
-                    "year": r.get("releaseYear"), "cover": cover})
-    return out
+    return picross_mod.candidates(data.get("games", {}).get("rows", []),
+                                  enricher.get_all_light())
 
 
 def _today() -> str:
@@ -1360,14 +1351,7 @@ class PicrossSolve(BaseModel):
 
 
 def _picross_round(date: str | None):
-    """The puzzle a request is about. The board on screen carries its own date: a grid
-    loaded before UTC midnight and finished after it is still yesterday's puzzle, and
-    checking it against today's answer rejects a correct solve. A past date is only ever
-    read from the cache, never generated, and a future one falls back to today."""
-    today = _today()
-    if date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and date < today:
-        return PICROSS.cached(date)
-    return PICROSS.daily(today, _picross_candidates)
+    return PICROSS.round_for(date, _today(), _picross_candidates)
 
 
 @app.post("/api/picross/solve")
@@ -1377,7 +1361,7 @@ def api_picross_solve(body: PicrossSolve):
     puz = _picross_round(body.date)
     if not puz:
         return {"ok": False}
-    solved = body.grid == puz["grid"]
+    solved = picross_mod.Picross.solved(puz, body.grid)
     return {"ok": True, "solved": solved, "game": puz["game"] if solved else None}
 
 
@@ -1393,7 +1377,7 @@ def api_picross_guess(body: PicrossGuess):
     puz = _picross_round(body.date)
     if not puz:
         return {"ok": False}
-    correct = textnorm.alnum(body.title) == textnorm.alnum(puz["game"]["title"])
+    correct = picross_mod.Picross.guessed(puz, body.title)
     return {"ok": True, "correct": correct, "game": puz["game"] if correct else None}
 
 

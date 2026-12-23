@@ -78,6 +78,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/platform_keys.py
+      - name: Picross daily tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/picross_daily.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python
