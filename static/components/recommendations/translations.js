@@ -85,8 +85,7 @@ function twDrawerHtml(row) {
   // usually repeats the heading, and IGDB's casing rarely agrees with the site's
   // ("Eve Burst Error" vs "EVE burst error") — a row that only re-punctuates the
   // title is noise.
-  const loose = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (t.patchTitle && loose(t.patchTitle) !== loose(t.title)) {
+  if (t.patchTitle && normAlnum(t.patchTitle) !== normAlnum(t.title)) {
     rows.push(["Patch", escapeHtml(t.patchTitle)]);
   }
   if ((t.authors || []).length) rows.push(["Translator", escapeHtml(t.authors.join(", "))]);

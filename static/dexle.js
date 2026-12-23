@@ -255,8 +255,9 @@ function dxSubmit() {
   const input = $("#dxGuessIn"), msg = $("#dxMsg");
   const v = (input.value || "").trim();
   if (!v || dxBusy) return;
-  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (DX.guesses.some((g) => g.title && norm(g.title) === norm(v))) {
+  // normAlnum is the server's "alnum" level, what it judges guesses on: two spellings it
+  // would treat as one guess are "already tried", and no others.
+  if (DX.guesses.some((g) => g.title && normAlnum(g.title) === normAlnum(v))) {
     msg.textContent = "Already tried that one.";
     msg.className = "px-guess-msg bad";
     input.select();

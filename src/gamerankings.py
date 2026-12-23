@@ -15,7 +15,8 @@ from __future__ import annotations
 import json
 import logging
 import pathlib
-import re
+
+import textnorm
 
 log = logging.getLogger("gamedex.gamerankings")
 
@@ -24,12 +25,9 @@ DEFAULT_PATH = pathlib.Path("/app/data/gamerankings.json")
 ARCHIVE = "https://gr.blade.sk"          # the community mirror; gamerankings.com is dead
 
 
-def _norm(t: str) -> str:
-    """Title -> comparison key. Must stay in step with tools/gamerankings.py."""
-    t = (t or "").lower().replace("’", "").replace("'", "")
-    t = re.sub(r"[^a-z0-9]+", " ", t).strip()
-    t = re.sub(r"^(the|a|an)\s+", "", t)
-    return re.sub(r"\s+", " ", t)
+# Title -> comparison key: textnorm's "words" level. tools/gamerankings.py keyed the baked
+# archive with the same function, which is what keeps lookups and archive in step.
+_norm = textnorm.words
 
 
 class GameRankings:

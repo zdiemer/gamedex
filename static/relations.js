@@ -61,12 +61,10 @@ function relRowState(r) {
   return "listed";
 }
 
-// Names compared as bare alphanumerics — accents folded, punctuation dropped.
+// Names compared as bare alphanumerics — accents folded, punctuation dropped (textnorm.js).
 // The join key of last resort, everywhere a record has no IGDB id to match on
 // (IGN/Steam/LaunchBox matches, unenriched rows, similar.js's name grouping).
-const relNorm = (s) => String(s || "").toLowerCase()
-  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-  .replace(/[^a-z0-9]/g, "");
+const relNorm = (s) => normName(s);
 
 /* ---- version families ----------------------------------------------------
 

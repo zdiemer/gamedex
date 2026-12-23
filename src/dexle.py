@@ -31,6 +31,8 @@ import re
 import unicodedata
 from datetime import datetime
 
+import textnorm
+
 log = logging.getLogger("gamedex.dexle")
 
 MAX_GUESSES = 6
@@ -46,8 +48,10 @@ _PAREN = re.compile(r"\s*\([^)]*\)")
 BLOCK = "▇▇▇"
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+# Guesses are judged on textnorm's "alnum" level: case and punctuation never decide a guess.
+# The cached rounds store their `accept` list in it, and static/dexle.js mirrors it
+# (normAlnum) for "already tried that one", so it is not free to change.
+_norm = textnorm.alnum
 
 
 def _fold(w: str) -> str:

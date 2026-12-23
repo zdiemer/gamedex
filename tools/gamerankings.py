@@ -21,6 +21,9 @@ import re
 import sys
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+import textnorm  # noqa: E402  (src/textnorm.py: the "words" level)
+
 SHEET_ID = "1wtV8yBr5RXAjO_1kakzFcHd7TKGw7pIUVNI5SYouCUM"
 GID = "782449831"
 CSV_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={GID}"
@@ -59,12 +62,9 @@ PLATFORMS = {
 }
 
 
-def norm(t: str) -> str:
-    """Title -> comparison key. Must stay in step with src/gamerankings.py."""
-    t = (t or "").lower().replace("’", "").replace("'", "")
-    t = re.sub(r"[^a-z0-9]+", " ", t).strip()
-    t = re.sub(r"^(the|a|an)\s+", "", t)
-    return re.sub(r"\s+", " ", t)
+# Title -> comparison key: textnorm's "words" level, the one src/gamerankings.py looks the
+# archive up with. Changing the level means rebuilding data/gamerankings.json.
+norm = textnorm.words
 
 
 def main() -> int:

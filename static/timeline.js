@@ -73,7 +73,7 @@ function tlBucketLabel(r, spec) {
     // Strip diacritics first, so "Ōkami" buckets under O (and sits contiguously with the other
     // O's — cmpBy sorts titles accent-insensitively, so the label has to agree or you get a
     // stray "#" wedged mid-alphabet).
-    const c = String(r.game || r.title || "").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase();
+    const c = foldAccents(String(r.game || r.title || "").trim()).charAt(0).toUpperCase();
     return /[A-Z]/.test(c) ? c : "#";
   }
   const v = r[key];

@@ -108,7 +108,7 @@ async function loadWishlist() {
   loadWishlistMeta();               // fill in video / release date / platforms
 }
 
-const _wlNorm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const _wlNorm = (s) => normAlnum(s);
 
 const _money = (v, cur) => {
   if (v == null) return "";

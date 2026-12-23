@@ -8,60 +8,26 @@
    you can plainly still click. */
 
 // ---- filtering ----------------------------------------------------------
-// Fold text for search so the query and the haystack always meet in the same
-// alphabet. Applied to BOTH. Four steps:
-//   • lowercase
-//   • strip diacritics — "pokemon" matches "Pokémon", "naive" matches "naïve".
-//     NFD splits an accented letter into base + combining mark; we drop the marks.
-//   • "&" → " and " — "ratchet and clank" matches "Ratchet & Clank".
-//   • drop punctuation — "dont" matches "Don't", "qube" matches "Q.U.B.E",
-//     "spiderman" matches "Spider-Man". We DELETE punctuation rather than splitting
-//     on it, so the letters close up ("Q.U.B.E" → "qube"). A single letter still
-//     matches — "qube" starts with "q" — so "q" → "Q.U.B.E" keeps working.
-// \p{P} is Unicode *punctuation* only, so letters of every script (incl. CJK) and
-// symbols like "+" ("N++") survive. The "&" pass runs first, before it becomes a
-// casualty of the punctuation strip.
-const foldText = (s) =>
-  String(s).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
-    .replace(/&/g, " and ").replace(/\p{P}/gu, "");
+// Search text is folded by foldText (textnorm.js) on BOTH sides, query and haystack.
 
 // ---- numeral equivalence (VII ↔ 7) --------------------------------------
 // Games number their sequels in both alphabets — "Final Fantasy VII" vs a typed
 // "final fantasy 7", "GTA V" vs "gta 5". So a term gets ONE alternate spelling of
 // the same number, tried in addition to the literal. Applied to the query side
 // only (the index stays untouched); because it's additive, the literal spelling
-// always still matches too.
-function arabicToRoman(n) {
-  if (!(n >= 1 && n <= 3999)) return null;
-  const T = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"],
-             [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
-  let r = "", x = n;
-  for (const [val, sym] of T) while (x >= val) { r += sym; x -= val; }
-  return r;
-}
-function romanToArabic(s) {
-  const M = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
-  let n = 0, prev = 0;
-  for (let i = s.length - 1; i >= 0; i--) {
-    const v = M[s[i]];
-    if (!v) return null;
-    if (v < prev) n -= v; else { n += v; prev = v; }
-  }
-  return arabicToRoman(n) === s ? n : null;      // strict: only canonical spellings ("iiii" is out)
-}
-// The numeral twin of a folded term, or null. Numbers keep their multi-letter roman
-// twin plus V and X — but NOT single-letter I/L/C/D/M, whose roman form ("1"→"i") would
-// collide with ordinary words. Roman terms must be ≥2 letters for the same reason:
-// a lone "x" is the Game Boy game, not 10. Cached — the term vocabulary is tiny.
+// always still matches too. Which words are numerals is textnorm.js's one rule
+// (numeralValue), so "5" still finds "GTA V" and a typed "1" never becomes "i".
+// One extra limit for a typed ROMAN term: it needs two letters. A lone "x" or "v"
+// in the box is usually the start of a word, or the Game Boy game X, not a 10.
+// Cached — the term vocabulary is tiny.
 const _numAlt = new Map();
 function numeralAlt(t) {
   if (_numAlt.has(t)) return _numAlt.get(t);
   let alt = null;
   if (/^[0-9]{1,4}$/.test(t)) {
-    const n = parseInt(t, 10), r = arabicToRoman(n);
-    if (r && (r.length >= 2 || n === 5 || n === 10)) alt = r;
+    alt = numeralRoman(parseInt(t, 10));
   } else if (/^[ivxlcdm]{2,}$/.test(t)) {
-    const n = romanToArabic(t);
+    const n = numeralValue(t);
     if (n != null) alt = String(n);
   }
   _numAlt.set(t, alt);

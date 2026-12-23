@@ -14,6 +14,7 @@ const context = vm.createContext({
 });
 
 const read = (name) => readAppSource(path.join(__dirname, "../../static", name), "utf8");
+vm.runInContext(read("textnorm.js"), context);   // ev-blackhistory folds studio names at load
 vm.runInContext(read("events.js"), context);
 vm.runInContext(read("ev-blackhistory.js"), context);
 
