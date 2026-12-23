@@ -36,8 +36,16 @@ const assert = require('node:assert/strict');
    return changes===1 && host.children.length===0;
   }),true);
 
+  // The tab lands on every theme (1.87.27); the switcher and its catalog dialog belong to
+  // a theme's own page. Open one the way a visitor does: a card on the landing page, which
+  // also puts ?th= in the URL. Not Cult Classics: picking that one from the catalog below
+  // has to be a change.
   await page.goto(base+'/?tab=themes');
-  await page.waitForSelector('#thmBrowseOpen',{timeout:60000});
+  await page.waitForSelector('.thm-landing [data-thmgo]',{timeout:60000});
+  assert.equal(await page.locator('#thmBrowseOpen').count(),0,'the landing page has no switcher');
+  await page.locator('.thm-landing [data-thmgo]:not([data-thmgo="cultclassics"])').first().click();
+  await page.waitForSelector('#thmBrowseOpen');
+  assert.match(page.url(),/[?&]th=/);
   for(const width of [390,1280]) {
    await page.setViewportSize({width,height:900});
    for(const theme of ['light','dark']) {
@@ -136,7 +144,9 @@ const assert = require('node:assert/strict');
   assert.deepEqual(panels.classes,['hltb mine-ach','hltb mine-shots-sect','hltb mine-rev','hltb ost','hltb rec-drawer','hltb wl-deal','hltb wl-map','hltb tw-drawer']);
   assert.equal(panels.headings,8);assert.equal(panels.key,'test');assert.equal(panels.appids.steam,'"<42>');
   assert.ok(panels.escaped);assert.match(panels.text,/<review>/);assert.match(panels.text,/<Author>/);
-  await page.evaluate(()=>goTab('themes'));
+  // A deliberate visit lands on the catalog page again; go to the open theme's own page,
+  // as the Home banner does.
+  await page.evaluate(()=>goTab('themes',()=>{THM_VIEW.id=thmTheme().id;}));
   await page.click('#thmBrowseOpen');
   await page.evaluate(()=>goTab('games'));
   await page.goBack();
