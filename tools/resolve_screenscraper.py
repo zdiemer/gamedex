@@ -55,7 +55,7 @@ from coverproject_index import slugify                                    # noqa
 from resolve_covers import IGDB_IMG, fingerprint, get, row_key, similarity  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "src"))
-from screenscraper import (SYSTEME_ID, QuotaExceeded, ScreenScraper,      # noqa: E402
+from screenscraper import (SYSTEME_ID, QuotaExceeded, ScreenScraper, region_matches, system_id,      # noqa: E402
                            art_for)
 from shelf import case_mm                                                  # noqa: E402
 
@@ -225,7 +225,7 @@ def resolve(client: ScreenScraper, game: dict, cover_fp, verify_top: int) -> dic
     also meant skipping every game IGDB has no cover for, which was exactly backwards:
     a game with no cover is the one showing a blank slab today, and it is precisely
     where a real box is worth the most."""
-    sid = SYSTEME_ID.get(game.get("platform") or "")
+    sid = system_id(game.get("platform"))
     if not sid:
         return None
     title = game.get("title") or ""
@@ -339,7 +339,7 @@ def probe(client: ScreenScraper, platform: str, title: str) -> int:
     so one call per game is enough. If it comes back without them, every candidate
     needs a second `jeuInfos.php` call and the quota arithmetic doubles. Look, don't
     assume."""
-    sid = SYSTEME_ID.get(platform)
+    sid = system_id(platform)
     if not sid:
         print(f"no system id for {platform!r}. Known: {', '.join(sorted(SYSTEME_ID))}",
               file=sys.stderr)
@@ -358,6 +358,25 @@ def probe(client: ScreenScraper, platform: str, title: str) -> int:
     return 0
 
 
+def rejudge(out_path: pathlib.Path) -> int:
+    """Re-judge every stored box's regionMatch under the current rule, offline.
+
+    region_matches reads only the stored region and the copy's releaseRegion (the key's
+    "#…" suffix), so a rule change needs no re-crawl and no quota: just this."""
+    games = json.loads(out_path.read_text()).get("games", {})
+    changed = 0
+    for key, art in games.items():
+        if not isinstance(art, dict) or "#" not in key:
+            continue
+        now = region_matches(art.get("region", ""), key.rsplit("#", 1)[1])
+        if art.get("regionMatch") != now:
+            art["regionMatch"] = now
+            changed += 1
+    out_path.write_text(json.dumps({"games": games}, separators=(",", ":")))
+    print(f"regionMatch re-judged: {changed} of {len(games)} changed", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="https://games.zachd.duckdns.org")
@@ -373,7 +392,12 @@ def main() -> int:
                     help="dump the raw media list for one title (needs --platform). Run this "
                          "first on a known game: it is the only way to SEE what their search "
                          "actually returns, rather than trusting that it matches the docs.")
+    ap.add_argument("--rejudge", action="store_true",
+                    help="re-judge every stored regionMatch under the current rule, "
+                         "offline (no key, no requests), then stop")
     a = ap.parse_args()
+    if a.rejudge:
+        return rejudge(pathlib.Path(a.out))
 
     client = ScreenScraper()
     if not client.enabled:
@@ -404,7 +428,7 @@ def main() -> int:
         phys = phys[:a.limit]
 
     unmapped = collections.Counter(r.get("platform") for r in phys
-                                   if r.get("platform") not in SYSTEME_ID)
+                                   if not system_id(r.get("platform")))
     print(f"  {len(phys)} physical games owned; "
           f"{sum(unmapped.values())} on platforms ScreenScraper isn't asked about",
           file=sys.stderr)

@@ -35,6 +35,8 @@ import urllib.parse
 
 import requests
 
+import regions
+from platforms import platform_key
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.screenscraper")
@@ -68,71 +70,68 @@ TEXTURE_MEDIA = ("box-texture",)
 SUPPORT_MEDIA = ("support-2D", "support-texture")
 MANUAL_MEDIA = ("manuel", "manual")
 
-# Our sheet's release region -> ScreenScraper's region codes, best first. "wor" is a
-# worldwide release and "ss" is ScreenScraper's own composite, both of which are better
-# than a foreign box; a Japanese scan is the last resort for a game we own in NTSC-U,
-# for the same reason resolve_covers.py refuses one outright.
-# Every value the sheet's releaseRegion actually takes is listed. A region MISSING
-# from this table is not a harmless gap: it falls back to the US-first order, so an
-# Asian copy gets offered the US box first — which is precisely the substitution the
-# per-region box key exists to prevent.
-REGION_PREF = {
-    "North America": ("us", "wor", "ss", "eu", "uk", "au", "jp"),
-    "Europe": ("eu", "uk", "wor", "ss", "fr", "de", "sp", "it", "us", "jp"),
-    "Japan": ("jp", "asi", "wor", "ss", "us", "eu"),
-    "Asia": ("asi", "jp", "kr", "wor", "ss", "us", "eu"),
-    "Korea": ("kr", "asi", "jp", "wor", "ss", "us", "eu"),
-    "Australia": ("au", "eu", "uk", "wor", "ss", "us", "jp"),
-    "": ("us", "wor", "ss", "eu", "uk", "jp"),
+# ScreenScraper's region codes as regions.TERRITORY codes. The ORDER between them is
+# regions.py's, the one table every cover source ranks by: this only translates. "wor"
+# is a worldwide release and "ss" is ScreenScraper's own composite entry. Neither is one
+# territory's printing; both are the box whatever you own (regions.UNIVERSAL). A code
+# missing here (they have dozens: "cus", "zh", "ame"…) ranks after every known one and
+# never counts as yours, which is regions.py's rule for a label it cannot place.
+SS_TERRITORY = {
+    "us": "US", "ca": "CA",
+    "eu": "EU", "uk": "GB", "fr": "FR", "de": "DE", "sp": "ES", "it": "IT", "nl": "NL",
+    "se": "SE",
+    "jp": "JP", "kr": "KR", "asi": "AS", "tw": "TW", "cn": "CN",
+    "au": "AU", "br": "BR",
+    "wor": regions.UNIVERSAL, "ss": regions.UNIVERSAL,
 }
+# Ties in regions.rank (a US and a worldwide box are both a North American copy's own)
+# break in this order: a territory's own printing before the universal entries, and
+# their worldwide entry before their composite.
+_SS_ORDER = ("us", "eu", "uk", "jp", "asi", "kr", "au", "br", "wor", "ss",
+             "ca", "fr", "de", "sp", "it", "nl", "se", "tw", "cn")
 
-# Printings that belong to no single territory: a worldwide release, and their own
-# composite entry. These MATCH whatever you own — a region-free Switch card has one
-# printing and it is yours, so flagging it as a foreign box would be the lie.
-UNIVERSAL_REGIONS = ("wor", "ss")
 
-# Our platform names -> ScreenScraper system ids. Both the full names the sheet
-# sometimes uses and the shorthands it usually does, same as PLATFORM_DIR in
-# tools/resolve_covers.py.
+def region_prefs(release_region: str = "") -> tuple[str, ...]:
+    """ScreenScraper region codes, best first, for a copy with this sheet releaseRegion."""
+    return tuple(sorted(_SS_ORDER, key=lambda c: (regions.rank(SS_TERRITORY[c], release_region),
+                                                  _SS_ORDER.index(c))))
+
+
+# Our platform names -> ScreenScraper system ids. One row per sheet platform, keyed by
+# the sheet's own name (an ExcelPlatform value, see src/platforms.py); look a platform
+# up with system_id(), which folds any other spelling first. A key the sheet never
+# spells is a platform that is silently never asked about: "Neo Geo" sat here while
+# every Neo-Geo game was skipped. tools/tests/platform_keys.py rejects one.
 #
 # ScreenScraper is a RETRO database first: it is thin-to-empty above the PS4/Xbox One
 # generation, and a platform missing from this table is simply not asked about (the
 # resolver reports which ones it skipped, so the gaps are visible rather than silent).
 SYSTEME_ID = {
-    "Nintendo Entertainment System": 3, "NES": 3,
-    "Nintendo Family Computer Disk System": 106, "Famicom Disk System": 106,
-    "e-Reader": 119,
-    "Super Nintendo Entertainment System": 4, "SNES": 4,
-    "Nintendo 64": 14, "N64": 14,
-    "Nintendo GameCube": 13, "GameCube": 13,
-    "Nintendo Wii": 16, "Wii": 16,
-    "Nintendo Wii U": 18, "Wii U": 18,
-    "Nintendo Switch": 225, "Switch": 225,
-    "Nintendo Switch 2": 296, "Switch 2": 296,
-    "Nintendo Game Boy": 9, "Game Boy": 9,
-    "Nintendo Game Boy Color": 10, "Game Boy Color": 10,
-    "Nintendo Game Boy Advance": 12, "Game Boy Advance": 12,
-    "Nintendo DS": 15, "New Nintendo 3DS": 17, "Nintendo 3DS": 17,
-    "Nintendo Virtual Boy": 11, "Virtual Boy": 11,
+    "NES": 3, "Famicom Disk System": 106, "e-Reader": 119,
+    "SNES": 4, "Nintendo 64": 14, "Nintendo GameCube": 13,
+    "Nintendo Wii": 16, "Nintendo Wii U": 18,
+    "Nintendo Switch": 225, "Nintendo Switch 2": 296,
+    "Game Boy": 9, "Game Boy Color": 10, "Game Boy Advance": 12,
+    "Nintendo DS": 15, "Nintendo 3DS": 17, "New Nintendo 3DS": 17,
+    "Virtual Boy": 11,
     "PlayStation": 57, "PlayStation 2": 58, "PlayStation 3": 59, "PlayStation 4": 60,
-    "PlayStation 5": 284,
-    "PlayStation Portable": 61, "PSP": 61,
-    "PlayStation Vita": 62, "PS Vita": 62,
+    "PlayStation 5": 284, "PlayStation Portable": 61, "PlayStation Vita": 62,
     "Xbox": 32, "Xbox 360": 33, "Xbox One": 34,
-    "Sega Genesis": 1, "Genesis": 1,
-    "Sega Master System": 2, "Master System": 2,
-    "Sega Game Gear": 21, "Game Gear": 21,
-    "Sega Saturn": 22, "Saturn": 22,
-    "Sega Dreamcast": 23, "Dreamcast": 23,
-    "Sega CD": 20, "Sega 32X": 19,
+    "Sega Genesis": 1, "Sega Master System": 2, "Sega Game Gear": 21,
+    "Sega Saturn": 22, "Sega Dreamcast": 23, "Sega CD": 20, "Sega 32X": 19,
     "Atari 2600": 26, "Atari 5200": 40, "Atari 7800": 41,
-    "Atari Jaguar": 27, "Jaguar": 27, "Atari Lynx": 28, "Lynx": 28,
-    "3DO Interactive Multiplayer": 29, "3DO": 29,
-    "Neo Geo": 142, "Neo Geo Pocket": 25, "Neo Geo Pocket Color": 82,
+    "Atari Jaguar": 27, "Atari Lynx": 28,
+    "3DO": 29,
+    "Neo-Geo": 142, "Neo-Geo Pocket": 25, "Neo-Geo Pocket Color": 82,
     "TurboGrafx-16": 31, "ColecoVision": 48, "Intellivision": 115,
     "WonderSwan": 45, "WonderSwan Color": 46,
     "Philips CD-i": 133, "Vectrex": 102,
 }
+
+
+def system_id(platform: str | None) -> int | None:
+    """ScreenScraper's system id for a platform in any spelling, or None if not asked about."""
+    return SYSTEME_ID.get(platform_key(platform)) if platform else None
 
 
 class QuotaExceeded(RuntimeError):
@@ -324,16 +323,15 @@ def region_matches(region: str, release_region: str) -> bool:
 
     Drives the shelf card, which names the region on the badge — so saying "US" over a
     European box would be a worse lie than saying nothing. A worldwide printing counts
-    as yours (see UNIVERSAL_REGIONS); anything else has to be your territory's own.
+    as yours (regions.UNIVERSAL); anything else has to be your own market's (regions.own:
+    a Canadian box is a North American copy's, a UK or German one a European copy's).
 
     Kept separate from art_for so a stored manifest can be re-judged without re-fetching
     a single image — which is what saved a full re-crawl when this rule was wrong."""
     if not region:
         return False
-    if region in UNIVERSAL_REGIONS:
-        return True
-    want = REGION_PREF.get(release_region) or REGION_PREF[""]
-    return region == want[0]
+    territory = SS_TERRITORY.get(region)
+    return bool(territory) and regions.own(territory, release_region)
 
 
 def art_for(client: ScreenScraper, jeu: dict, release_region: str = "") -> dict:
@@ -355,7 +353,7 @@ def art_for(client: ScreenScraper, jeu: dict, release_region: str = "") -> dict:
     the next-best box beats a coloured rectangle, and unlike the front, a spine is not
     where you would notice."""
     medias = jeu.get("medias") or []
-    prefs = REGION_PREF.get(release_region, REGION_PREF[""])
+    prefs = region_prefs(release_region)
 
     fronts = {(m.get("region") or "").lower() for m in medias
               if (m.get("type") or "") in FACE_MEDIA["front"]}

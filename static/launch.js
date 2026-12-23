@@ -143,6 +143,8 @@ const ROMM_PLATFORM = {
   "Atari Lynx": "Lynx",
   "Neo-Geo Pocket": "Neo Geo Pocket",
   "Neo-Geo Pocket Color": "Neo Geo Pocket Color",
+  "Magnavox Odyssey 2": "Odyssey 2",
+  "Sega SG-1000": "SG-1000",
   "Arcade": "MAME",
   "PC": "MS-DOS",
 };

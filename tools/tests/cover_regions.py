@@ -182,5 +182,64 @@ class ToolsRankThroughRegionsTest(unittest.TestCase):
         self.assertEqual(asked_for("Asia"), ["none"])
 
 
+class ScreenScraperRegionsTest(unittest.TestCase):
+    """#109: ScreenScraper was the fifth table. Its codes now translate onto TERRITORY and
+    rank through regions.rank; "wor"/"ss" are regions.UNIVERSAL."""
+
+    @classmethod
+    def setUpClass(cls):
+        if importlib.util.find_spec("requests") is None:        # the workspace pod
+            sys.modules.setdefault("requests", types.SimpleNamespace(Session=object, get=None))
+        import screenscraper
+        cls.ss = screenscraper
+
+    def test_no_table_of_its_own(self):
+        self.assertFalse(hasattr(self.ss, "REGION_PREF"))
+        self.assertFalse(hasattr(self.ss, "UNIVERSAL_REGIONS"))
+
+    def test_every_code_translates(self):
+        for code, territory in self.ss.SS_TERRITORY.items():
+            self.assertTrue(territory == regions.UNIVERSAL or territory in regions.TERRITORY, code)
+        self.assertEqual(set(self.ss._SS_ORDER), set(self.ss.SS_TERRITORY))
+
+    def test_order(self):
+        prefs = self.ss.region_prefs
+        self.assertEqual(prefs("North America")[:5], ("us", "wor", "ss", "ca", "eu"))
+        self.assertEqual(prefs(""), prefs("North America"))
+        self.assertEqual(prefs("Europe")[:6], ("eu", "uk", "wor", "ss", "fr", "de"))
+        self.assertEqual(prefs("Japan")[:4], ("jp", "wor", "ss", "asi"))
+        self.assertEqual(prefs("Korea")[:3], ("kr", "wor", "ss"))
+        # A country-level sheet region buys from its market's shelf, not the US one.
+        self.assertEqual(prefs("Germany"), prefs("Europe"))
+        self.assertEqual(prefs("Taiwan"), prefs("Asia"))
+        self.assertEqual(prefs("Brazil")[0], "br")
+
+    def test_region_matches(self):
+        m = self.ss.region_matches
+        for region, sheet in (("us", "North America"), ("ca", "North America"), ("us", ""),
+                              ("wor", "Japan"), ("ss", "Europe"), ("uk", "Europe"),
+                              ("de", "Germany"), ("jp", "Japan"), ("cn", "Asia")):
+            self.assertTrue(m(region, sheet), (region, sheet))
+        for region, sheet in (("", "North America"), ("eu", "North America"),
+                              ("us", "Europe"), ("asi", "Japan"), ("jp", "Asia"),
+                              ("cus", "North America"), ("zh", "Asia")):
+            self.assertFalse(m(region, sheet), (region, sheet))
+
+    def test_stored_manifests_are_judged_by_this_rule(self):
+        # tools/resolve_screenscraper.py --rejudge keeps data/screenscraper.json in step.
+        import json
+        for path in (TOOLS.parent / "data" / "screenscraper.json",
+                     pathlib.Path("/app/data/screenscraper.json")):
+            if path.exists():
+                break
+        else:
+            self.skipTest("no data/screenscraper.json here")
+        games = json.loads(path.read_text())["games"]
+        stale = [k for k, art in games.items()
+                 if art.get("regionMatch") != self.ss.region_matches(art.get("region", ""),
+                                                                     k.rsplit("#", 1)[1])]
+        self.assertEqual(stale, [], "run tools/resolve_screenscraper.py --rejudge")
+
+
 if __name__ == "__main__":
     unittest.main()

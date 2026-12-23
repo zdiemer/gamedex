@@ -260,7 +260,8 @@ _SOURCE_GATE = {
     # Gated on platform, not on the appid: the appid isn't known until IGDB has
     # resolved, and gates run at queue time. The worker drops the ones that turn
     # out to have no appid.
-    "steamx": lambda m: m.get("platform") in ("PC", "Mac", "Linux"),
+    # The sheet's names (src/platforms.py): it says "Mac OS", and has no Linux platform.
+    "steamx": lambda m: m.get("platform") in ("PC", "Mac OS"),
     # Co-Optimus only covers modern consoles and PC — searching an SNES game there
     # is a request that can only ever come back empty.
     "cooptimus": lambda m: m.get("platform") in _COOP_PLATFORMS,
