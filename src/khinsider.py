@@ -39,6 +39,7 @@ from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
 from match_validator import MatchValidator
+import textnorm
 
 log = logging.getLogger("gamedex.khinsider")
 
@@ -63,22 +64,19 @@ _FURNITURE = re.compile(
     r"arranged\s+soundtrack|complete\s+soundtrack|full\s+soundtrack|soundtrack|"
     r"original\s+version|game\s+music|ost|osv|bgm|vocal\s+collection|"
     r"the\s+definitive\s+soundtrack)\b", re.I)
-_REGION_PAREN = re.compile(r"\((?:usa|us|eu|europe|jp|japan|pal|ntsc|world|disc\s*\d+)[^)]*\)", re.I)
+# The shared region tags, and a disc tag ("(Disc 2)"). Not manuals.py's short codes
+# u/j/en/fr/de: region codes match as prefixes, and as prefixes those would strip real album
+# subtitles ("(Deluxe Edition)", "(Encore)", "(Unused Tracks)") and loosen the exact-title
+# gate below.
+_REGION_PAREN = textnorm.region_paren(*textnorm.REGION_CODES, textnorm.DISC)
 
 
 def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(s or "")).strip()
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
-
-
 def _strip_furniture(name: str) -> str:
-    s = _REGION_PAREN.sub(" ", name or "")
-    s = _FURNITURE.sub(" ", s)
-    s = re.sub(r"\(\s*\)", " ", s)
-    return re.sub(r"\s+", " ", s).strip(" -–—:_")
+    return textnorm.strip_furniture(name, _FURNITURE, _REGION_PAREN)
 
 
 class KhinsiderClient:
@@ -145,7 +143,7 @@ class KhinsiderClient:
             return None
 
         want_plat = (platform or "").lower()
-        want = _norm(title)
+        want = textnorm.alnum(title)
         matched = []
         for c in cands:
             years = [int(c["year"])] if re.fullmatch(r"\d{4}", c["year"] or "") else []
@@ -165,7 +163,7 @@ class KhinsiderClient:
             # A title that ADDS words past the game's name ("Undertale Yellow", "... Halloween
             # Hack") is a different work and is dropped. When nothing clears this, we show no
             # soundtrack rather than the wrong one; the admin can still paste the right album.
-            nstrip = _norm(stripped)
+            nstrip = textnorm.alnum(stripped)
             if not (nstrip and want.startswith(nstrip)):
                 continue
             exact = nstrip == want

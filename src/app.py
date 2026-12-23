@@ -61,6 +61,7 @@ import gamerankings as gr_mod
 import og as og_mod
 import screenscraper as screenscraper_mod
 import shelf as shelf_mod
+import textnorm
 import translations as translations_mod
 
 from arcadedb import ArcadeDbClient
@@ -1392,8 +1393,7 @@ def api_picross_guess(body: PicrossGuess):
     puz = _picross_round(body.date)
     if not puz:
         return {"ok": False}
-    norm = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
-    correct = norm(body.title) == norm(puz["game"]["title"])
+    correct = textnorm.alnum(body.title) == textnorm.alnum(puz["game"]["title"])
     return {"ok": True, "correct": correct, "game": puz["game"] if correct else None}
 
 
@@ -1486,8 +1486,8 @@ def api_dexle_guess(body: DexleGuess):
     if not puz:
         return {"ok": False}
     n = max(0, min(int(body.n), dexle_mod.MAX_GUESSES - 1))
-    norm = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
-    correct = body.title is not None and norm(body.title) in set(puz["accept"])
+    # The "alnum" level, because that is what dexle.py built the cached accept list with.
+    correct = body.title is not None and textnorm.alnum(body.title) in set(puz["accept"])
     done = correct or n + 1 >= dexle_mod.MAX_GUESSES
     out = {"ok": True, "correct": correct, "done": done}
     if done:

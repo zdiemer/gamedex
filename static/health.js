@@ -33,20 +33,17 @@ const hzEarlyAccess = (r) =>
    Cancelled and Rumored never shipped, so they belong here. See _STATUS in src/igdb.py. */
 const HZ_UNRELEASED = new Set(["Early Access", "Alpha", "Beta", "Cancelled", "Rumored"]);
 
-// Same normalisation the matcher uses, far enough to spot near-duplicates.
-const hzNorm = (s) => String(s || "").toLowerCase()
-  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-  .replace(/[^a-z0-9]/g, "");
+// Titles compared as bare letters and digits, accents folded (textnorm.js).
+const hzNorm = (s) => normName(s);
 
-/* A title reduced to what a typo would actually change. Roman numerals become
-   digits, "&" becomes "and", accents are stripped, and everything that isn't a
-   letter or a digit goes — so only a real letter-level difference survives. */
-const _ROMAN = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7",
-                 viii: "8", ix: "9", x: "10", xi: "11", xii: "12", xiii: "13" };
+/* A title reduced to what a typo would actually change. Accents are stripped, roman
+   numerals become digits (textnorm.js's rule, the same one search uses), "&" becomes
+   "and", and everything that isn't a letter or a digit goes, so only a real
+   letter-level difference survives. Health's own key, not a shared level: it drops
+   bracketed editions and leading articles because those are cataloguing differences
+   between the sheet and IGDB, not misspellings. */
 function hzTitleKey(t) {
-  return String(t || "")
-    .toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  return foldAccents(t)
     // Editions and tags in brackets are a different EDITION, not a different
     // spelling: "Resident Evil 4" vs "Resident Evil 4 [VR]".
     .replace(/[[(][^\])]*[\])]/g, " ")
@@ -58,7 +55,8 @@ function hzTitleKey(t) {
     .split(/\s+/)
     .map((w) => {
       const bare = w.replace(/[^a-z0-9]/g, "");
-      return _ROMAN[bare] || bare;
+      const n = numeralValue(bare);
+      return n != null ? String(n) : bare;
     })
     .join("")
     .replace(/[^a-z0-9]/g, "");
@@ -67,8 +65,9 @@ function hzTitleKey(t) {
 /* Collapse the ways the SAME Japanese title gets romanised, so a spelling difference
    that's really just Hepburn drift isn't mistaken for a typo. Long vowels are the big
    one — "Toukiden" vs "Tokiden", "Yuusha" vs "Yusha" — plus sokuon doubles and を.
-   Applied to both sides before the edit-distance check; if the two collapse to the
-   same string, it was never a misspelling. */
+   Applied to both hzTitleKey outputs before the edit-distance check; if the two collapse
+   to the same string, it was never a misspelling. Deliberately lossy, which is why it is
+   not a textnorm.js level: anywhere but this one question it would merge different words. */
 const hzRomaji = (s) => String(s || "")
   .replace(/ou/g, "o").replace(/wo/g, "o")
   .replace(/(.)\1+/g, "$1");            // oo/uu/aa/ii long vowels + kk/tt/pp/ss sokuon

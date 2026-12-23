@@ -9,6 +9,7 @@ const context = {
   ENRICH_ENABLED: false, ENRICH: {},
 };
 vm.createContext(context);
+vm.runInContext(readAppSource('static/textnorm.js', 'utf8'), context);   // foldText, numeralAlt's rule
 vm.runInContext(readAppSource('static/filters.js', 'utf8'), context);
 const run = (code) => vm.runInContext(code, context);
 const cols = ['title'];

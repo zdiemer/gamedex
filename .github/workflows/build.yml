@@ -98,3 +98,11 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools:/tools:ro"
           gamedex-ci /tools/tests/cover_regions.py
+      - name: Title normalisation level tests
+        # All of tools/ is mounted: the test also loads tools/gamerankings.py and
+        # tools/nas_index.py, which normalise with the same levels.
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools:/tools:ro"
+          gamedex-ci /tools/tests/text_normalization.py

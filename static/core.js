@@ -187,7 +187,4 @@ async function shareDailyResult(name, text) {
    entry (and is consumed), Enter with nothing highlighted falls through to the
    caller's own submit handler. The list is absolutely positioned inside a wrapper
    around the input, so it cannot disconnect from it. */
-function acFold(s) {
-  return String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ").trim();
-}
+function acFold(s) { return normWords(s); }   // textnorm.js's WORDS level

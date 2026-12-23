@@ -5,13 +5,12 @@ It has a suite of validation functions for matching titles, platforms, and
 release years.
 """
 
-import html
 import re
 from typing import Dict, List, Optional
-from unidecode import unidecode
 
 import edit_distance
-import roman
+
+import textnorm
 
 from excel_game import ExcelGame, ExcelPlatform
 from constants import PLATFORM_NAMES
@@ -240,90 +239,33 @@ class MatchValidator:
         return False
 
     def romanize(self, string: str) -> str:
-        """Romanizes a string by replacing certain special characters with Latin.
+        """Spells the Japanese long vowels ō and ū out ("Kōryū" -> "Kouryuu").
 
-        This method takes certain commonly occuring characters found in Japanese
-        game titles and replaces them with a Latin string.
-
-        Args:
-            string: The string to Romanize
-
-        Returns:
-            A Romanized string
+        Only ō and ū: the other macrons are left for unidecode to flatten. This is the
+        "match" level's step from textnorm, where the full table lives.
         """
-        return (
-            string.replace("ō", "ou")
-            .replace("ū", "uu")
-            .replace("Ō", "Ou")
-            .replace("Ū", "Uu")
-        )
+        return textnorm.expand_long_vowels(string, vowels="ou")
 
     def roman_numeralize(self, string: str, _max: int = 20) -> str:
-        """Converts Roman numeral parts to real numbers.
+        """Turns whitespace tokens that are Roman numerals worth <= _max into numbers.
 
-        This method takes in a string and converts any of its whitespace
-        split parts into real numbers instead of Roman numerals.
-
-        Args:
-            string: The string to Roman numeralize
-
-        Returns:
-            A Roman numeralized string
+        textnorm.roman_numeralize: the "match" level's numeral rule (its docstring says
+        how that relates to the browser's).
         """
-
-        def try_roman_numeralize(_str: str) -> str:
-            try:
-                _filter_str = "".join(filter(str.isalnum, _str))
-                _num = roman.fromRoman(_filter_str.upper())
-                if _num > _max:
-                    return _str
-                return str(_num)
-            except roman.InvalidRomanNumeralError:
-                return _str
-
-        return " ".join([try_roman_numeralize(_str) for _str in string.split()])
+        return textnorm.roman_numeralize(string, _max)
 
     def normalize(self, string: str) -> str:
-        """Normalizes a string with many normalization methods.
+        """The match key of a title: textnorm's "match" level, memoised.
 
-        This method transforms a string in a number of ways to do a
-        normalized comparison. It strips trademark and copyright symbols,
-        Romanizes the string, unescapes HTML, removes trailing dates (e.g. (2004)),
-        lowercases the string, replaces ampersand with "and," normalizes Unicode,
-        strips non-alphanumeric characters, and converts Roman numerals to real numbers.
-
-        Args:
-            string: The string to normalize
-
-        Returns:
-            A normalized string
+        Strips trademark and copyright symbols, spells long vowels out, folds Roman
+        numerals, unescapes HTML, casefolds, replaces "&" with "and", removes a trailing
+        tag like "(2004)", transliterates to ASCII and keeps letters and digits. The key
+        is stored everywhere a row is (see textnorm), so it must not change.
         """
         string = str(string)
         if string in self.__cached_normalization:
             return self.__cached_normalization[string]
-        normalized = "".join(
-            filter(
-                str.isalnum,
-                unidecode(
-                    re.sub(
-                        r"( (\(|\[)[^\(\)\[\]]+(\)|\]))$",
-                        "",
-                        html.unescape(
-                            self.roman_numeralize(
-                                self.romanize(
-                                    string.replace("™", "")
-                                    .replace("®", "")
-                                    .replace("©", "")
-                                )
-                            )
-                        )
-                        .casefold()
-                        .replace("&", "and"),
-                    ),
-                ).strip(),
-            )
-        )
-
+        normalized = textnorm.match_key(string)
         self.__cached_normalization[string] = normalized
         return normalized
 

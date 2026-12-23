@@ -22,12 +22,12 @@ import io
 import json
 import logging
 import pathlib
-import re
 import time
 import xml.etree.ElementTree as ET
 import zipfile
 
 import regions
+import textnorm
 from constants import BOT_UA
 
 log = logging.getLogger("gamedex.gametdb")
@@ -79,9 +79,7 @@ FOLDER_REGION = {"US": "US", "EN": "EU", "JA": "JP", "KO": "KR", "ZH": "TW"}
 def title_key(s: str) -> str:
     """Match keys. Aggressive on purpose — GameTDB titles carry subtitle punctuation and
     trademark noise that our sheet doesn't. Shared with tools/gametdb_covers.py."""
-    s = (s or "").lower()
-    s = re.sub(r"\b(the|a|an)\b", " ", s)
-    return re.sub(r"[^a-z0-9]", "", s)
+    return textnorm.no_articles(s)
 
 
 class GameTdbClient:
