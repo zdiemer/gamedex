@@ -29,14 +29,14 @@ function _renderSearchResults(q) {
   const host = $("#searchpage");
   if ((GLOBAL_SEARCH.q || "").trim() !== q) return;   // superseded by a newer keystroke
   const terms = foldText(q).split(/\s+/).filter(Boolean);
-  const orderHits = searchSheetRows("onOrder", terms);
+  const { lists: [gameHits, orderHits], fuzzy } = searchRowsGated(searchSheetSources(["games", "onOrder"]), terms);
   const orderSet = new Set(orderHits);
 
   // Combine editions/ports exactly the way the listings do — one card per game, merged by
   // CANONICAL IGDB id (so Borderlands 2 on PC + Xbox 360 is a single "2 platforms" card that opens
   // the combined collection drawer, not two rows). On-order copies join the same game. This is the
   // same groupByGame the grid uses with combine on, so search and the listing agree.
-  const grouped = groupByGame([...searchSheetRows("games", terms), ...orderHits]);
+  const grouped = groupByGame([...gameHits, ...orderHits]);
 
   const results = grouped.map((row) => {
     const members = row._members || [row];
@@ -54,7 +54,7 @@ function _renderSearchResults(q) {
       sheet: (lib.length || members.length > 1) ? "games" : "onOrder",
       // Field-weighted relevance: a title hit beats a developer/genre hit, exact beats substring.
       // This is what lifts "Haze" above the "Hazelight" games and surfaces the game named "X".
-      score: searchScore(row, terms),
+      score: searchScore(row, terms, fuzzy),
     };
   });
   // RELEVANCE first — the whole point is that the game you actually typed rises to the top. Then
