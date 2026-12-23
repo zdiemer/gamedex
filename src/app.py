@@ -21,12 +21,15 @@ import hashlib
 import json
 import logging
 import os
+import html as html_lib
 import re
 import time
 import threading
 import zlib
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
@@ -2076,7 +2079,7 @@ _index_cache = {"key": None, "html": None}
 
 @app.get("/")
 @app.get("/index.html")
-def index_html():
+def index_html(game: str | None = None, gs: str | None = None):
     raw = (STATIC_DIR / "index.html").read_bytes()
     snap = store.snapshot()
     counts = (snap.get("meta") or {}).get("counts") or {}
@@ -2089,8 +2092,127 @@ def index_html():
             html = re.sub(rb"[\d,]+ completed", f"{c:,} completed".encode(), html)
             _index_cache.update(key=key, html=html)
         raw = _index_cache["html"]
+    if game:
+        try:
+            raw = _game_meta(raw, game, gs, snap)
+        except Exception:
+            log.exception("og: game meta for %r failed, serving the site card", game)
     return Response(content=raw, media_type="text/html",
                     headers={"Cache-Control": "no-cache"})
+
+
+# ---- a shared game's link preview (#56) ------------------------------------
+# A deep link (/?game=<matchkey>&gs=<sheet>, static/app.js) is a whole-app URL, so a
+# crawler fetching it got the site card. The shell is still the same file: only the
+# preview tags are rewritten, to the game's title, a line about it, and its own card
+# (/og/game.jpg, og.render_game_og). Not SSR: the app ignores these tags, and app users
+# get the service worker's copy of the shell anyway.
+_OG_SHEETS = ("games", "completed", "onOrder")       # the sheets a deep link opens on
+
+
+def _og_row(snap: dict, mk: str, gs: str | None):
+    """The row a deep link opens, the way findRowByKey (static/app.js) picks it: the
+    hinted sheet first, then the rest in order. (row, sheet) or (None, None)."""
+    order = sorted(_OG_SHEETS, key=lambda s: s != gs)
+    data = snap.get("data") or {}
+    for sheet in order:
+        for r in (data.get(sheet) or {}).get("rows") or []:
+            if r.get("_k") == mk:
+                return r, sheet
+    return None, None
+
+
+def _og_card(mk: str, gs: str | None, snap: dict | None = None):
+    """Everything one game's card is drawn from, plus a version that changes when any of
+    it does (so an unfurler's cached image is replaced, not reused). None if no such game."""
+    snap = snap or store.snapshot()
+    row, sheet = _og_row(snap, mk, gs)
+    if row is None:
+        return None
+    facts = og_mod.game_facts(row, sheet)
+    up = SHELF.uploaded_covers().get(mk)
+    light = {}
+    if not up and enricher:
+        light = enricher.get_light([mk])[0].get(mk) or {}
+    cover = f"upload:{up['v']}" if up else og_mod.game_cover_url(light)
+    ver = hashlib.sha1(repr((sorted(facts.items()), cover)).encode()).hexdigest()[:10]
+    return {"facts": facts, "sheet": sheet, "cover": cover, "ver": ver}
+
+
+def _site_url(html: bytes) -> str:
+    m = re.search(rb'<meta property="og:url" content="([^"]+)"', html)
+    return m.group(1).decode() if m else "/"
+
+
+def _set_meta(html: bytes, attr: str, name: str, value: str) -> bytes:
+    pat = re.compile(rb'(<meta ' + attr.encode() + rb'="' + re.escape(name.encode())
+                     + rb'" content=")[^"]*(")')
+    val = html_lib.escape(value, quote=True).encode()
+    return pat.sub(lambda m: m.group(1) + val + m.group(2), html, count=1)
+
+
+def _game_meta(html: bytes, mk: str, gs: str | None, snap: dict) -> bytes:
+    card = _og_card(mk, gs, snap)
+    if card is None:
+        return html
+    f, sheet = card["facts"], card["sheet"]
+    site = _site_url(html)
+    hint = f"&gs={quote(sheet)}" if sheet != "games" else ""
+    url = f"{site}?game={quote(mk, safe='')}{hint}"
+    image = f"{site}og/game.jpg?k={quote(mk, safe='')}&gs={quote(sheet)}&v={card['ver']}"
+    games = len(((snap.get("data") or {}).get("games") or {}).get("rows") or [])
+    about = " · ".join(x for x in (f["line"], f["by"]) if x)
+    desc = " ".join(x for x in (
+        f"{about}." if about else "", f"{f['status']}.",
+        f"One of {games:,} games cataloged on Gamedex." if games else "") if x)
+    for attr, name, value in (
+            ("name", "description", desc),
+            ("property", "og:title", f["title"]),
+            ("property", "og:description", desc),
+            ("property", "og:url", url),
+            ("property", "og:image", image),
+            ("property", "og:image:alt", f"{f['title']}: {about}" if about else f["title"]),
+            ("name", "twitter:title", f["title"]),
+            ("name", "twitter:description", desc),
+            ("name", "twitter:image", image)):
+        html = _set_meta(html, attr, name, value)
+    return html
+
+
+_game_og_cache: OrderedDict = OrderedDict()
+_GAME_OG_KEEP = 64
+_game_og_lock = threading.Lock()
+
+
+@app.get("/og/game.jpg")
+def og_game_jpg(k: str, gs: str | None = None):
+    """One game's share card. The `v` the tags add is for unfurlers' caches only: the
+    card is always drawn from the current row. Kept in memory for the last 64 games."""
+    card = _og_card(k, gs)
+    if card is None:
+        raise HTTPException(status_code=404, detail="no such game")
+    key = (k, card["sheet"], card["ver"])
+    with _game_og_lock:
+        jpg = _game_og_cache.get(key)
+        if jpg is not None:
+            _game_og_cache.move_to_end(key)
+    if jpg is None:
+        try:
+            if card["cover"] and card["cover"].startswith("upload:"):
+                cover = SHELF.upload_front(k)
+            else:
+                cover = og_mod._cover_bytes(card["cover"], IMG_CACHE) if card["cover"] else None
+            host = urlsplit(_site_url((STATIC_DIR / "index.html").read_bytes())).netloc
+            jpg = og_mod.render_game_og(card["facts"], cover, host)
+        except Exception:
+            log.exception("og: game card for %r failed, serving the site card", k)
+            return og_png()
+        with _game_og_lock:
+            _game_og_cache[key] = jpg
+            while len(_game_og_cache) > _GAME_OG_KEEP:
+                _game_og_cache.popitem(last=False)
+    return Response(content=jpg, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 # The social card itself, drawn live (src/og.py): same URL the meta tags have
