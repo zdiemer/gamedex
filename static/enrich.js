@@ -126,6 +126,14 @@ const ENRICH_REQUESTED = new Set();
 const UPLOADS = {};                // matchKey -> {url, v} : hand-uploaded box art
 const GR = {};                     // matchKey -> {score, n, url} : GameRankings archive
 let enrichTimer = null;
+// The most keys one POST api/enrichment may carry (ENRICH_BATCH_MAX in app.py). Larger sets go
+// in chunks. The pager tops out at 500, but ?ps= in the URL doesn't.
+const ENRICH_BATCH_MAX = 500;
+// Games the server said are still resolving, from every batch, polled together on one timer.
+// Polls that resolve nothing back off (2.5 s up to a minute): signed out, a page no longer
+// pushes its games up the crawl queue (#123), so they wait for the background backfill.
+const ENRICH_PENDING = new Set();
+let enrichIdle = 0;
 let drawerRow = null;              // row currently shown in the drawer (for sheet fallback)
 
 // Games we looked up and found NOTHING for. They are absent from ENRICH exactly
@@ -164,10 +172,23 @@ function maybeEnrich(rows) {
   if (!ENRICH_ENABLED) return;
   const need = [...new Set(rows.map((r) => r._k).filter(Boolean))]
     .filter((k) => (!(k in ENRICH) || ENRICH[k]._cov) && !ENRICH_REQUESTED.has(k));
-  if (need.length) postEnrich(need);
+  for (let i = 0; i < need.length; i += ENRICH_BATCH_MAX) postEnrich(need.slice(i, i + ENRICH_BATCH_MAX));
 }
 
-async function postEnrich(keys) {
+// One timer for every batch's pending games. `progress`: the last poll resolved something, or
+// a new batch arrived (games just put on screen deserve a quick first look).
+function scheduleEnrichPoll(progress) {
+  enrichIdle = progress ? 0 : enrichIdle + 1;
+  clearTimeout(enrichTimer);
+  if (!ENRICH_PENDING.size) return;
+  enrichTimer = setTimeout(() => {
+    const keys = [...ENRICH_PENDING].slice(0, ENRICH_BATCH_MAX);
+    keys.forEach((k) => ENRICH_PENDING.delete(k));
+    postEnrich(keys, true);
+  }, Math.min(2500 * 1.6 ** enrichIdle, 60000));
+}
+
+async function postEnrich(keys, poll = false) {
   keys.forEach((k) => ENRICH_REQUESTED.add(k));
   try {
     const j = await fetchJSON("api/enrichment", { json: { keys } });
@@ -207,11 +228,14 @@ async function postEnrich(keys) {
                && Object.keys(j.items || {}).some(planShowsKey)) planEnrichLanded();
     }
     if (ENRICH_BATCH_DONE) { const done = ENRICH_BATCH_DONE; ENRICH_BATCH_DONE = null; done(); }
-    if (j.pending && j.pending.length) {                    // still resolving — poll
-      clearTimeout(enrichTimer);
-      enrichTimer = setTimeout(() => postEnrich(j.pending), 2500);
-    }
-  } catch (_) { /* transient */ }
+    const pending = j.pending || [];
+    pending.forEach((k) => ENRICH_PENDING.add(k));           // still resolving: poll
+    if (ENRICH_PENDING.size) scheduleEnrichPoll(!poll || pending.length < keys.length);
+  } catch (_) {
+    // Transient (offline, a deploy): ask about these again on the next, slower poll.
+    keys.forEach((k) => ENRICH_PENDING.add(k));
+    scheduleEnrichPoll(false);
+  }
 }
 
 function updateEnrichStatus(stats) {

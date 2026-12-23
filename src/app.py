@@ -29,6 +29,7 @@ import zlib
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -37,7 +38,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from component_catalog import catalogue_script
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 import accounts as accounts_mod
 import assetcache as assetcache_mod
@@ -1743,15 +1744,29 @@ def data(request: Request):
                                  "ETag": etag, "Cache-Control": "no-cache"})
 
 
+# The most keys one /api/enrichment call may carry. The pager's biggest page is 500 and the
+# client sends larger sets in chunks of this size (postEnrich, static/enrich.js).
+ENRICH_BATCH_MAX = 500
+
+
 class KeyBatch(BaseModel):
-    keys: list[str]
+    keys: list[Annotated[str, StringConstraints(max_length=300)]] = Field(max_length=ENRICH_BATCH_MAX)
 
 
 @app.post("/api/enrichment")
-def enrichment_batch(batch: KeyBatch):
+def enrichment_batch(batch: KeyBatch, user: dict | None = Depends(current_user)):
+    """Per-game detail for the games on screen.
+
+    Reading is public: the public app shows these games too. Queueing is not (red-team G2,
+    #123). enricher.request() moves keys to the FRONT of every source's crawl and gives
+    parked keys another go against the external APIs, so an anonymous caller looping on
+    it could reorder the owner's crawl and spend the shared rate limit on retries. Signed
+    out, a game nobody has looked up yet waits for the background backfill, which queues
+    every library key anyway."""
     if not enricher:
         return {"enabled": False, "items": {}, "pending": []}
-    enricher.request(batch.keys)               # queue the on-screen ones first
+    if user is not None:
+        enricher.request(batch.keys)           # queue the on-screen ones first
     items, pending = enricher.get_light(batch.keys)
     return {"enabled": True, "items": items, "pending": pending, "stats": enricher.stats()}
 
