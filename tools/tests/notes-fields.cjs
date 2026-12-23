@@ -53,6 +53,7 @@ const ctx = vm.createContext({
   document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] },
   fetch: async () => ({ ok: true, json: async () => reply }),
   showToast() {}, escapeHtml: (s) => String(s),
+  rowFacetForget() {},                 // launch.js's facet memo; nothing to forget here
   DATA: { sheets: { games: { rows: [] } } },
 });
 vm.runInContext(coreFetch(), ctx);

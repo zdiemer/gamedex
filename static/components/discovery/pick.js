@@ -180,7 +180,7 @@ function pickPopHtml(path) {
   const field = pickFieldByKey(node.key);
   if (pickPop.mode === "field") {
     const q = pickPop.q.toLowerCase();
-    const hits = pickFields().filter((f) => !q || f.label.toLowerCase().includes(q));
+    const hits = pkbFields().filter((f) => !q || f.label.toLowerCase().includes(q));
     /* Groups keep their hand-written order (PICK_GROUP_ORDER is a rough "how likely are
        you to reach for this"), but WITHIN a group the fields were in catalogue order —
        whatever sequence the sheet's columns, then IGDB's, then the computed ones happened

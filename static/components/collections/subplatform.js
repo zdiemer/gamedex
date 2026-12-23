@@ -113,7 +113,10 @@ function spPartHtml(p, j, n, ed) {
         aria-label="If the cell is blank, use">`;
   } else if (p.t === "if") {
     const w = p.when || { f: "", v: [], n: 0 };
-    const fields = pickFields().map((f) => ({ key: f.key, label: f.label }))
+    // The fields a builder offers by default (pickFields is the whole registry, retired
+    // and context-only fields included).
+    const fields = pickFields().filter((f) => !f.retired && !PICK_SKIP_FIELDS.has(f.key))
+      .map((f) => ({ key: f.key, label: f.label }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
     const vals = spFieldValuesCached(ed, w.f);
     body = `<span class="spx-kind">Text</span>

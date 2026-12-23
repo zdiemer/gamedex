@@ -67,16 +67,43 @@ const chToday = () => {
   return _chTodayISO;
 };
 
-// ExcelFilter's unplayed-candidate pool: not low priority, playable, playable
-// in a language I read, unplayed, and actually out.
+/* ExcelFilter's unplayed-candidate pool, as a criteria tree: the games a challenge offers
+   you to clear a bucket with. It used to be a predicate the builder couldn't see, which is
+   why a challenge could only inherit it. As a tree, a custom challenge starts from it and
+   widens or narrows it (def.pool), and "pick me one" hands its real conditions to Pick.
+
+     1. not completed
+     2. priority is any of Must Play, Will Play, Want to Play, Might Play. A game with NO
+        priority set matches none of those, so it is not a candidate: the old test was
+        priorityRank > 1, and a blank ranks 0. That was implicit; the tree says it.
+     3. Playable is Yes
+     4. not (English is None and the sheet's genre is a text-heavy one): an untranslated
+        game in a genre you have to read isn't really playable, whatever Playable says
+     5. released: a release date on or before today
+
+   A function, not a constant: the builder edits the tree it is handed in place, so every
+   caller gets its own copy. */
+const CH_CANDIDATE_PRIORITIES = ["Must Play", "Will Play", "Want to Play", "Might Play"];
+function chCandidateTree() {
+  const not = (n) => ({ ...n, not: true });
+  return pickGroup("and", [
+    not(pickCond("completed", ["true"])),
+    pickCond("priority", [...CH_CANDIDATE_PRIORITIES]),
+    pickCond("playable", ["Yes"]),
+    not(pickGroup("and", [pickCond("english", ["None"]), pickCond("__pk_sheetgenre", [...CH_TEXT_GENRES])])),
+    pickCond("__pk_released", ["Released"]),
+  ]);
+}
+
+/* The default tree, compiled. Kept as a function of a row because Home, Groups and the
+   retired "Challenge candidate" field all ask it one game at a time. Recompiled only when
+   the field registry is rebuilt (a reload, or the last enrichment source landing): the
+   compiled tree closes over those field objects. */
+let _chCand = null, _chCandFields = null;
 function isCandidate(r) {
-  if (r.completed) return false;
-  // Priority is a label now ("Might Play"), so Number() would be NaN and this
-  // would reject every game in the library.
-  if (!(priorityRank(r.priority) > 1)) return false;
-  if (r.playable !== "Yes") return false;
-  if (r.english === "None" && CH_TEXT_GENRES.has(r.genre)) return false;
-  return !!r.releaseDate && r.releaseDate <= chToday();
+  const fields = pickFields();
+  if (_chCandFields !== fields) { _chCandFields = fields; _chCand = compilePick(chCandidateTree()); }
+  return _chCand(r);
 }
 
 // ---- Notes-derived fields ------------------------------------------------
@@ -167,6 +194,7 @@ function chTopDevelopers() {
 const chReset = () => {
   _chTopDevs = null; _chPct = null; _chHist = null;
   _chComputed = new WeakMap();      // the computed results ride on those caches
+  _chPoolRows = new Map();          // and the candidate pools they were computed from
   _chClearCount = new WeakMap();    // and the per-row "what would this clear" count on them
   _chGroupCols.clear();             // its columns close over field objects these caches rebuild
 };
@@ -193,7 +221,8 @@ const CH_FRANCHISE_CONTENDERS = new Set([
 // ---- the challenges ------------------------------------------------------
 // group:   game -> bucket key (null = not in this challenge)
 // domain:  which games the challenge is about at all (default: everything)
-// pool:    which games count as "still to do" (default: unplayed candidates)
+// pool:    a criteria tree, () => tree: which games count as "still to do" (default:
+//          chCandidateTree, the unplayed candidates). A custom challenge stores its own.
 // clear:   which completions can clear a bucket (default: same as domain)
 // keySort: how to order buckets in the detail view (default: alphabetical)
 const CHALLENGES = [
@@ -314,7 +343,11 @@ const CHALLENGES = [
   {
     id: "unplayable", icon: "i-alert", name: "One Per Platform (Unplayable)",
     blurb: "The stubborn half of the platform challenge. One game per platform from the ones marked unplayable (no dump, no hardware, no way in).",
-    pool: (r) => r.playable !== "Yes" && !r.completed,
+    // Unfinished, and Playable is anything but Yes (No, Unknown or blank).
+    pool: () => pickGroup("and", [
+      { ...pickCond("completed", ["true"]), not: true },
+      { ...pickCond("playable", ["Yes"]), not: true },
+    ]),
     clear: () => true,
     universe: (r) => r.playable !== "Yes",   // only platforms that HAVE unplayable games
     groupBy: "__g_subplatform",
@@ -492,10 +525,35 @@ function chReplay(c, groupsOf, universeKeys, poolKeys) {
 let _chComputed = new WeakMap();
 let _chComputedEpoch = -1, _chComputedDay = null;
 
+/* A challenge's candidate pool as a tree: its own (a custom challenge's def.pool, or a
+   built-in's pool), else the default. */
+function chPoolTree(c) {
+  if (c.custom && c.custom.pool) return pickDecode(c.custom.pool);
+  return c.pool ? c.pool() : chCandidateTree();
+}
+
+/* The pool's rows, in sheet order, shared by every challenge with the same pool. All the
+   built-ins but One Per Platform (Unplayable) use the default, so it is evaluated once per
+   library rather than once per challenge. Keyed on the packed tree; dropped with the computed results
+   (same epoch and day check, and chReset). */
+let _chPoolRows = new Map();
+function chPoolRows(c) {
+  const tree = chPoolTree(c);
+  const sig = pickEncode(tree);
+  let rows = _chPoolRows.get(sig);
+  if (!rows) {
+    if (_chPoolRows.size > 50) _chPoolRows.clear();   // editor drafts, one per edit
+    rows = chRows().filter(compilePick(tree));
+    _chPoolRows.set(sig, rows);
+  }
+  return rows;
+}
+
 function computeChallenge(c) {
   const today = chToday();
   if (_chComputedEpoch !== _enrichEpoch || _chComputedDay !== today) {
     _chComputedEpoch = _enrichEpoch; _chComputedDay = today; _chComputed = new WeakMap();
+    _chPoolRows = new Map();
   }
   const hit = _chComputed.get(c);
   if (hit) return hit;
@@ -508,7 +566,6 @@ function _computeChallenge(c) {
   const rows = chRows();
   const domain = c.domain || (() => true);
   const clear = c.clear || domain;
-  const pool = c.pool || isCandidate;
   const universe = c.universe || clear;
   const groupsOf = chGroupsOf(c);
 
@@ -540,8 +597,8 @@ function _computeChallenge(c) {
 
   // Every bucket still holding an unplayed candidate, and the candidates in it.
   const candidates = new Map();  // key -> candidate rows, best-rated first
-  for (const r of rows) {
-    if (!domain(r) || !pool(r)) continue;
+  for (const r of chPoolRows(c)) {
+    if (!domain(r)) continue;
     for (const k of groupsOf(r)) {
       if (!candidates.has(k)) candidates.set(k, []);
       candidates.get(k).push(r);
@@ -647,26 +704,43 @@ const CH_CANDIDATES_SHOWN = 5;
    promoting the groupers. The bucket key IS a value of the challenge's groupBy column, so
    pinning that column to it reproduces the bucket exactly rather than approximately.
 
-   The candidate criterion comes along for the ride, because Pick's pool is deliberately
-   wider than a challenge's: it doesn't care about priority or release date the way
-   isCandidate does. Without it the roll can hand back a game that wouldn't actually clear
-   anything.
+   The challenge's candidate pool comes along, because Pick's pool is deliberately wider:
+   it doesn't care about priority or release date the way the candidate pool does. Without
+   it the roll could hand back a game that wouldn't actually clear anything. The pool's
+   conditions travel as themselves (priority, the language rule, released), minus the ones
+   Pick's own pool already guarantees (not completed, Playable is Yes), so the chips say
+   what the roll is drawn from.
 
    null when the challenge can't be expressed: a bespoke grouper (One Per Fan Translation),
    or a pool Pick can't reach at all (One Per Platform (Unplayable) is by definition games
    Pick considers unplayable). Better no link than a link that lies. */
+function chPickPoolKids(c) {
+  const t = chPoolTree(c);
+  const tops = t.op === "and" && !t.not ? t.kids : [t];
+  const out = [];
+  for (const k of tops) {
+    const settled = pickPoolSettles(k);
+    if (settled === false) return null;      // no game Pick offers could be a candidate
+    if (settled === null) out.push(k);       // true: Pick's pool already says it
+  }
+  return out;
+}
+
 function chPickCriteria(c, key) {
   /* pickBy covers the challenges whose BUCKETS are a filtered subset — One Per Top
      Developer groups by the top fifty, so it can't just group by the developer column
      without inventing four thousand more buckets. Pinning that column to one bucket key
      is still exact, though: every game credited to that studio is the bucket. */
   const field = c.pickBy || c.groupBy;
-  if (!field || c.pool || !pickFieldByKey(field)) return null;
+  if (!field || !pickFieldByKey(field)) return null;
+  const pool = chPickPoolKids(c);
+  if (!pool) return null;
   const kids = [
-    pickCond("__pk_candidate", ["Yes"]),
     // One bucket, or several: a criterion's values are already "any of", so every bucket
-    // left on the list is the same tree with a longer value list.
+    // left on the list is the same tree with a longer value list. First, because it is
+    // what you asked for.
     pickCond(field, [].concat(key).map(String)),
+    ...pool,
   ];
   // A custom challenge's own criteria are already a tree — fold its top-level kids in
   // rather than nesting a redundant AND inside an AND.
@@ -1133,6 +1207,7 @@ function chFromCustom(def) {
   if (hit) return hit;
   const tree = pickDecode(def.fb || "");
   const match = tree ? compilePick(tree) : () => true;
+  // The candidate pool (def.pool) is read where it's used (chPoolTree), off `custom`.
   const out = {
     id: def.id,
     icon: def.icon || "i-target",
@@ -1157,7 +1232,26 @@ function chCustomBlurb(def) {
   // criteria in the same words — one summariser, not two.
   const desc = def.fb
     ? describePicker(pickDecode(def.fb)) : "";
-  return `Beat one game per ${gl}${desc ? `, limited to ${desc}` : ""}.`;
+  return `Beat one game per ${gl}${desc ? `, limited to ${desc}` : ""}.${chPoolBlurb(def.pool)}`;
+}
+
+/* A pool of its own, in words, as what it changes about the default: that is the part
+   worth reading, and restating the five usual conditions every time would bury it. A pool
+   that isn't a plain list of conditions is described whole. */
+function chPoolBlurb(packed) {
+  if (!packed) return "";
+  const pool = pickDecode(packed);
+  if (!pool.kids.length) return " Suggests any game at all.";
+  if (pool.op !== "and" || pool.not) return ` Suggests games where ${describePicker(pickGroup("and", [pool]))}.`;
+  const sig = (n) => pickEncode(n);
+  const usual = chCandidateTree().kids;
+  const has = new Set(pool.kids.map(sig)), had = new Set(usual.map(sig));
+  const added = pool.kids.filter((k) => !had.has(sig(k)));
+  const dropped = usual.filter((k) => !has.has(sig(k)));
+  const parts = [];
+  if (added.length) parts.push(`narrowed to ${describePicker(pickGroup("and", added))}`);
+  if (dropped.length) parts.push(`without ${describePicker(pickGroup("and", dropped))}`);
+  return parts.length ? ` Suggests the usual candidates, ${parts.join(", and ")}.` : "";
 }
 
 // Built-ins first, then yours.
@@ -1165,19 +1259,25 @@ const chAll = () => [...CHALLENGES, ...chLoadCustom().map(chFromCustom)];
 
 // ---- the builder ---------------------------------------------------------
 
-const chEditor = { open: false, def: null };
+// which: the tree the builder is editing, "domain" (def.fb) or "pool" (def.pool).
+const chEditor = { open: false, def: null, which: "domain" };
 
 const chBlankDef = () => ({
   id: "custom-" + Math.random().toString(36).slice(2, 9),
   name: "", icon: "i-target", groupBy: "platform",
   // The criteria, as the same packed tree a ?fb= link and a saved picker carry.
   fb: "",
+  // pool: the candidate pool, packed the same way. Absent means chCandidateTree, which is
+  // what every challenge saved before it existed gets.
 });
 
-/* The editor drives the Pick builder (criteria.js) over its own tree rather than pickState's.
-   repaint re-renders the whole tab, which is how every other structural edit in this file
-   already works; there's no URL to sync, since an unsaved draft isn't a place. */
-let chEditTree = null;
+/* The editor drives the Pick builder (criteria.js) over its own trees rather than
+   pickState's: the domain (which games count) and the candidate pool (which it suggests).
+   One builder, one tree at a time, so there are two contexts and a switch picks which is
+   installed (chBuilderCtx). repaint re-renders the whole tab, which is how every other
+   structural edit in this file already works; there's no URL to sync, since an unsaved
+   draft isn't a place. */
+let chEditTree = null, chEditPool = null;
 const CH_BUILDER = {
   sel: "#chbBuilder",
   // A challenge is over the whole library, not Pick's backlog — the same builder, but the
@@ -1191,6 +1291,31 @@ const CH_BUILDER = {
   repaint: () => renderChallenges(),
   sync: () => {},
 };
+// The candidate pool says "not completed" and "Playable is Yes" out loud, so its field
+// list offers the fields Pick's leaves out (PICK_SKIP_FIELDS).
+const CH_POOL_BUILDER = {
+  ...CH_BUILDER,
+  hide: new Set(),
+  emptyHint: "it suggests every game in the collection, finished ones included",
+  root: () => (chEditPool ||= chCandidateTree()),
+};
+const chBuilderCtx = () => (chEditor.which === "pool" ? CH_POOL_BUILDER : CH_BUILDER);
+
+// The draft's pool, packed for storage: nothing when it says what the default says, so a
+// challenge only carries a pool of its own when it has one.
+function chDraftPool() {
+  const packed = pickEncode(pickPruned(chEditPool || chCandidateTree()));
+  return packed === pickEncode(chCandidateTree()) ? undefined : packed;
+}
+// The draft as it would be saved.
+function chDraftDef() {
+  const d = chEditor.def;
+  const out = { id: d.id, name: d.name.trim(), icon: d.icon || "i-target",
+                groupBy: d.groupBy, fb: pickEncode(pickPruned(chEditTree || pickGroup())) };
+  const pool = chDraftPool();
+  if (pool) out.pool = pool;
+  return out;
+}
 
 // One part's field + transform -> the stored "field|transform" key (bare field when it's
 // untransformed), joined with the other parts when the grouping combines several.
@@ -1207,7 +1332,7 @@ const chUsesSubplatform = (c) => !!c.usesSubplatform || chGroupFieldsOf(c).inclu
 
 function wireEditor(host) {
   const d = chEditor.def;
-  const close = () => { chEditor.open = false; chEditor.def = null; chEditTree = null; renderChallenges(); };
+  const close = () => { chEditorReset(); renderChallenges(); };
   $("#chbClose").onclick = close;
   $("#chbCancel").onclick = close;
   $("#chbName").oninput = (e) => { d.name = e.target.value; };
@@ -1236,35 +1361,54 @@ function wireEditor(host) {
   const rules = $("#chbSubRules");
   if (rules) rules.onclick = () => spOpenEditor();
 
-  // The Pick tab's builder, pointed at this draft's tree (criteria.js).
-  pkbUse(CH_BUILDER);
+  // Which tree the builder edits. Switching walks away from a half-built criterion first,
+  // exactly as clicking elsewhere would: the popover's path belongs to the other tree.
+  for (const b of host.querySelectorAll("[data-chb-tree]")) {
+    b.onclick = () => {
+      if (chEditor.which === b.dataset.chbTree) return;
+      if (pickPop.path !== null) dismissPickPop();
+      chEditor.which = b.dataset.chbTree;
+      renderChallenges();
+    };
+  }
+  const reset = $("#chbPoolReset");
+  if (reset) reset.onclick = () => { closePickPop(); chEditPool = chCandidateTree(); renderChallenges(); };
+
+  // The Pick tab's builder, pointed at whichever of this draft's trees is selected.
+  pkbUse(chBuilderCtx());
   wirePickBuilder();
 
   $("#chbSave").onclick = () => {
     if (!d.name.trim()) { $("#chbName").focus(); return; }
     const list = chLoadCustom();
     const i = list.findIndex((x) => x.id === d.id);
-    const clean = { id: d.id, name: d.name.trim(), icon: d.icon || "i-target",
-                    groupBy: d.groupBy, fb: pickEncode(pickPruned(chEditTree || pickGroup())) };
+    const clean = chDraftDef();
     if (i >= 0) list[i] = clean; else list.push(clean);
     chStoreCustom(list);
-    chEditor.open = false; chEditor.def = null; chEditTree = null;
+    chEditorReset();
     showToast(`Challenge "${clean.name}" saved`);
     renderChallenges();
   };
   const del = $("#chbDelete");
   if (del) del.onclick = () => {
     chStoreCustom(chLoadCustom().filter((x) => x.id !== d.id));
-    chEditor.open = false; chEditor.def = null; chEditTree = null;
+    chEditorReset();
     showToast("Challenge deleted");
     renderChallenges();
   };
   chPreview();
 }
 
+function chEditorReset() {
+  chEditor.open = false; chEditor.def = null; chEditor.which = "domain";
+  chEditTree = null; chEditPool = null;
+}
+
 function chOpenEditor(def) {
   chEditor.open = true;
+  chEditor.which = "domain";
   chEditTree = def && def.fb ? pickDecode(def.fb) : pickGroup();
+  chEditPool = def && def.pool ? pickDecode(def.pool) : chCandidateTree();
   chEditor.def = def ? { ...def, _editing: true } : chBlankDef();
   renderChallenges();
 }
@@ -1274,5 +1418,5 @@ function chOpenEditor(def) {
 // form instead of the challenge you asked for (renderChallenges early-returns on it).
 TAB_RESET.challenges = () => {
   chState.open = null; chState.showAll = null;
-  chEditor.open = false; chEditor.def = null;
+  chEditorReset();
 };

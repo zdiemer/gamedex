@@ -326,7 +326,7 @@ const COMPONENT_SOURCES = [
     "name": "chPreview",
     "symbol": "chPreview",
     "file": "components/collections/challenges.js",
-    "line": 423,
+    "line": 441,
     "category": "Collections & challenges",
     "tab": "groups"
   },

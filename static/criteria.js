@@ -23,7 +23,8 @@
    loads. At call time it reads three names from pick.js: pickEligible (the backlog
    that the price and value ladders are cut over), PICK_TAB_BUILDER (the default
    builder context) and pickState (describePicker's default tree, and a birthday edit
-   clears the rolled game). */
+   clears the rolled game). From challenges.js it reads chToday (what "released" is
+   measured against) and isCandidate (the retired "Challenge candidate" field). */
 let _completedFranchises = null;
 const completedFranchises = () => (_completedFranchises ||=
   new Set(((DATA.sheets.completed || {}).rows || []).flatMap((r) => unifiedFranchiseVals(r))));
@@ -198,6 +199,19 @@ function filledMatches(want) {
   const keys = pickFilledCols().filter((c) => want.has(c.label)).map((c) => c.key);
   return (r) => keys.some((k) => isFilled(r[k]));
 }
+/* Is it out? The same test the challenge pool has always made: a release date, on or
+   before today. Everything else says WHY not, because "not released" lumps a game due next
+   month in with one nobody ever dated, and with the sheet's own non-dates ("Early Access"),
+   which the comparison has always counted as not out. Read through chToday (challenges.js),
+   which turns over at UTC midnight, so it is volatile: the answer moves with the clock, not
+   only when the data does, and rowFacetItems must not hold it overnight. */
+function releasedTags(r) {
+  const d = r.releaseDate;
+  if (!d) return ["No release date"];
+  if (d <= chToday()) return ["Released"];
+  return [/^\d{4}-\d\d-\d\d/.test(String(d)) ? "Not out yet" : String(d)];
+}
+
 function birthdayTags(r) {
   const b = birthday();
   return b && typeof r.releaseDate === "string" && r.releaseDate.slice(5, 10) === b
@@ -228,9 +242,13 @@ function budgetTags(r) {
   return t == null ? [] : TIME_BUDGETS.filter((b) => t <= b.m / 60).map((b) => b.label);
 }
 
-// The pool is the backlog, so a Completed facet would offer one value ("No") — and
-// pickEligible has already answered Playable, so that one would offer "Yes".
-const PICK_SKIP_FIELDS = new Set(["completed", "playable"]);
+/* Fields the field list leaves out unless a builder context asks for them (pkb.hide; see
+   pkbFields). Pick's pool is the backlog, so a Completed field would offer one value
+   ("No") — and pickEligible has already answered Playable, so that one would offer "Yes".
+   The sheet-only genre would be a second "Genre" next to the unified one. All three still
+   resolve and compile everywhere (pickFieldByKey): a challenge's candidate pool says all
+   three out loud, and "pick me one" hands Pick a tree containing the sheet genre. */
+const PICK_SKIP_FIELDS = new Set(["completed", "playable", "__pk_sheetgenre"]);
 // Sheet and IGDB facets arrive with no grouping of their own; the builder's field
 // list is 40-odd entries and unusable as one flat list.
 const PICK_FIELD_GROUP = {
@@ -238,6 +256,7 @@ const PICK_FIELD_GROUP = {
   developer: "The basics", publisher: "The basics", releaseRegion: "The basics",
   releaseYear: "Era", __pk_era: "Era",
   playingStatus: "Status", priority: "Status", __pk_backlog: "Status",
+  completed: "Status", playable: "Status",
   __playtime: "Time & ratings", __metacritic: "Time & ratings", __userrating: "Time & ratings",
   __predicted: "Time & ratings", __steamrev: "Time & ratings", __sales: "Time & ratings",
   __pk_budget: "Time & ratings",
@@ -257,6 +276,13 @@ function pickExtraFields() {
   return [
     { key: "__pk_backlog", label: "Backlog status", kind: "fn", getVals: backlogTags,
       vorder: orderBy(["Never started", "Started but unfinished"]) },
+    { key: "__pk_released", label: "Released", group: "Era", kind: "fn", volatile: true,
+      getVals: releasedTags, vorder: orderBy(["Released", "Not out yet", "No release date"]) },
+    // The Genre column exactly as the sheet spells it, without IGDB's genres or the
+    // umbrellas the unified Genre field adds. The challenge pool's language rule has always
+    // read this one; see PICK_SKIP_FIELDS for why Pick's list doesn't offer it.
+    { key: "__pk_sheetgenre", label: "Genre (sheet only)", group: "The basics", kind: "fn",
+      getVals: (r) => (r.genre == null || r.genre === "" ? [] : [String(r.genre)]) },
     { key: "__pk_budget", label: "Finishable in", kind: "fn", getVals: budgetTags,
       vorder: orderBy(TIME_BUDGETS.map((b) => b.label)) },
     /* Recency first, then decades newest to oldest, then the two catch-alls. eraTags
@@ -287,11 +313,13 @@ function pickExtraFields() {
     { key: "__pk_obscure", label: "Obscurity", group: "For the hell of it", kind: "fn",
       getVals: (r) => (isObscure(r) ? ["Nobody has heard of it"] : []) },
     { key: "__pk_bday", label: "My birthday", group: "For the hell of it", kind: "fn", getVals: birthdayTags },
-    /* isCandidate (challenges.js) as a criterion. Pick's pool is deliberately looser —
-       it allows low-priority and unreleased games — so a bucket handed over from
-       Challenges has to be able to say "and it would really count". */
+    /* Retired: isCandidate (challenges.js) as one opaque criterion. "Pick me one" used to
+       attach it because the candidate pool was a predicate no tree could see; the pool is a
+       tree now and the roll carries its real conditions. No field list offers it, but old
+       saved pickers and ?fb= links name it, so it still resolves, and it still means the
+       default candidate pool. */
     { key: "__pk_candidate", label: "Challenge candidate", group: "Progress", kind: "fn",
-      getVals: (r) => (isCandidate(r) ? ["Yes"] : ["No"]) },
+      retired: true, getVals: (r) => (isCandidate(r) ? ["Yes"] : ["No"]) },
     // The Notes cell, verbatim. Free text, so not a sidebar facet, but "Notes is Bootleg"
     // is exactly how the Subplatform rules (subplatform.js) tell a bootleg cart apart.
     { key: "__pk_notes", label: "Notes", group: "More", kind: "fn",
@@ -311,9 +339,16 @@ function pickFields() {
   if (_pickFields && _pickFieldsFor === DATA && _pickFieldsDone === ENRICH_COMPLETE) return _pickFields;
   _pickFieldsFor = DATA;
   _pickFieldsDone = ENRICH_COMPLETE;
-  const all = [...gamesFacetCols().filter((c) => !PICK_SKIP_FIELDS.has(c.key)), ...pickExtraFields()];
+  const all = [...gamesFacetCols(), ...pickExtraFields()];
   return (_pickFields = all.map((c) => ({ ...c, group: pickFieldGroup(c) })));
 }
+// The fields the CURRENT builder offers: the registry minus the retired ones and whatever
+// the context hides (PICK_SKIP_FIELDS unless it names its own set). The registry itself
+// stays whole, so a tree built in one context still reads in every other.
+const pkbFields = () => {
+  const hide = (pkb && pkb.hide) || PICK_SKIP_FIELDS;
+  return pickFields().filter((f) => !f.retired && !hide.has(f.key));
+};
 /* A grouping key ("dateAdded|month") isn't in the field list — groupings are composed on
    demand (challenges.js), so there is no finite list to enumerate. It still has to RESOLVE
    though: "pick me one" hands over a tree whose leaf names one, and compilePick has to be
@@ -339,7 +374,12 @@ const isPickGroup = (n) => !!n && Array.isArray(n.kids);
    borrow it and grew a second, weaker filter UI of its own.
 
    Module-level rather than threaded through every handler: only one builder is ever on
-   screen (they live on different tabs), and each render sets the context it wants. */
+   screen (they live on different tabs), and each render sets the context it wants. The
+   challenge editor edits two trees, its domain and its candidate pool, but one at a time:
+   a switch above its builder picks which context is installed.
+
+   A context is {sel, root, pool?, hide?, emptyHint?, changed, repaint, sync}. `hide` is
+   the set of field keys its field list leaves out (default PICK_SKIP_FIELDS). */
 // The Pick tab's context (PICK_TAB_BUILDER, pick.js) is the default. pick.js installs it
 // while it loads, and pkbUse() falls back to it at call time.
 let pkb = null;
@@ -444,16 +484,19 @@ const pickPruned = (n) => isPickGroup(n)
 
 // The criteria in words: the chip row's tooltip, and the name the save prompt suggests.
 // Nested groups collapse to a parenthesised summary — a tooltip is not the place to
-// re-litigate the tree.
+// re-litigate the tree — but keep their "or" and their "not", or the summary of
+// "not (English: None and a text-heavy genre)" would read as its opposite.
 function describePicker(node = pickState.filter) {
   const bits = [];
   for (const k of node.kids || []) {
-    if (isPickGroup(k)) { const d = describePicker(k); if (d) bits.push(`(${d})`); continue; }
+    if (isPickGroup(k)) { const d = describePicker(k); if (d) bits.push(`${k.not ? "not " : ""}(${d})`); continue; }
     const f = pickFieldByKey(k.key);
     if (!f || !(k.vals || []).length) continue;
-    bits.push(`${f.label}${k.not ? " ≠ " : ": "}${k.vals.slice(0, 2).join(", ")}${k.vals.length > 2 ? "…" : ""}`);
+    // A yes/no field stores "true"/"false"; say it the way its chip does.
+    const vals = k.vals.slice(0, 2).map((v) => (f.type === "bool" ? (v === "true" ? "Yes" : "No") : v));
+    bits.push(`${f.label}${k.not ? " ≠ " : ": "}${vals.join(", ")}${k.vals.length > 2 ? "…" : ""}`);
   }
-  return bits.join(" · ");
+  return bits.join(node.op === "or" ? " or " : " · ");
 }
 
 /* ---- the builder UI -----------------------------------------------------
@@ -652,7 +695,7 @@ function wirePickBuilder() {
       // A criterion with no field yet is a criterion you're mid-way through
       // choosing — park it in the tree and open the field list on it.
       const g = pickNodeAt(path);
-      g.kids.push(pickCond(pickFields()[0].key, []));
+      g.kids.push(pickCond(pkbFields()[0].key, []));
       // No pickEdited() yet, deliberately. Nothing has been chosen: an empty criterion
       // filters nothing, and dismissPickPop takes it away again if you walk off. Calling
       // it here would rename a preset you haven't actually edited to "Custom filter" —
