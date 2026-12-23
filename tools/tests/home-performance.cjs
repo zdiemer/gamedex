@@ -10,10 +10,17 @@ class ClockDate extends Date {
 }
 const timers = [], observers = [];
 const slot = { isConnected: true, innerHTML: '', removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [] };
+// isCandidate is the compiled candidate tree (criteria.js), so the sandbox carries the
+// engine and the sheet facets that tree reads. rowFacetItems is launch.js's, minus its memo.
+const facet = (key, type = 'text') => ({ key, type, facet: true });
 const context = {
   TAB_RESET: {}, DATA: { sheets: { games: { rows: [] } } }, _enrichEpoch: 0,
-  activeTab: 'home', Date: ClockDate,
-  document: { getElementById: id => id === 'hChalSlot' ? slot : {} },
+  activeTab: 'home', Date: ClockDate, ENRICH: {}, ENRICH_COMPLETE: true,
+  gamesFacetCols: () => [facet('completed', 'bool'), facet('priority'), facet('playable'), facet('english'), facet('genre')],
+  rowFacetItems: (row, col) => (col.kind === 'fn' ? col.getVals(row) || [] : [row[col.key]])
+    .filter((v) => v !== undefined && v !== null && v !== '').map((v) => ({ key: String(v), raw: v })),
+  pickEligible: () => [], orderBy: () => () => 0, usd: String, collectionValueOf: () => null,
+  document: { getElementById: id => id === 'hChalSlot' ? slot : {}, addEventListener() {} },
   matchMedia: () => ({ matches: false }),
   setTimeout: fn => { timers.push(fn); },
   IntersectionObserver: class {
@@ -26,17 +33,23 @@ context.window = context;
 vm.createContext(context);
 vm.runInContext(coreTables(), context);
 vm.runInContext(coreFetch(), context);
-for (const name of ['challenges', 'home']) vm.runInContext(readAppSource(`static/${name}.js`, 'utf8'), context);
+for (const name of ['criteria', 'challenges', 'home']) vm.runInContext(readAppSource(`static/${name}.js`, 'utf8'), context);
 const run = code => vm.runInContext(code, context);
 assert.equal(run('chToday()'), '2026-10-22');
 const before = dates;
 for (let i = 0; i < 1000; i++) run('chToday()');
 assert.equal(dates, before, 'candidate checks reuse the UTC day');
-context.priorityRank = () => 3;
-context.candidate = { playable: 'Yes', releaseDate: '2026-10-23' };
+context.candidate = { priority: 'Want to Play', playable: 'Yes', releaseDate: '2026-10-23' };
 assert.equal(run('isCandidate(candidate)'), false);
 instant += 2000;
 assert.equal(run('isCandidate(candidate)'), true, 'a game becomes eligible on its release day');
+assert.equal(run('isCandidate({ ...candidate, priority: undefined })'), false, 'no priority set is not a candidate');
+assert.equal(run('isCandidate({ ...candidate, priority: "Will Not Play" })'), false);
+assert.equal(run('isCandidate({ ...candidate, completed: true })'), false);
+assert.equal(run('isCandidate({ ...candidate, playable: "Unknown" })'), false);
+assert.equal(run('isCandidate({ ...candidate, english: "None", genre: "Visual Novel" })'), false, 'untranslated and text-heavy');
+assert.equal(run('isCandidate({ ...candidate, english: "None", genre: "Platformer" })'), true, 'untranslated but not text-heavy');
+assert.equal(run('isCandidate({ ...candidate, releaseDate: "Early Access" })'), false, 'a non-date is not out');
 assert.equal(run('chToday()'), '2026-10-23', 'midnight refreshes eligibility');
 instant -= 86400000;
 assert.equal(run('chToday()'), '2026-10-22', 'clock corrections also invalidate');

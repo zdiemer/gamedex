@@ -3609,6 +3609,15 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .spx-acts .spacer { display: none; }
   .spx-acts [data-sp="reset"] { order: 1; flex: 1 1 100%; }
 }
+/* The editor's two trees (which games count / which it suggests) on one builder. */
+.chb-trees { max-width: 440px; }
+.chb-reset { margin-left: 6px; padding: 3px 10px; font-size: 12px; vertical-align: baseline; }
+/* On a phone the label column leaves the builder ~190px, narrower than one chip. The
+   criteria take the row's full width there, under their label. */
+@media (max-width: 760px) {
+  .chb-row.chb-filters { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .chb-row.chb-filters em { grid-column: 1; }
+}
 .np-btn {
   font: 500 13px/1 "Inter", sans-serif; padding: 9px 16px; border-radius: var(--r-sm);
   border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;

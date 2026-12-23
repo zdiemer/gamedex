@@ -127,6 +127,24 @@ function pickCritCount(node) {
 const pickEligible = () =>
   ((DATA.sheets.games || {}).rows || []).filter((r) => !r.completed && r.title && r.playable === "Yes");
 
+/* What every game in that pool agrees on: not completed, and Playable is Yes. A criterion
+   that reads only these fields therefore says the same thing about every game Pick could
+   roll, so it can be settled without looking at a single row: true means Pick's pool
+   already guarantees it, false means no game Pick offers can meet it. null means the
+   criterion reads something else and has to stay in the tree.
+
+   "Pick me one" (challenges.js) uses this to hand over a challenge's candidate pool
+   without restating what Pick already implies. */
+const PICK_POOL_FIXED = { completed: false, playable: "Yes" };
+function pickPoolSettles(node) {
+  const keys = [];
+  const walk = (n) => (isPickGroup(n) ? n.kids.forEach(walk) : keys.push(n.key));
+  walk(node);
+  if (!keys.every((k) => k in PICK_POOL_FIXED)) return null;
+  // A fresh object, so the facet memo has nothing to remember it by.
+  return compilePick(node)({ ...PICK_POOL_FIXED });
+}
+
 // The Pick tab's builder context. What a context is: "builder context" in criteria.js.
 const PICK_TAB_BUILDER = {
   sel: "#pickBuilder",

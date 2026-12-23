@@ -379,7 +379,23 @@ function chEditorHtml() {
   };
   const usesSub = parts.some((p) => p.f === "__g_subplatform");
 
-  pkbUse(CH_BUILDER);
+  const ctx = chBuilderCtx();
+  const pool = chEditor.which === "pool";
+  pkbUse(ctx);
+  // Every repaint may have moved the tree (another criterion, or the other tree entirely), so
+  // the open popover's value list is recounted on demand, as renderPicker does for Pick.
+  _pkVals = null;
+  // The two trees the one builder can edit, as the shared segmented control.
+  const tab = (v, label) => `<button type="button" class="ce-opt${chEditor.which === v ? " on" : ""}"
+    role="tab" aria-selected="${chEditor.which === v}" aria-controls="chbBuilder" data-chb-tree="${v}">${escapeHtml(label)}</button>`;
+  const hint = pool
+    ? `The games it offers you to clear a bucket. It starts as the rule every built-in uses:
+        not completed, a priority of Might Play or higher (a game with no priority isn't
+        offered), playable, readable if it's a text-heavy genre, and already out. Widen or
+        narrow it here.${chDraftPool()
+          ? ` <button type="button" class="btn ghost chb-reset" id="chbPoolReset">Use the default</button>` : ""}`
+    : `Leave it empty and every game is in play. Same criteria builder as
+        the Pick tab — so it nests, and any criterion can be negated.`;
   return `<div class="chb">
     <div class="chb-head">
       <h2>${d._editing ? "Edit" : "New"} challenge</h2>
@@ -402,11 +418,13 @@ function chEditorHtml() {
       </div>
     </div>
     <div class="chb-row chb-filters">
-      <span>Only these games</span>
+      <span>Criteria</span>
       <div>
-        <div class="pick-builder" id="chbBuilder">${pickGroupHtml(CH_BUILDER.root(), [])}</div>
-        <em class="muted">Leave it empty and every game is in play. Same criteria builder as
-          the Pick tab — so it nests, and any criterion can be negated.</em>
+        <div class="ce-seg chb-trees" role="tablist" aria-label="Which criteria to edit">
+          ${tab("domain", "Which games count")}${tab("pool", "Which games it suggests")}
+        </div>
+        <div class="pick-builder" id="chbBuilder" role="tabpanel">${pickGroupHtml(ctx.root(), [])}</div>
+        <em class="muted">${hint}</em>
       </div>
     </div>
     <div class="chb-preview" id="chbPreview"></div>
@@ -424,7 +442,7 @@ function chPreview() {
   const host = $("#chbPreview");
   if (!host) return;
   try {
-    const draft = { ...chEditor.def, fb: pickEncode(pickPruned(chEditTree || pickGroup())) };
+    const draft = { ...chDraftDef(), name: chEditor.def.name };
     const res = computeChallenge(chFromCustom(draft));
     const walked = res.paths.length
       ? ` · <b>${res.paths.length}</b> path${res.paths.length !== 1 ? "s" : ""} you've already walked`

@@ -483,6 +483,9 @@ let _rfiMemo = new WeakMap();
 const rowFacetsInvalidate = () => { _rfiMemo = new WeakMap(); };
 
 function rowFacetItems(row, col) {
+  // A volatile column's answer moves with the clock rather than the data ("Released"
+  // turns over at midnight), so it is asked fresh every time. It is meant to be cheap.
+  if (col.volatile) return _rowFacetItems(row, col);
   if (_rfiEpoch !== _enrichEpoch) { _rfiEpoch = _enrichEpoch; _rfiMemo = new WeakMap(); }
   let byCol = _rfiMemo.get(row);
   if (byCol === undefined) { byCol = new Map(); _rfiMemo.set(row, byCol); }
@@ -490,6 +493,10 @@ function rowFacetItems(row, col) {
   if (hit === undefined) { hit = _rowFacetItems(row, col); byCol.set(col.key, hit); }
   return hit;
 }
+
+// An edit rewrites a row in place (edits.js), so the memo would keep answering for the
+// values it had. Forget that one row; everything else is still right.
+const rowFacetForget = (row) => { if (row) _rfiMemo.delete(row); };
 
 // A row's facet values as [{key, raw}] — scalar → one, arrays → many, bucket → one label.
 function _rowFacetItems(row, col) {

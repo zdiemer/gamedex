@@ -85,6 +85,7 @@ function editApplyLocal(row, column, value, derived) {
   if (value === null || value === undefined) delete row[column];
   else row[column] = value;
   editApplyDerived(row, derived);
+  rowFacetForget(row);       // its facet values (and so the criteria it meets) just moved
   const edited = row._edited || (row._edited = []);
   if (!edited.includes(column)) edited.push(column);
   renderAll();
@@ -121,6 +122,7 @@ function editUnapplyLocal(row, column, base, derived) {
   if (base === null || base === undefined) delete row[column];
   else row[column] = base;
   editApplyDerived(row, derived);
+  rowFacetForget(row);
   if (row._edited) row._edited = row._edited.filter((c) => c !== column);
 }
 
