@@ -39,6 +39,7 @@ import requests
 from PIL import Image, ImageFilter, ImageOps
 
 from constants import BOT_UA
+from platforms import platform_key, platform_of_match_key
 
 log = logging.getLogger("gamedex.shelf")
 
@@ -50,16 +51,20 @@ def _hex(h: str) -> tuple[int, int, int]:
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 # Physical cases, in millimetres, for games with no scan to measure. Used only to
-# give the fallback box a believable shape.
+# give the fallback box a believable shape. Keyed by the sheet's platform name, one row
+# per platform: other spellings fold in platform_key(), not here. A platform missing from
+# this table silently gets a generic DVD case — which is how a fallback SNES box once
+# came out portrait.
 FALLBACK_CASE = {
-    "Super Nintendo Entertainment System": (191, 133, 33),   # landscape
-    "Nintendo Entertainment System": (127, 178, 25),
+    "SNES": (191, 133, 33),             # landscape (see TEMPLATE_ROT in tools/cp_wrap.py)
+    "NES": (127, 178, 25),
     "Nintendo 64": (190, 133, 33),      # landscape, like the real box
     "Sega Genesis": (133, 184, 28),
     "Nintendo GameCube": (125, 175, 15),
     "Sega Dreamcast": (140, 190, 15),
     "PlayStation": (142, 125, 10),          # a real jewel case: landscape
     "Sega Saturn": (142, 125, 10),
+    "3DO": (142, 125, 10),
     "PlayStation 2": (135, 190, 14),
     "Nintendo Wii": (135, 190, 14),
     "Xbox": (135, 190, 14),
@@ -82,45 +87,25 @@ FALLBACK_CASE = {
     # to fit one. Their own art agrees — every box-2D for GB, GBC and GBA measures 1.000
     # (700x700, 400x400) and the spine strips measure d/h ≈ 0.14. A retail box protector
     # for these is sold as 125 x 125 x 23mm, so the depth sits between the two.
-    "Nintendo Game Boy Advance": (125, 125, 20),
-    "Nintendo Game Boy": (125, 125, 20),
-    "Nintendo Game Boy Color": (125, 125, 20),
-    # The sheet mostly uses shorthands, and a platform missing from this table silently
-    # gets a generic DVD case — which is how a fallback SNES box came out portrait.
-    # A US SNES box and an N64 box are LANDSCAPE (see TEMPLATE_ROT in tools/cp_wrap.py).
-    "SNES": (191, 133, 33),
-    "NES": (127, 178, 25),
-    "Genesis": (133, 184, 28),
     "Game Boy": (125, 125, 20),
     "Game Boy Color": (125, 125, 20),
     "Game Boy Advance": (125, 125, 20),
-    "GameCube": (125, 175, 15),
-    "Wii": (135, 190, 14),
-    "Wii U": (135, 190, 14),
-    "Dreamcast": (140, 190, 15),
-    "Saturn": (142, 125, 10),
-    "PSP": (105, 170, 14),
-    "PS Vita": (105, 137, 12),
-    "3DO": (142, 125, 10),
 }
 DEFAULT_CASE = (135, 190, 14)
-# The same table, keyed the way a MATCH KEY spells a platform (lowercased) — see
-# Enricher.key_for. `case_mm` takes either spelling, so the box's shape can be looked
-# up from the sheet's platform name or from the key alone.
-_CASE_LC = {k.lower(): v for k, v in FALLBACK_CASE.items()}
 
 
 def case_mm(platform: str) -> tuple[int, int, int]:
     """This platform's real case, in millimetres, as (w, h, d).
+
+    Takes any spelling platform_key() folds: the sheet's name, or the lowercased one a
+    match key carries, so the box's shape can be looked up from a row or from its key.
 
     Read LIVE rather than out of a resolved manifest. data/screenscraper.json stores a
     `case` per game, but it is a copy of this table taken when the resolver ran — so a
     correction here (the Game Boy box is square, not a DVD case) would otherwise reach
     the fallback boxes and leave every ScreenScraper box wearing the old wrong shape
     until someone re-ran a tool that costs API quota."""
-    if platform in FALLBACK_CASE:
-        return FALLBACK_CASE[platform]
-    return _CASE_LC.get((platform or "").strip().lower(), DEFAULT_CASE)
+    return FALLBACK_CASE.get(platform_key(platform), DEFAULT_CASE)
 
 
 FACES = ("front", "spine", "back")
@@ -328,25 +313,6 @@ def _derive(front: Image.Image, ch: float, cd: float) -> dict[str, Image.Image]:
     spine = Image.new("RGB", (max(8, round(front.height * cd / max(ch, 1))), front.height),
                       _hex(dominant_hue(front)))
     return {"spine": spine, "back": front.filter(_BLUR).point(lambda p: int(p * 0.42))}
-
-
-# Which template a manually-uploaded WRAP is sliced with, by platform. A user uploads
-# an upright wrap (they orient it themselves with the rotate control), so unlike the
-# Cover Project scans there is no rotated-template weirdness here — just the slice ratio
-# and the case dimensions.
-UPLOAD_TEMPLATE = {
-    "Nintendo Switch": "switch", "Nintendo Switch 2": "switch",
-    "PlayStation 5": "bluray", "PlayStation 4": "bluray", "PlayStation 3": "bluray",
-    "Xbox One": "bluray", "Xbox Series X|S": "bluray", "Xbox 360": "bluray",
-    "PlayStation 2": "dvd", "Nintendo Wii": "dvd", "Nintendo Wii U": "dvd",
-    "Wii": "dvd", "Wii U": "dvd", "Xbox": "dvd", "Sega Dreamcast": "dvd",
-    "Dreamcast": "dvd", "PlayStation": "dvd", "Sega Saturn": "dvd", "Saturn": "dvd",
-    "Nintendo GameCube": "gc", "GameCube": "gc",
-    "Super Nintendo Entertainment System": "snes", "SNES": "snes",
-    "Nintendo Entertainment System": "nes", "NES": "nes",
-    "Nintendo 64": "n64", "Sega Genesis": "genesis", "Genesis": "genesis",
-}
-DEFAULT_UPLOAD_TEMPLATE = "bluray"
 
 
 # Where a fallback front came from, in the order we'd rather have it. GameTDB first: for a
@@ -571,7 +537,9 @@ class Shelf:
                 "k": key,                     # the box (per region)
                 "mk": mk,                     # the game, for the detail card
                 "t": g.get("title"),
-                "p": g.get("platform"),
+                # The sheet's name for the platform, which every per-platform table in the
+                # shelf UI (spines, media, the cover editor) is keyed by. See platforms.py.
+                "p": platform_key(g.get("platform")),
                 "series": g.get("franchise") or "",
                 "year": g.get("releaseYear"),
                 "done": bool(g.get("completed")),
@@ -751,9 +719,9 @@ class Shelf:
         # key ("<title>|<platform>|<year>#<region>"), and only falls back to the copy the
         # resolver stored. Same reason as rows(): a corrected shape has to reach a box
         # whose manifest entry was written months ago.
-        plat = key.rsplit("#", 1)[0].split("|")[1] if "|" in key else ""
+        plat = platform_of_match_key(key)
         stored = entry.get("case") or {}
-        mm = (case_mm(plat) if plat.lower() in _CASE_LC else
+        mm = (case_mm(plat) if platform_key(plat) in FALLBACK_CASE else
               (stored.get("w") or DEFAULT_CASE[0], stored.get("h") or DEFAULT_CASE[1],
                stored.get("d") or DEFAULT_CASE[2]))
         cw, ch, cd = float(mm[0]), float(mm[1]), float(mm[2])
@@ -1035,7 +1003,7 @@ class Shelf:
         if case and all(k in case for k in ("w", "h", "d")):
             cw, ch, cd = float(case["w"]), float(case["h"]), float(case["d"])
         else:
-            mm = FALLBACK_CASE.get(platform, DEFAULT_CASE)
+            mm = case_mm(platform)
             cw, ch, cd = float(mm[0]), float(mm[1]), float(mm[2])
 
         if kind == "wrap":

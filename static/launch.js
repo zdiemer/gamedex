@@ -42,9 +42,10 @@ const NOTES_STORE = {
   "Steam": "steam", "GOG": "gog", "Epic Games Store": "epic", "itch.io": "itch",
   "Amazon": "amazon", "Xbox Game Pass": "xbox", "Microsoft Store": "microsoft",
 };
-// Failing that, the platform implies a storefront.
+// Failing that, the platform implies a storefront. Keyed by the sheet's platform name,
+// which is what row.platform is (src/platforms.py).
 const PLATFORM_STORE = {
-  "iOS": "appstore", "32-bit iOS": "appstore", "Android": "googleplay",
+  "iOS": "appstore", "Android": "googleplay",
   "Xbox One": "xbox", "Xbox Series X|S": "xbox", "Xbox 360": "xbox",
   "PlayStation 4": "playstation", "PlayStation 5": "playstation",
   "PlayStation 3": "playstation", "PC": "steam",
@@ -112,7 +113,7 @@ function storeUrl(key, id) {
    Joined on (IGDB game id, platform) — an id join on both axes, not a title
    match. The catch is that the two systems name the same machine differently:
    the sheet says "PlayStation", the NAS folder is "PSX". Most platforms are
-   spelled identically; these are the rest.
+   spelled identically; these are the rest, keyed by the sheet's name (src/platforms.py).
 
    "PC" -> "MS-DOS" is the interesting one. A PC row only lights up if the SAME
    IGDB game also exists in the DOS folder — so Doom gets a Play button and a
@@ -128,7 +129,7 @@ const ROMM_PLATFORM = {
   "Nintendo Wii U": "Wii U",
   "Nintendo Switch": "Switch",
   "Sega Dreamcast": "Dreamcast",
-  "SNK Neo Geo CD": "Neo Geo CD",
+  "Neo-Geo CD": "Neo Geo CD",
   "Sega Genesis": "Genesis",
   "Sega Saturn": "Saturn",
   "Sega Master System": "Master System",

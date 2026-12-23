@@ -40,12 +40,13 @@
    as wide as the 122mm box it lives in, which is what "the games are too big for their boxes"
    is. Set against the case's own millimetres (shelf.js PX_MM), a Game Boy cartridge fills most
    of its little square box, a Switch card is a stamp in the corner of its case, and a disc is a
-   disc. Approximate to a millimetre or two; the point is the RATIO to the box. */
+   disc. Approximate to a millimetre or two; the point is the RATIO to the box.
+
+   Keyed by the sheet's platform name, one row per platform: the shelf payload's `p` is
+   already that name (src/platforms.py folds any other spelling server-side). */
 const MEDIA = {
   "NES":                 { kind: "cart", mm: 133, thick: 20 },
-  "Nintendo Entertainment System": { kind: "cart", mm: 133, thick: 20 },
   "SNES":                { kind: "cart", mm: 137, thick: 19 },
-  "Super Nintendo":      { kind: "cart", mm: 137, thick: 19 },
   "Nintendo 64":         { kind: "cart", mm: 118, thick: 19 },
   "Game Boy":            { kind: "cart", mm: 65, thick: 8 },
   "Game Boy Color":      { kind: "cart", mm: 65, thick: 8 },
@@ -57,9 +58,8 @@ const MEDIA = {
   "Nintendo Switch 2":   { kind: "card", mm: 31, thick: 3.4 },
   "Sega Genesis":        { kind: "cart", mm: 105, thick: 16 },
   "Sega Master System":  { kind: "card", mm: 100, thick: 13 },
-  "Game Gear":           { kind: "cart", mm: 70, thick: 13 },
+  "Sega Game Gear":      { kind: "cart", mm: 70, thick: 13 },
   "Virtual Boy":         { kind: "cart", mm: 100, thick: 20 },
-  "Nintendo Virtual Boy":{ kind: "cart", mm: 100, thick: 20 },
   "Atari 2600":          { kind: "cart", mm: 100, thick: 20 },
   "Neo-Geo":             { kind: "cart", mm: 145, thick: 26 },
   "TurboGrafx-16":       { kind: "card", mm: 78, thick: 2.8 },
@@ -89,7 +89,7 @@ const MEDIA = {
   "PC":                  { kind: "disc", mm: 120, thick: 1.2, size: 150, tint: "#8c8f96" },
 };
 
-const mediaFor = (platform) => MEDIA[(platform || "").trim()] || null;
+const mediaFor = (platform) => MEDIA[platform] || null;
 
 // The scan of the medium itself, keyed by BOX (per region, like the faces) — a Japanese copy's
 // cartridge is not the US one's. 404s until the warm crawl reaches that game; every use of it
