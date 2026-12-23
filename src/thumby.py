@@ -15,6 +15,7 @@ import threading
 
 import requests
 
+from constants import HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -59,7 +60,7 @@ class ThumbyClient:
             for platform, url in _LISTS.items():
                 try:
                     self._limiter.wait()
-                    r = requests.get(url, timeout=30)
+                    r = requests.get(url, timeout=HTTP_TIMEOUT)
                     r.raise_for_status()
                 except Exception as exc:
                     log.warning("thumby: could not fetch %s list: %s", platform, exc)
@@ -123,7 +124,7 @@ class ThumbyClient:
         if desc_url:
             try:
                 self._limiter.wait()
-                r = requests.get(desc_url, timeout=30)
+                r = requests.get(desc_url, timeout=HTTP_TIMEOUT)
                 if r.ok:
                     description = r.text.strip() or None
             except Exception as exc:

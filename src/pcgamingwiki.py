@@ -35,11 +35,12 @@ import time
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
+
 log = logging.getLogger("gamedex.pcgamingwiki")
 
 API = "https://www.pcgamingwiki.com/w/api.php"
 PAGE = "https://www.pcgamingwiki.com/wiki/{}"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 # Only PC-family platforms have a Steam appid to join on.
 PLATFORMS = {"PC", "Mac", "Linux"}
@@ -99,7 +100,7 @@ class PcGamingWikiClient:
         self._after = ""                      # cursor: the last page name a pass reached
         self._complete = False
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = _UA
+        self._s.headers["User-Agent"] = BOT_UA
         self._load()
 
     @property
@@ -176,6 +177,7 @@ class PcGamingWikiClient:
             params["where"] = f"Infobox_game._pageName > '{after.replace(chr(39), chr(39) * 2)}'"
         wait = _BACKOFF
         for attempt in range(_RETRIES):
+            # A 500-row joined Cargo page is slow to build, so it outlives HTTP_TIMEOUT.
             r = self._s.get(API, timeout=60, params=params)
             if r.status_code == 429:
                 # Retry-After is a FLOOR to respect, never a licence to retry immediately.
@@ -298,7 +300,7 @@ class PcGamingWikiClient:
             return None
         page = m.group(1).replace("_", " ")
         try:
-            r = self._s.get(API, timeout=30, params={
+            r = self._s.get(API, timeout=HTTP_TIMEOUT, params={
                 "action": "cargoquery", "format": "json",
                 "tables": _TABLES, "join_on": _JOIN, "fields": _FIELDS,
                 "limit": 1, "where": f'Infobox_game._pageName="{page}"',

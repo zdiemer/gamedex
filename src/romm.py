@@ -26,6 +26,8 @@ import urllib.parse
 import urllib.request
 import json
 
+from constants import HTTP_TIMEOUT
+
 log = logging.getLogger("gamedex.romm")
 
 PAGE = 500          # roms per request
@@ -93,7 +95,7 @@ class RommClient:
             "scope": "roms.read platforms.read",
         }).encode()
         req = urllib.request.Request(f"{self.base}/api/token", data=body)
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
             tok = json.load(r)
         self._token = tok["access_token"]
         # `expires` is seconds; be conservative if RomM ever stops sending it.
@@ -105,6 +107,7 @@ class RommClient:
             f"{self.base}{path}",
             headers={"Authorization": f"Bearer {self._access_token()}"},
         )
+        # Pages of the whole ROM listing, so a larger budget than an API call.
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
 

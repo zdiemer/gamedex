@@ -3,6 +3,28 @@
 from typing import Dict, List
 from excel_game import ExcelPlatform
 
+# ---- HTTP defaults shared by the source and platform clients ----------------
+# Two deliberate User-Agent families. A client picks one by what the site wants,
+# never by copying a neighbour's string:
+#   BOT_UA     — an honest, identifying UA. Volunteer wikis and public APIs
+#                (MediaWiki, Wikidata, archive.org, speedrun.com) ask for one,
+#                and HLTB's Fastly front serves JSON only to an honest UA: a fake
+#                browser that cannot run JS gets a "Client Challenge" page.
+#   BROWSER_UA — a desktop Chrome UA for sites that 403 anything bot-shaped. Where
+#                a site also checks the TLS fingerprint, the call pairs it with
+#                curl_cffi's impersonate="chrome", so keep the two in the same
+#                browser family if either changes.
+# Platform apps with their own protocol UA (nintendo_user's Moon app, its Dalvik
+# token call) keep theirs: those strings are versioned against the real app.
+BOT_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+
+# Seconds for an ordinary API call or page fetch. A call that needs something
+# else (a bulk dump, a slow scraper, a quick probe on a request path) passes its
+# own value with the reason beside it; nothing goes out with no timeout at all.
+HTTP_TIMEOUT = 30
+
 PLATFORM_NAMES: Dict[ExcelPlatform, List[str]] = {
     ExcelPlatform._3DO: ["3do interactive multiplayer"],
     ExcelPlatform.ACORN_ARCHIMEDES: ["archimedes", "arch", "acorn 32-bit"],

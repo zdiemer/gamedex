@@ -38,9 +38,10 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
 
+from constants import BOT_UA
+
 log = logging.getLogger("assetcache")
 
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 _TIMEOUT = (5, 30)                  # (connect, read) seconds — PDFs read slower than covers
 _MAX_REDIRECTS = 5                  # cross-origin assets do redirect; cap the chain
 
@@ -244,7 +245,7 @@ class AssetCache:
                        _PinnedAdapter(parsed.scheme, parsed.hostname, ip))
             try:
                 r = sess.get(url, timeout=_TIMEOUT, stream=True,
-                             allow_redirects=False, headers={"User-Agent": _UA})
+                             allow_redirects=False, headers={"User-Agent": BOT_UA})
             except Exception as e:
                 log.debug("assetcache fetch %s: %s", url, e)
                 sess.close()

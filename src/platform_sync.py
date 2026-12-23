@@ -5,8 +5,8 @@ reviews — and each stage fails ALONE. A markup change that breaks the review
 scrape must cost exactly the reviews; the hours and achievements still land.
 Whatever broke is written to linked_accounts.error so the admin card can say so.
 
-Providers are pluggable (steam today; psn/xbox/nintendo are future modules with
-the same duck type — see steam_user.SteamUserClient). The engine owns pacing:
+Providers are pluggable: steam, psn, xbox, epic, gog, itch and nintendo share one
+duck type, with the shared parts in user_client.BaseUserClient. The engine owns pacing:
 achievements are 2-3 requests per app, so a 2,000-game library is NOT fetched in
 one pass — apps whose playtime just changed go first, then a bounded slice
 (ACH_BACKFILL_PER_SYNC) of never-asked apps, so the full backfill spreads over

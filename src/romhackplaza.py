@@ -52,12 +52,12 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.romhackplaza")
 
 _BASE = "https://romhackplaza.org"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 # The site's own language id for English, used as a server-side filter. Verified against
 # the unfiltered listing: 353 rows here vs 1961 without it.
@@ -76,7 +76,7 @@ class RomhackPlazaClient:
     def __init__(self, rate=1.0):
         self._limiter = RateLimiter(rate)
         self._session = requests.Session()
-        self._session.headers.update({"User-Agent": _UA})
+        self._session.headers.update({"User-Agent": BOT_UA})
 
     @property
     def configured(self):
@@ -85,7 +85,7 @@ class RomhackPlazaClient:
     def _get(self, path, params=None):
         self._limiter.wait()
         try:
-            r = self._session.get(f"{_BASE}{path}", params=params, timeout=30)
+            r = self._session.get(f"{_BASE}{path}", params=params, timeout=HTTP_TIMEOUT)
         except requests.RequestException as e:
             log.warning("plaza: %s failed: %s", path, e)
             return None

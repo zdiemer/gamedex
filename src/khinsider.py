@@ -34,6 +34,7 @@ import urllib.parse
 
 from curl_cffi import requests as curl_requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -44,10 +45,6 @@ log = logging.getLogger("gamedex.khinsider")
 _BASE = "https://downloads.khinsider.com"
 _SEARCH = _BASE + "/search"
 _ALBUM = _BASE + "/game-soundtracks/album/{}"
-# KHInsider 403s a bot-shaped fetch even on plain pages; send a browser UA and, crucially,
-# a browser TLS fingerprint via impersonate= — the block is on the handshake, not the UA.
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 # The album's music, best first. An official sound version is the game's score as shipped;
 # a gamerip is the same music pulled from the ROM; an arrangement/remix is someone else's
@@ -97,8 +94,11 @@ class KhinsiderClient:
 
     def _get(self, url, params=None):
         self._limiter.wait()
-        r = curl_requests.get(url, params=params, headers={"User-Agent": _UA},
-                              timeout=25, impersonate="chrome")
+        # KHInsider 403s a bot-shaped fetch even on plain pages; send BROWSER_UA and,
+        # crucially, a browser TLS fingerprint via impersonate= — the block is on the
+        # handshake, not the UA.
+        r = curl_requests.get(url, params=params, headers={"User-Agent": BROWSER_UA},
+                              timeout=HTTP_TIMEOUT, impersonate="chrome")
         r.raise_for_status()
         return r.text
 

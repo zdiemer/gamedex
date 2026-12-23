@@ -32,14 +32,14 @@ import logging
 
 import requests
 
-from ratelimiter import RateLimiter
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.xbox_user")
 
 BASE = "https://xbl.io"
 
 
-class XboxUserClient:
+class XboxUserClient(BaseUserClient):
     name = "xbox"
     # Free tier is 150 req/hr. Rather than one tiny 30-app bite per 6-hour pass
     # (which stalled a big library for days at a fraction of the budget), drain
@@ -50,7 +50,7 @@ class XboxUserClient:
     hot_drain = True
 
     def __init__(self):
-        self._limiter = RateLimiter(1 / 26)   # ~138 requests/hour
+        super().__init__(rate=1 / 26)   # ~138 requests/hour
         self._xuid = None
         # titleId -> the titleHistory summary's achievement volume (count +
         # gamerscore). Zero means the x360 fallback has nothing to find, which
@@ -72,25 +72,21 @@ class XboxUserClient:
             raise RuntimeError("OpenXBL rate limit hit — try later")
         return j
 
-    def _get(self, creds, path, params=None, timeout=25):
-        self._limiter.wait()
-        r = requests.get(f"{BASE}{path}", params=params,
-                         headers={"x-authorization": creds.get("apiKey", ""),
-                                  "Accept": "application/json"}, timeout=timeout)
+    def _check_response(self, r):
         if r.status_code == 429:
             raise RuntimeError("OpenXBL hourly rate limit hit — try later")
-        r.raise_for_status()
-        return self._unwrap(r.json())
 
-    def _post(self, creds, path, body, timeout=30):
-        self._limiter.wait()
-        r = requests.post(f"{BASE}{path}", json=body,
-                          headers={"x-authorization": creds.get("apiKey", ""),
-                                   "Accept": "application/json"}, timeout=timeout)
-        if r.status_code == 429:
-            raise RuntimeError("OpenXBL hourly rate limit hit — try later")
-        r.raise_for_status()
-        return self._unwrap(r.json())
+    @staticmethod
+    def _headers(creds):
+        return {"x-authorization": creds.get("apiKey", ""), "Accept": "application/json"}
+
+    def _get(self, creds, path, params=None):
+        return self._unwrap(self._request_json("GET", f"{BASE}{path}", params=params,
+                                               headers=self._headers(creds)))
+
+    def _post(self, creds, path, body):
+        return self._unwrap(self._request_json("POST", f"{BASE}{path}", json=body,
+                                               headers=self._headers(creds)))
 
     @staticmethod
     def _name_from_account(j: dict) -> tuple[str | None, str | None]:
@@ -353,15 +349,5 @@ class XboxUserClient:
         new_cursor = out[0]["id"] if out else cursor
         return [s for s in out if s["sourceUrl"]], new_cursor
 
-    # ---- the rest: OpenXBL has no wishlist or reviews ----------------------------------
-    def fetch_wishlist(self, creds):
-        return []
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Wishlist and reviews: OpenXBL has neither, so BaseUserClient's empty
+    # stages stand.

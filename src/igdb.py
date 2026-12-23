@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from constants import HTTP_TIMEOUT
 from excel_game import ExcelGame, ExcelPlatform
 from match_validator import MatchValidator
 from ratelimiter import RateLimiter
@@ -250,7 +251,7 @@ class IgdbClient:
                     "client_secret": self._client_secret,
                     "grant_type": "client_credentials",
                 },
-                timeout=30,
+                timeout=HTTP_TIMEOUT,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -269,7 +270,7 @@ class IgdbClient:
                 "Authorization": f"Bearer {self._token}",
             },
             data=body.encode("utf-8"),
-            timeout=30,
+            timeout=HTTP_TIMEOUT,
         )
         if resp.status_code == 401:  # token rotated out early — refresh once
             self._token = None
@@ -283,7 +284,7 @@ class IgdbClient:
                     "Authorization": f"Bearer {self._token}",
                 },
                 data=body.encode("utf-8"),
-                timeout=30,
+                timeout=HTTP_TIMEOUT,
             )
         resp.raise_for_status()
         return resp.json()

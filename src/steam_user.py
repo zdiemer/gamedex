@@ -30,13 +30,12 @@ import requests
 from bs4 import BeautifulSoup
 from curl_cffi import requests as crequests
 
-from ratelimiter import RateLimiter
+from constants import BROWSER_UA, HTTP_TIMEOUT
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.steam_user")
 
 API = "https://api.steampowered.com"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 def _iso(ts) -> str | None:
@@ -49,20 +48,18 @@ def _iso(ts) -> str | None:
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds")
 
 
-class SteamUserClient:
+class SteamUserClient(BaseUserClient):
     name = "steam"
+    download_user_agent = BROWSER_UA
 
     def __init__(self):
-        self._limiter = RateLimiter(1)
+        super().__init__(rate=1)
 
-    def _get(self, path, params, timeout=20):
-        self._limiter.wait()
-        r = requests.get(f"{API}{path}", params=params,
-                         headers={"User-Agent": _UA}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
+    def _get(self, path, params):
+        return self._request_json("GET", f"{API}{path}", params=params,
+                                  headers={"User-Agent": BROWSER_UA})
 
-    def _scrape(self, url, params=None, timeout=25):
+    def _scrape(self, url, params=None, timeout=HTTP_TIMEOUT):
         self._limiter.wait()
         r = crequests.get(url, params=params, impersonate="chrome", timeout=timeout,
                           # Age-gated content otherwise bounces to an interstitial.
@@ -335,10 +332,3 @@ class SteamUserClient:
         return {"appId": app_id, "recommended": recommended, "text": text,
                 "postedAt": posted, "hoursAtReview": hours,
                 "url": link["href"].split("?")[0]}
-
-    # ---- bytes --------------------------------------------------------------------------
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=60)
-        r.raise_for_status()
-        return r.content

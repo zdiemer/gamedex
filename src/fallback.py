@@ -18,6 +18,7 @@ import urllib.parse
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -25,9 +26,6 @@ from keitai import KeitaiClient
 from match_validator import MatchValidator
 
 log = logging.getLogger("gamedex.fallback")
-
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 class _Ign:
@@ -44,7 +42,7 @@ class _Ign:
         variables = '{"term":"%s","count":20,"objectType":"Game"}' % term
         ext = '{"persistedQuery":{"version":1,"sha256Hash":"%s"}}' % self.HASH
         url = f"{self.URL}?operationName=SearchObjectsByName&variables={variables}&extensions={ext}"
-        r = requests.get(url, headers={"User-Agent": _UA, "Content-Type": "application/json"}, timeout=30)
+        r = requests.get(url, headers={"User-Agent": BROWSER_UA, "Content-Type": "application/json"}, timeout=HTTP_TIMEOUT)
         r.raise_for_status()
         return (r.json().get("data") or {}).get("searchObjectsByName", {}).get("objects", [])
 
@@ -119,7 +117,7 @@ class _GameSpot:
             params={"api_key": self._key, "format": "json", "limit": 20,
                     "field_list": "id,name,deck,image,release_date,site_detail_url,genres",
                     "filter": f"name:{self._v.romanize(title)}"},
-            headers={"User-Agent": _UA}, timeout=30,
+            headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
         return r.json().get("results", []) or []
@@ -151,7 +149,7 @@ class _Steam:
     def _appdetails(self, appid):
         self._limiter.wait()
         det = requests.get("https://store.steampowered.com/api/appdetails",
-                           params={"appids": appid}, headers={"User-Agent": _UA}, timeout=30).json()
+                           params={"appids": appid}, headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
         return ((det or {}).get(str(appid)) or {}).get("data") or {}
 
     def _to_record(self, appid, data):
@@ -180,7 +178,7 @@ class _Steam:
         self._limiter.wait()
         s = requests.get("https://store.steampowered.com/api/storesearch/",
                          params={"term": game.title, "cc": "us", "l": "en"},
-                         headers={"User-Agent": _UA}, timeout=30).json()
+                         headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
         for it in (s.get("items") or [])[:5]:
             info = self._v.validate(game, it.get("name"))
             if not info.matched:
@@ -188,7 +186,7 @@ class _Steam:
             appid = it.get("id")
             self._limiter.wait()
             det = requests.get("https://store.steampowered.com/api/appdetails",
-                               params={"appids": appid}, headers={"User-Agent": _UA}, timeout=30).json()
+                               params={"appids": appid}, headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
             data = ((det or {}).get(str(appid)) or {}).get("data") or {}
             if not data:
                 continue
@@ -232,7 +230,7 @@ class _LaunchBox:
 
     def _get(self, url):
         self._limiter.wait()
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=30, allow_redirects=True)
+        r = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT, allow_redirects=True)
         r.raise_for_status()
         return r.text
 

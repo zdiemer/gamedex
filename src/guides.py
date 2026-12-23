@@ -13,6 +13,7 @@ import logging
 
 from curl_cffi import requests as curl_requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -21,10 +22,6 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.guides")
 
 _API = "https://strategywiki.org/w/api.php"
-# StrategyWiki 403s a bot-shaped User-Agent even on its public API, so send a
-# browser one. (Rate-limited to 2/s, which is well within anyone's tolerance.)
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 class GuideClient:
@@ -38,10 +35,12 @@ class GuideClient:
 
     def _get(self, params):
         self._limiter.wait()
+        # StrategyWiki 403s a bot-shaped User-Agent even on its public API, so send
+        # BROWSER_UA. (Rate-limited to 2/s, well within anyone's tolerance.)
         # impersonate=: match a real Chrome TLS handshake. Headers alone don't do
         # it — the block is on the fingerprint, not the User-Agent.
         r = curl_requests.get(_API, params={**params, "format": "json"},
-                              headers={"User-Agent": _UA}, timeout=25, impersonate="chrome")
+                              headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT, impersonate="chrome")
         r.raise_for_status()
         return r.json()
 

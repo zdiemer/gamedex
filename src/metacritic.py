@@ -15,6 +15,7 @@ import urllib.parse
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -25,8 +26,6 @@ log = logging.getLogger("gamedex.metacritic")
 _API_KEY = "1MOZgmNFxvmljaQR1X9KAij9Mo4xAY3u"
 _BACKEND = "https://backend.metacritic.com/composer/metacritic/pages"
 _SITE = "https://www.metacritic.com"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 class MetacriticClient:
@@ -46,7 +45,7 @@ class MetacriticClient:
                     "componentName": "search-tabs",
                     "componentDisplayName": "Search+Page+Tab+Filters",
                     "componentType": "FilterConfig"},
-            headers={"User-Agent": _UA}, timeout=30,
+            headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT,
         )
         resp.raise_for_status()
         return resp.json()

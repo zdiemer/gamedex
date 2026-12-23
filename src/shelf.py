@@ -38,6 +38,8 @@ import time
 import requests
 from PIL import Image, ImageFilter, ImageOps
 
+from constants import BOT_UA
+
 log = logging.getLogger("gamedex.shelf")
 
 _BLUR = ImageFilter.GaussianBlur(9)
@@ -1117,7 +1119,8 @@ class Shelf:
     def _cut(self, key: str, safe: str) -> None:
         w = self._wraps[key]
         # We cache OUR OWN slices and never hotlink their CDN. One fetch per game, ever.
-        r = requests.get(w["url"], timeout=120, headers={"User-Agent": "gamedex/1.0"})
+        # A full-resolution box wrap scan from a slow CDN, fetched once per game.
+        r = requests.get(w["url"], timeout=120, headers={"User-Agent": BOT_UA})
         r.raise_for_status()
 
         im = Image.open(io.BytesIO(r.content))

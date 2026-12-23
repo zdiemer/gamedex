@@ -22,12 +22,10 @@ import statistics
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.steamx")
-
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 _DECK = {0: "Unknown", 1: "Unsupported", 2: "Playable", 3: "Verified"}
 
@@ -40,9 +38,9 @@ class SteamExtraClient:
     def configured(self):
         return True
 
-    def _get(self, url, params=None, timeout=20):
+    def _get(self, url, params=None, timeout=HTTP_TIMEOUT):
         self._limiter.wait()
-        r = requests.get(url, params=params, headers={"User-Agent": _UA}, timeout=timeout)
+        r = requests.get(url, params=params, headers={"User-Agent": BROWSER_UA}, timeout=timeout)
         r.raise_for_status()
         return r.json()
 
