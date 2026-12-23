@@ -48,7 +48,7 @@ import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 import regions  # noqa: E402  (src/regions.py: which regional printing to prefer)
 
-CDX = ("http://web.archive.org/cdx/search/cdx"
+CDX = ("https://web.archive.org/cdx/search/cdx"
        "?url=coverproject.sfo2.cdn.digitaloceanspaces.com*"
        "&output=json&collapse=urlkey&fl=original&filter=statuscode:200&limit=200000")
 
@@ -99,21 +99,36 @@ PLATFORMS = {
     "windows": "PC",
 }
 
-# Their scans also carry cart labels, disc faces and manual scans. Those are not
-# wraps and must not be handed to a 3D case.
-NOT_A_WRAP = re.compile(r"_(label|manual|disc|cart|media|tray|insert|poster)(_|\.|$)", re.I)
+# Their scans also carry cart labels, disc faces, manual scans and lone back inserts.
+# Those are not wraps and must not be handed to a 3D case. The word can also LEAD the
+# filename: nintendo_64/label_n64_007goldeneye_eu.jpg is a cart label, not a wrap.
+NOT_A_WRAP = re.compile(r"[/_](label|manual|disc|cart|media|tray|insert|poster|back|rear)(_|\.|$)",
+                        re.I)
 
 # The two key formats. Note the LEGACY filename is prefixed with a SHORT platform
 # code ("snes_zelda3.jpg") while the directory is the long name ("super_nintendo/")
 # — they do not match, so don't try to backreference the directory.
 #   current  {dir}/{dir}.{slug}_{REGION}.{opaque}[_thumb].{ext}
 #   legacy   {dir}/{code}_{slug}[_{variant}][_thumb].{ext}
+#
+# Every part of a LEGACY key stays inside the filename: [^/] and never `.`. A search
+# finds the leftmost match, and `.+?` let it start at the HOST: for
+# ".../super_nintendo/snes_zelda3.jpg" that read dir = the CDN hostname, code = "super"
+# and the rest = "nintendo/snes_zelda3". The hostname is no platform, so every directory
+# with an underscore in its name (super_nintendo, nintendo_64, playstation_2, sega_cd,
+# xbox_360, ...) lost all of its legacy keys (#108). No dot keeps out a current-format key
+# filed under another platform's directory (windows/xbox_360.grandtheftautov_.16….jpg).
 CURRENT = re.compile(r"/([^/]+)/\1\.([a-z0-9]+)_([A-Z]{0,3})\.(\d+)(_thumb)?\.(jpg|png)$", re.I)
-LEGACY = re.compile(r"/([^/]+)/([a-z0-9]+)_(.+?)(_thumb)?\.(jpg|png)$", re.I)
+LEGACY = re.compile(r"/([^/]+)/([a-z0-9]+)_([^/.]+?)(_thumb)?\.(jpg|png)$", re.I)
 
 # Trailing tokens on a legacy key that are a region or an alternate scan, not part
-# of the title: snes_7thsaga_2.jpg, 3do_20thcenturyalmanac_au.jpg
-VARIANT = re.compile(r"^(us|na|eu|uk|au|jp|ca|fr|de|es|it|kr|br|\d{1,2})$", re.I)
+# of the title: snes_7thsaga_2.jpg, 3do_20thcenturyalmanac_au.jpg, x360_fable2_gb.jpg.
+# A token left on the slug loses the key: no title slugifies to "fable2gb".
+VARIANT = re.compile(r"^(us|usa|na|ca|eu|pal|uk|gb|fr|de|es|it|nl|se|sw|au|br|jp|jpn|jap|kr|none"
+                     r"|\d{1,2})$", re.I)
+# Legacy labels that are not src/regions.py codes, translated into them. "none" is Cover
+# Project saying outright that the scan has no region (gg_bonkers_none.jpg).
+VARIANT_REGION = {"USA": "US", "PAL": "EU", "JPN": "JP", "JAP": "JP", "NONE": ""}
 
 # The stored candidate lists are sorted best-first for a North American copy by
 # src/regions.py, the table resolve_covers.py also ranks by. That is only a convenience
@@ -190,7 +205,7 @@ def build(cache: pathlib.Path | None = None) -> dict:
             while len(parts) > 1 and VARIANT.match(parts[-1]):
                 tok = parts.pop()
                 if not tok.isdigit():
-                    region = tok.upper()
+                    region = VARIANT_REGION.get(tok.upper(), tok.upper())
             slug = "".join(parts)
         if plat not in PLATFORMS or not slug:
             continue

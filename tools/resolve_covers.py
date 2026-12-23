@@ -136,6 +136,16 @@ BLOCKED = {
     # where the front should be. It out-scores the real wrap (…16417709761199348971) only
     # because its art is closer to IGDB's newer cover. Found re-running this on 2026-12-23.
     "nintendo_switch.minecraft_US.16417710072140838155.jpg",
+    # SNES and N64 scans are cut as if their art lies on its side (cp_wrap.TEMPLATE_ROT),
+    # because nearly all of them are stored that way. These few are stored upright, so the
+    # cut turns an upright box onto its side. Found when the legacy keys came back (#108).
+    "n64_beetleadventureracing_2.jpg",
+    "n64_castlevania.jpg",
+    "n64_castlevania_2.jpg",
+    "n64_cruisnusa_2.jpg",
+    "snes_chronotrigger_jp.jpg",                       # the Super Famicom box, flat
+    "super_nintendo.chronotrigger_JP.16490227461197088038.jpg",   # the same, upside down
+    "snes_chronotrigger_3.jpg",                        # a custom cover, and flat as well
 }
 
 
