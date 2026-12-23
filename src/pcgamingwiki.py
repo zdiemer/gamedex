@@ -89,7 +89,7 @@ def _val(v):
     return None if v.lower() in _UNSET else v
 
 
-class PcGamingWiki:
+class PcGamingWikiClient:
     def __init__(self, cache_dir: str = "/data/pcgamingwiki", ttl_days: int = 14):
         self._dir = pathlib.Path(cache_dir)
         self._dir.mkdir(parents=True, exist_ok=True)
@@ -288,10 +288,10 @@ class PcGamingWiki:
             return None
         return self._map.get(appid)
 
-    def match(self, title: str, platform=None, year=None):
+    def match(self, title: str, platform=None, year=None) -> dict | None:
         return None                     # appid-keyed; the entry point is match_meta
 
-    def override_from_url(self, title: str, url: str):
+    def override_from_url(self, title: str, url: str) -> dict | None:
         """Paste a PCGamingWiki page URL and it's pinned. Fetches that one page's row."""
         m = re.search(r"pcgamingwiki\.com/wiki/([^?#]+)", (url or "").strip())
         if not m:

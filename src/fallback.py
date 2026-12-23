@@ -36,10 +36,10 @@ class _Ign:
 
     def __init__(self, validator):
         self._v = validator
-        self._lim = RateLimiter(3)
+        self._limiter = RateLimiter(3)
 
     def _search(self, title):
-        self._lim.wait()
+        self._limiter.wait()
         term = urllib.parse.quote(title.replace('"', ""))
         variables = '{"term":"%s","count":20,"objectType":"Game"}' % term
         ext = '{"persistedQuery":{"version":1,"sha256Hash":"%s"}}' % self.HASH
@@ -48,7 +48,7 @@ class _Ign:
         r.raise_for_status()
         return (r.json().get("data") or {}).get("searchObjectsByName", {}).get("objects", [])
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: pick the IGN result whose slug matches the pasted URL."""
         m = re.search(r"ign\.com/games/([^/?#]+)", url)
         if not m:
@@ -77,7 +77,7 @@ class _Ign:
             "year": years[0] if years else None, "confidence": 0,
         }
 
-    def match(self, game):
+    def match(self, game) -> dict | None:
         for o in self._search(game.title):
             names = [o.get("slug")]
             nm = (o.get("metadata") or {}).get("names") or {}
@@ -110,10 +110,10 @@ class _GameSpot:
     def __init__(self, validator, key):
         self._v = validator
         self._key = key
-        self._lim = RateLimiter(200 / 3600)   # GameSpot: 200/hour
+        self._limiter = RateLimiter(200 / 3600)   # GameSpot: 200/hour
 
     def _games(self, title):
-        self._lim.wait()
+        self._limiter.wait()
         r = requests.get(
             f"{self.BASE}/games",
             params={"api_key": self._key, "format": "json", "limit": 20,
@@ -124,7 +124,7 @@ class _GameSpot:
         r.raise_for_status()
         return r.json().get("results", []) or []
 
-    def match(self, game):
+    def match(self, game) -> dict | None:
         for res in self._games(game.title):
             year = None
             if res.get("release_date"):
@@ -146,10 +146,10 @@ class _GameSpot:
 class _Steam:
     def __init__(self, validator):
         self._v = validator
-        self._lim = RateLimiter(2)
+        self._limiter = RateLimiter(2)
 
     def _appdetails(self, appid):
-        self._lim.wait()
+        self._limiter.wait()
         det = requests.get("https://store.steampowered.com/api/appdetails",
                            params={"appids": appid}, headers={"User-Agent": _UA}, timeout=30).json()
         return ((det or {}).get(str(appid)) or {}).get("data") or {}
@@ -166,7 +166,7 @@ class _Steam:
             "confidence": 0,
         }
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: fetch the Steam app directly by its appid."""
         m = re.search(r"/app/(\d+)", url)
         if not m:
@@ -174,10 +174,10 @@ class _Steam:
         data = self._appdetails(m.group(1))
         return self._to_record(m.group(1), data) if data else None
 
-    def match(self, game):
+    def match(self, game) -> dict | None:
         if not game.platform or game.platform.value != "PC":   # Steam = PC only
             return None
-        self._lim.wait()
+        self._limiter.wait()
         s = requests.get("https://store.steampowered.com/api/storesearch/",
                          params={"term": game.title, "cc": "us", "l": "en"},
                          headers={"User-Agent": _UA}, timeout=30).json()
@@ -186,7 +186,7 @@ class _Steam:
             if not info.matched:
                 continue
             appid = it.get("id")
-            self._lim.wait()
+            self._limiter.wait()
             det = requests.get("https://store.steampowered.com/api/appdetails",
                                params={"appids": appid}, headers={"User-Agent": _UA}, timeout=30).json()
             data = ((det or {}).get(str(appid)) or {}).get("data") or {}
@@ -228,10 +228,10 @@ class _LaunchBox:
 
     def __init__(self, validator):
         self._v = validator
-        self._lim = RateLimiter(1)
+        self._limiter = RateLimiter(1)
 
     def _get(self, url):
-        self._lim.wait()
+        self._limiter.wait()
         r = requests.get(url, headers={"User-Agent": _UA}, timeout=30, allow_redirects=True)
         r.raise_for_status()
         return r.text
@@ -281,11 +281,11 @@ class _LaunchBox:
             "confidence": confidence,
         }
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         g = self._payload(self._get(url))
         return self._to_record(g, url) if g else None
 
-    def match(self, game):
+    def match(self, game) -> dict | None:
         doc = self._get(f"{self.SEARCH}/{urllib.parse.quote(game.title.replace('/', '').replace(':', ''))}")
         seen = []
         for href in self.LINK.findall(doc):
@@ -346,7 +346,7 @@ class FallbackClient:
     def client_for(self, name):
         return self._clients.get((name or "").lower())
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         # Keitai Wiki is the only source that knows the Japanese feature phones, and the
         # only one worth asking about them — so for DoJa it goes FIRST, and for everything

@@ -63,10 +63,10 @@ class ArcadeDbClient:
             return None
         return self._to_record(self._query(romset.strip()))
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         return None                          # romset-only; see match_meta
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping from an ADB url (…/?mame=sf2)."""
         m = re.search(r"[?&]mame=([A-Za-z0-9_]+)", url or "")
         if not m:

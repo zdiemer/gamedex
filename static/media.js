@@ -94,7 +94,7 @@ const mediaFor = (platform) => MEDIA[(platform || "").trim()] || null;
 // The scan of the medium itself, keyed by BOX (per region, like the faces) — a Japanese copy's
 // cartridge is not the US one's. 404s until the warm crawl reaches that game; every use of it
 // below is written so that a missing image costs nothing but itself.
-const mediaUrl = (k) => `/api/shelf/media?key=${encodeURIComponent(k)}`;
+const mediaUrl = (k) => `api/shelf/media?key=${encodeURIComponent(k)}`;
 
 /* Is there anything actually IN the box?
 

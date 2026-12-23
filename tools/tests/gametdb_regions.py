@@ -33,7 +33,7 @@ class RegionFolderTest(unittest.TestCase):
             self.assertEqual(gametdb._REGION_DIR[xml_region], gametdb.ID_REGION_DIR[id_char], xml_region)
 
     def test_server_builds_ja_urls_for_a_japanese_disc(self):
-        tdb = object.__new__(gametdb.GameTdb)           # no dump download, no requests
+        tdb = object.__new__(gametdb.GameTdbClient)           # no dump download, no requests
         tdb._map = {gametdb.title_key("Super Mario Galaxy"): [{
             "id": "RMGJ01", "region": gametdb._REGION_DIR["NTSC-J"], "title": "Super Mario Galaxy",
             "year": 2007, "console": "wii", "path": "wii"}]}

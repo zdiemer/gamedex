@@ -68,9 +68,9 @@ from catalogue import Catalogue
 from enrich import Enricher
 from fallback import FallbackClient
 from gameye import GameEyeClient
-from gametdb import GameTdb
-from pcgamingwiki import PcGamingWiki
-from wikidata import Wikidata
+from gametdb import GameTdbClient
+from pcgamingwiki import PcGamingWikiClient
+from wikidata import WikidataClient
 from hltb import HltbClient
 from ntfy import Ntfy
 from manuals import ManualClient
@@ -92,6 +92,10 @@ from vndb import VndbClient
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
 )
+log = logging.getLogger("gamedex.app")
+# The staged-edits overlay logs under edits.py's own name, so its lines read the same
+# whichever side of the module boundary wrote them.
+edits_log = logging.getLogger("gamedex.edits")
 
 DROPBOX_URL = os.environ.get("DROPBOX_XLSX_URL", "")
 XLSX_FILENAME = os.environ.get("DROPBOX_XLSX_FILENAME", "Games Master List - Final.xlsx")
@@ -167,16 +171,16 @@ if _on("MANUALS_ENABLED"):
     _secondary["manuals"] = ManualClient()
 if _on("GAMETDB_ENABLED"):
     # The printed face of the disc, which is its own artwork and nothing else has it.
-    _secondary["gametdb"] = GameTdb(os.environ.get("GAMETDB_DIR", "/data/gametdb"))
+    _secondary["gametdb"] = GameTdbClient(os.environ.get("GAMETDB_DIR", "/data/gametdb"))
 if _on("PCGW_ENABLED"):
     # Will it actually run properly: ultrawide, 4K, HDR, ray tracing, D3D/Vulkan, 64-bit,
     # controller support. Joined on the Steam appid, so the match cannot be wrong — and the
     # whole dataset arrives in ~100 bulk calls, not one per game.
-    _secondary["pcgw"] = PcGamingWiki(os.environ.get("PCGW_DIR", "/data/pcgamingwiki"))
+    _secondary["pcgw"] = PcGamingWikiClient(os.environ.get("PCGW_DIR", "/data/pcgamingwiki"))
 if _on("WIKIDATA_ENABLED"):
     # The bridge: a MobyGames id, a Wikipedia article, the composer, the director. Joined on
     # the IGDB slug — also exact, also bulk, also free.
-    _secondary["wikidata"] = Wikidata(os.environ.get("WIKIDATA_DIR", "/data/wikidata"))
+    _secondary["wikidata"] = WikidataClient(os.environ.get("WIKIDATA_DIR", "/data/wikidata"))
 if _on("KHINSIDER_ENABLED"):
     # The actual music: the game's soundtrack album, its tracklist, and — via the lazy
     # /api/khinsider/audio resolver — streamable mp3s the drawer plays.
@@ -225,11 +229,11 @@ def _on_data_update(parsed):
     try:
         stats = EDITS.apply(parsed)
         if any(stats.values()):
-            logging.getLogger("gamedex.edits").info(
+            edits_log.info(
                 "overlay: %(added)d added, %(applied)d applied, %(retired)d retired,"
                 " %(conflicts)d conflicted", stats)
     except Exception as exc:                   # a bad overlay must not cost us the sheet
-        logging.getLogger("gamedex.edits").warning("overlay failed: %s", exc)
+        edits_log.warning("overlay failed: %s", exc)
     if enricher:
         enricher.reindex(parsed)
         # A game added from the web gets the same fan-out a sheet row gets. Behind
@@ -285,9 +289,9 @@ async def lifespan(_: FastAPI):
     ACCOUNTS.purge_expired()
     if ADMIN_INITIAL_PASSWORD:
         if ACCOUNTS.bootstrap(ADMIN_USERNAME, ADMIN_INITIAL_PASSWORD):
-            logging.getLogger("gamedex").info("accounts: seeded admin %r", ADMIN_USERNAME)
+            log.info("accounts: seeded admin %r", ADMIN_USERNAME)
     else:
-        logging.getLogger("gamedex").warning(
+        log.warning(
             "accounts: ADMIN_INITIAL_PASSWORD unset; no admin seeded (login disabled)")
     # After the startup peak (xlsx parse + enrichment backfills), not during it.
     SHELF.warm(delay=90)
@@ -299,21 +303,21 @@ async def lifespan(_: FastAPI):
     SHELF.warm_media(delay=420)
     if enricher:
         enricher.start()
-        logging.getLogger("gamedex").info("IGDB enrichment enabled (backfill=%s)", ENRICH_BACKFILL)
+        log.info("IGDB enrichment enabled (backfill=%s)", ENRICH_BACKFILL)
         if SCRAPER_HEALTH_ENABLED:
             enricher.health.notifier = Ntfy()
             enricher.health.interval = SCRAPER_PROBE_INTERVAL
             enricher.health.start()
-            logging.getLogger("gamedex").info(
+            log.info(
                 "scraper health checks enabled (every %ds, ntfy=%s)",
                 SCRAPER_PROBE_INTERVAL, enricher.health.notifier.configured)
     if catalogue:
         catalogue.start()
-        logging.getLogger("gamedex").info(
+        log.info(
             "IGDB catalogue enabled (generation=%d)", catalogue.generation)
     if translations:
         translations.start()
-        logging.getLogger("gamedex").info(
+        log.info(
             "Translation Watch enabled (sources=%s, seeded=%s)",
             TRANSLATION_SOURCES, translations.seeded)
     PSYNC.start()
@@ -489,7 +493,7 @@ def _write_through(data):
     try:
         EDITS.apply(data, retire=False)
     except Exception as exc:
-        logging.getLogger("gamedex.edits").warning("write-through failed: %s", exc)
+        edits_log.warning("write-through failed: %s", exc)
 
 
 @app.get("/api/edits")
@@ -601,7 +605,7 @@ def api_igdb_search(q: str, user: dict = Depends(require_admin)):
     try:
         candidates = _igdb.search_candidates(q)
     except Exception as exc:
-        logging.getLogger("gamedex.edits").warning("igdb search %r failed: %s", q, exc)
+        edits_log.warning("igdb search %r failed: %s", q, exc)
         return JSONResponse({"error": "IGDB search failed"}, status_code=502)
     out = []
     for c in candidates[:15]:
@@ -642,7 +646,7 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
         try:
             record = _igdb.detail_by_id(body.igdbId)
         except Exception as exc:
-            logging.getLogger("gamedex.edits").warning("igdb %s failed: %s", body.igdbId, exc)
+            edits_log.warning("igdb %s failed: %s", body.igdbId, exc)
         if not record:
             return JSONResponse({"error": f"IGDB has no game {body.igdbId}"}, status_code=404)
     # Your fields win over IGDB's suggestions: you may have corrected the genre to
@@ -736,11 +740,11 @@ _nas = {"generatedAt": 0, "unindexed": [], "games": {}}
 if NAS_PATH.exists():
     try:
         _nas = json.loads(NAS_PATH.read_text())
-        logging.getLogger("gamedex").info(
+        log.info(
             "nas: %d games on the NAS, %d platforms not indexed",
             len(_nas.get("games", {})), len(_nas.get("unindexed", [])))
     except (OSError, ValueError):
-        logging.getLogger("gamedex").warning("nas: %s unreadable; starting empty", NAS_PATH)
+        log.warning("nas: %s unreadable; starting empty", NAS_PATH)
 
 
 @app.get("/api/nas")
@@ -777,7 +781,7 @@ async def api_nas_put(request: Request):
     tmp = NAS_PATH.with_suffix(".tmp")           # atomic: a torn write here is a torn library
     tmp.write_text(json.dumps(_nas))
     tmp.replace(NAS_PATH)
-    logging.getLogger("gamedex").info("nas: indexed %d games", len(_nas["games"]))
+    log.info("nas: indexed %d games", len(_nas["games"]))
     return {"ok": True, "games": len(_nas["games"]), "unindexed": _nas["unindexed"]}
 
 
@@ -856,7 +860,7 @@ def api_platform_link(provider: str, body: PlatformLink,
     except Exception as e:
         # Log the real cause; hand the browser the class + message so a link
         # failure is diagnosable instead of a blank "could not reach the platform".
-        logging.getLogger("gamedex").warning("%s link validate failed: %r", provider, e)
+        log.warning("%s link validate failed: %r", provider, e)
         raise HTTPException(status_code=502,
                             detail=f"{provider} auth error: {type(e).__name__}: {e}")
     PLATDB.link(provider, body.credentials, info.get("displayName"))
@@ -987,13 +991,6 @@ def api_games_meta(ids: str):
     return _games_meta(ids)
 
 
-# Legacy path — the Wishlist and Recommend tabs both used to fetch through here before the
-# service was generalised. Kept as an alias so an in-flight (cached) client still resolves.
-@app.get("/api/wishlist/meta")
-def api_wishlist_meta(ids: str):
-    return _games_meta(ids)
-
-
 class WishlistMatch(BaseModel):
     provider: str
     appId: str
@@ -1045,7 +1042,7 @@ _rp = Path(os.environ.get("COVERS_RESOLVED", "/app/data/covers-resolved.json"))
 if _rp.exists():
     import json as _json
     _resolved = _json.loads(_rp.read_text())
-    logging.getLogger("gamedex").info(
+    log.info(
         "shelf: %d real box wraps, %d spine colours",
         len(_resolved.get("wraps", {})), len(_resolved.get("hues", {})))
 
@@ -1059,10 +1056,10 @@ SCREENSCRAPER = screenscraper_mod.ScreenScraper()
 if _ssp.exists() and SCREENSCRAPER.enabled:
     import json as _json
     _ss = _json.loads(_ssp.read_text())
-    logging.getLogger("gamedex").info(
+    log.info(
         "shelf: %d screenscraper boxes", len(_ss.get("games", {})))
 elif _ssp.exists():
-    logging.getLogger("gamedex").info(
+    log.info(
         "shelf: screenscraper manifest present but no developer key — ignoring it")
 SHELF = shelf_mod.Shelf(_resolved, Path(os.environ.get("COVERS_CACHE", "/data/covers")),
                         screenscraper=_ss, ss_client=SCREENSCRAPER)
@@ -2110,7 +2107,7 @@ def og_png():
         return Response(content=_og_cache["png"], media_type="image/png",
                         headers={"Cache-Control": "public, max-age=86400"})
     except Exception:
-        logging.getLogger("gamedex").exception("og: render failed, serving the static card")
+        log.exception("og: render failed, serving the static card")
         return Response(content=(STATIC_DIR / "og.png").read_bytes(),
                         media_type="image/png",
                         headers={"Cache-Control": "no-cache"})

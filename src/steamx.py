@@ -109,10 +109,10 @@ class SteamExtraClient:
         appid = meta.get("steamAppId")
         return self.match_appid(appid) if appid else None
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         return None                          # appid-only; see match_meta
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         import re
         m = re.search(r"/app/(\d+)", url or "")
         return self.match_appid(m.group(1)) if m else None

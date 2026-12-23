@@ -653,20 +653,13 @@ const chPathLabel = (res) => (res.paths.length ? `path ${res.paths.length + 1}` 
    across the container, because a line drawn across the container cannot wrap — each node's
    rail segment reaches half the gap either side, so the segments meet and read as one
    continuous line within a row, and every row starts its own. */
-const CH_MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
-                        "July", "August", "September", "October", "November", "December"];
-// The same twelve, short. Derived rather than typed out a second time: the day-of-year
-// buckets spell them in full and the timeline prints them abbreviated, and two hand-written
-// tables of the same twelve words are two chances to disagree.
-const CH_MONTHS = CH_MONTH_NAMES.map((m) => m.slice(0, 3));
-
 // "2024-10-20" -> "Oct 24". Parsed off the string, not through Date: these are plain
 // calendar days out of the sheet and constructing a Date would drag a timezone into it
 // (and can hand you the previous evening).
 function chShortDate(iso) {
   const m = /^(\d{4})-(\d{2})/.exec(String(iso || ""));
   if (!m) return "";
-  return `${CH_MONTHS[+m[2] - 1] || ""} ${m[1].slice(2)}`;
+  return `${MONTH_ABBR[+m[2] - 1] || ""} ${m[1].slice(2)}`;
 }
 
 // An undated completion has a place in the story but not a date to print. It gets said
@@ -991,14 +984,14 @@ const chStoreCustom = (list) => prefsSave("challenges", list.slice(0, 40));
    Written out rather than walked with a Date, for the reason chShortDate gives: these are
    plain calendar days and constructing a Date drags a timezone in behind them. */
 const CH_MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const CH_DAY_KEYS = CH_MONTH_NAMES.flatMap((m, i) =>
+const CH_DAY_KEYS = MONTH_NAMES.flatMap((m, i) =>
   Array.from({ length: CH_MONTH_DAYS[i] }, (_, d) => `${m} ${d + 1}`));
 const CH_DAY_ORDER = new Map(CH_DAY_KEYS.map((k, i) => [k, i]));
 
 // "2024-03-05" -> "March 5". Off the string, and null for anything that isn't a date.
 function chDayKey(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
-  const name = m && CH_MONTH_NAMES[+m[2] - 1];
+  const name = m && MONTH_NAMES[+m[2] - 1];
   return name ? `${name} ${+m[3]}` : null;
 }
 

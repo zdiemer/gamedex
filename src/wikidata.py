@@ -60,7 +60,7 @@ def slug_from_igdb_url(url: str | None) -> str | None:
     return m.group(1).lower() if m else None
 
 
-class Wikidata:
+class WikidataClient:
     def __init__(self, cache_dir: str = "/data/wikidata", ttl_days: int = 30):
         self._dir = pathlib.Path(cache_dir)
         self._dir.mkdir(parents=True, exist_ok=True)
@@ -167,10 +167,10 @@ class Wikidata:
             return None
         return rec
 
-    def match(self, title: str, platform=None, year=None):
+    def match(self, title: str, platform=None, year=None) -> dict | None:
         return None                      # slug-keyed; the entry point is match_meta
 
-    def override_from_url(self, title: str, url: str):
+    def override_from_url(self, title: str, url: str) -> dict | None:
         """Paste the game's IGDB URL to re-pin which Wikidata row it maps to."""
         slug = slug_from_igdb_url(url)
         return self.match_meta({"igdbSlug": slug}) if slug else None

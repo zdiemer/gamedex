@@ -76,6 +76,12 @@ function fmtHours(h) {
   if (hrs) return `${hrs}h`;
   return `${mins}m`;
 }
+// The twelve month names, in full and short. One table for every feature that prints a
+// month (challenges, events, Wrapped, the stats charts): five hand-typed copies were
+// five chances to disagree. Short names are derived, never typed a second time.
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
+                     "July", "August", "September", "October", "November", "December"];
+const MONTH_ABBR = MONTH_NAMES.map((m) => m.slice(0, 3));
 function fmtDate(iso) {
   if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const d = new Date(iso + "T00:00:00");

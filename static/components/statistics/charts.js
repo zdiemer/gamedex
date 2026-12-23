@@ -227,7 +227,7 @@ function heatmap(counts, year, opts = {}) {
       ${tipAttr(tip)} style="--d:${(wk * 6)}ms"/>`;
     const m = date.getUTCMonth();
     if (m !== lastMonth && dow <= 1) {
-      months += `<text x="${x}" y="9" class="s-axis">${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m]}</text>`;
+      months += `<text x="${x}" y="9" class="s-axis">${MONTH_ABBR[m]}</text>`;
       lastMonth = m;
     }
   }

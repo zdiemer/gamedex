@@ -318,10 +318,9 @@ function renderStatsCompleted(rows, games) {
   const years = rows.map((r) => yearOf(r.date)).filter(Boolean);
   const byYear = countBy(years);
   const yearData = [...byYear.keys()].sort((a, b) => a - b).map((y) => ({ label: yr2(y), value: byYear.get(y) }));
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const bm = new Array(12).fill(0);
   rows.forEach((r) => { if (typeof r.date === "string" && /^\d{4}-\d{2}/.test(r.date)) bm[+r.date.slice(5, 7) - 1]++; });
-  const monthData = MONTHS.map((m, i) => ({ label: m, value: bm[i] }));
+  const monthData = MONTH_ABBR.map((m, i) => ({ label: m, value: bm[i] }));
   const decades = countBy(rows.map((r) => (r.releaseYear && /^\d/.test(String(r.releaseYear)) ? Math.floor(+r.releaseYear / 10) * 10 : null)));
   const decadeData = [...decades.keys()].sort((a, b) => a - b).map((d) => ({ label: `${d}s`, value: decades.get(d) }));
   const ratingData = bucketize(rows, [["90–100", .9, 1.01], ["80–89", .8, .9], ["70–79", .7, .8], ["60–69", .6, .7], ["< 60", -1, .6]], (r) => r.rating);

@@ -26,9 +26,6 @@ function wrapTop(rows, key) {
   return [...c.entries()].sort((a, b) => b[1] - a[1])[0] || null;
 }
 
-const WRAP_MONTHS = ["January", "February", "March", "April", "May", "June",
-                     "July", "August", "September", "October", "November", "December"];
-
 /* The twelve cards. Each is { fig, label, row? } — one figure, one line, optionally the
    game it is about. Built as data rather than markup so the page can say "nothing here
    yet" for a year with no finishes without twelve separate guards. */
@@ -55,7 +52,7 @@ function wrapCards(y) {
   return [
     { fig: done.length.toLocaleString(), label: `games finished in ${y}` },
     { fig: Math.round(hours).toLocaleString() + "h", label: "in the chair, by the sheet's own clock" },
-    bestMonth ? { fig: WRAP_MONTHS[bestMonth[0]], label: `your best month · ${evPlural(bestMonth[1], "game", "games")}` }
+    bestMonth ? { fig: MONTH_NAMES[bestMonth[0]], label: `your best month · ${evPlural(bestMonth[1], "game", "games")}` }
               : { fig: "—", label: "no month stands out yet" },
     longest ? { fig: evHours(+longest.completionTime), label: "the longest single sit", row: longest } : null,
     platform ? { fig: platform[0], label: `carried the year · ${evPlural(platform[1], "game", "games")}` } : null,
