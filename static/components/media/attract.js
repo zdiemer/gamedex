@@ -10,8 +10,8 @@ function openAttract() {
   attractPaused = false;
   attractIdx = -1;
   // Nothing should be playing behind the overlay: stop the tour AND any hover.
-  if (typeof tourStop === "function") tourStop();
-  if (typeof stopPreview === "function") stopPreview();
+  tourStop();
+  stopPreview();
   $("#attractStages").innerHTML = "";
   attractStage = null;
   $("#attract-overlay").hidden = false;
@@ -48,7 +48,7 @@ function closeAttract() {
   attractReleaseWake();
   $("#attract-overlay").hidden = true;
   syncScrollLock();
-  if (typeof tourKick === "function") tourKick();   // let Home's ambient tour resume
+  tourKick();   // let Home's ambient tour resume
 }
 
 // revealAt: when this stage is due to take the screen (Date.now() ms), or 0 for "now". A
@@ -230,7 +230,7 @@ function attractPlayVideo(stage, vid, cs, revealAt) {
 function attractFillDetail(stage, row, d) {
   const g = stage.querySelector(".attract-genres");
   if (g) {
-    const curated = (typeof curatedGenres === "function") ? curatedGenres(row) : [];
+    const curated = curatedGenres(row);
     const genres = [...new Set([...curated, ...(d.genres || []).map((x) => String(canonGenre(x)))])].slice(0, 4);
     g.innerHTML = genres.map((x) => `<span class="attract-genre">${escapeHtml(x)}</span>`).join("");
   }

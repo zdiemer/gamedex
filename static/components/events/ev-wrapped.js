@@ -29,7 +29,5 @@ function wrapRender(host) {
     </section>` : ""}
   </div>`;
 
-  if (typeof maybeEnrich === "function") {
-    maybeEnrich(cards.map((c) => c.row).filter(Boolean).concat(next));
-  }
+  maybeEnrich(cards.map((c) => c.row).filter(Boolean).concat(next));
 }

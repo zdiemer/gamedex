@@ -80,7 +80,5 @@ function doorsRender(host) {
     showToast(n ? `${n} doors drawn` : "No winter games found on the shelf");
     doorsRender(host); evWireTiles(host);
   };
-  if (typeof maybeEnrich === "function") {
-    maybeEnrich(Object.values(st.doors).map(evRow).filter(Boolean).concat(doorsPool().slice(0, 30)));
-  }
+  maybeEnrich(Object.values(st.doors).map(evRow).filter(Boolean).concat(doorsPool().slice(0, 30)));
 }

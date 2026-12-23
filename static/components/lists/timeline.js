@@ -76,7 +76,7 @@ function _renderTimeline(rows) {
   // Sort by the active sort (the grid dropdown drives it now), PURELY by the spec — no search
   // relevance reorder — so rows sharing a bucket stay contiguous. The buckets then fall out in
   // the sort's own order (dates newest-first, titles A→Z, ratings high→low …).
-  const specs = (typeof effectiveSort === "function" && effectiveSort()) || [{ key: "date", dir: "desc", type: "date" }];
+  const specs = effectiveSort() || [{ key: "date", dir: "desc", type: "date" }];
   const sorted = [...rows].sort((a, b) => { for (const s of specs) { const c = cmpBy(a, b, s); if (c) return c; } return 0; });
   if (!sorted.length) {
     host.innerHTML = emptyState("Nothing to show", "No completed games match the current filters.", null);

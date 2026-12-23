@@ -106,6 +106,9 @@ IGDB_CLIENT_ID = os.environ.get("IGDB_CLIENT_ID", "")
 IGDB_CLIENT_SECRET = os.environ.get("IGDB_CLIENT_SECRET", "")
 ENRICH_DB = os.environ.get("ENRICH_DB", "/data/enrichment.sqlite")
 ENRICH_BACKFILL = os.environ.get("ENRICH_BACKFILL", "false").lower() in ("1", "true", "yes")
+VALUE_RESCRAPE_DAYS = int(os.environ.get("VALUE_RESCRAPE_DAYS", "7"))
+RELEASE_REFRESH_DAYS = float(os.environ.get("RELEASE_REFRESH_DAYS", "7"))
+GAMERANKINGS_DATA = Path(os.environ.get("GAMERANKINGS_DATA", "/app/data/gamerankings.json"))
 CATALOGUE_DB = os.environ.get("CATALOGUE_DB", "/data/catalogue.sqlite")
 _on = lambda name, default="true": os.environ.get(name, default).lower() in ("1", "true", "yes")
 
@@ -192,7 +195,8 @@ _fallback = (
     if _on("FALLBACK_ENABLED") else None
 )
 enricher = (
-    Enricher(_igdb, ENRICH_DB, backfill=ENRICH_BACKFILL, secondary=_secondary, fallback=_fallback)
+    Enricher(_igdb, ENRICH_DB, backfill=ENRICH_BACKFILL, secondary=_secondary, fallback=_fallback,
+             value_rescrape_days=VALUE_RESCRAPE_DAYS, release_refresh_days=RELEASE_REFRESH_DAYS)
     if _igdb.configured else None
 )
 
@@ -1159,7 +1163,7 @@ def api_manual_cover(u: str):
 
 
 # GameRankings: a frozen archive baked into the image, joined on (title, platform).
-GR = gr_mod.GameRankings()
+GR = gr_mod.GameRankings(GAMERANKINGS_DATA)
 
 
 @app.get("/api/shelf")

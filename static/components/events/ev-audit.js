@@ -59,5 +59,5 @@ function auditRender(host) {
   });
   const undo = document.getElementById("auditUndo");
   if (undo) undo.onclick = () => { auditUndo(); auditRender(host); evWireTiles(host); };
-  if (typeof maybeEnrich === "function") maybeEnrich(deal.concat(played));
+  maybeEnrich(deal.concat(played));
 }

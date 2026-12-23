@@ -72,7 +72,7 @@ function openSwipeSettings() {
   const close = () => {
     host.remove();
     document.removeEventListener("keydown", onKey, true);
-    if (typeof syncScrollLock === "function") syncScrollLock();
+    syncScrollLock();
   };
   const onKey = (e) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); }
@@ -115,7 +115,7 @@ function openSwipeSettings() {
     close(); renderSwipe(); showToast("Swipe history cleared");
   };
   document.body.appendChild(host);
-  if (typeof syncScrollLock === "function") syncScrollLock();
+  syncScrollLock();
   requestAnimationFrame(() => host.querySelector(".ce-x").focus());
 }
 
@@ -181,7 +181,7 @@ function renderSwipe() {
     host.innerHTML = swipeMessage("Sign in to swipe", "Accepted games are staged as edits, so this view is available to the collection owner.");
     return;
   }
-  if (typeof ENRICH_ENABLED !== "undefined" && ENRICH_ENABLED && !ENRICH_READY) {
+  if (ENRICH_ENABLED && !ENRICH_READY) {
     ENRICH_WAITING = true;
     host.innerHTML = swipeMessage("Checking your library", "Matching your collection before building the deck…",
       `<div class="sw-loader" aria-label="Loading"></div>`);

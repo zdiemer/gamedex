@@ -144,7 +144,7 @@ function playerVerdict(row) {
     return { value: e.vnRating, source: "VNDB", votes: e.vnVotes ?? null };
   if (row.gamefaqsUserRating != null)
     return { value: row.gamefaqsUserRating, source: "GameFAQs", votes: null };
-  const g = typeof rowsByK === "function" ? rowsByK().games.get(row._k) : null;
+  const g = rowsByK().games.get(row._k);
   if (g && g.gamefaqsUserRating != null)
     return { value: g.gamefaqsUserRating, source: "GameFAQs", votes: null };
   if (e.userRating != null)
@@ -159,7 +159,7 @@ const predPlayerVotes = (row) => playerVerdict(row).votes;
    the GameRankings archive); Metacritic and the sheet's own column don't record one.
    Asking it rather than re-walking the chain keeps this honest for free. */
 const predCriticVotes = (row) => {
-  const cs = typeof criticSourceOf === "function" ? criticSourceOf(row) : null;
+  const cs = criticSourceOf(row);
   return cs && cs.n != null ? cs.n : null;
 };
 const predLength = (row) => {
@@ -679,7 +679,7 @@ function predictRating(row) {
     // A catalogue game has only ever been asked IGDB, so don't send criticSourceOf() to
     // walk a chain of sources keyed on a match key it hasn't got.
     const cs = row._igdb ? { label: "IGDB critics" }
-      : (typeof criticSourceOf === "function" ? criticSourceOf(row) : null);
+      : criticSourceOf(row);
     signals.push({ kind: "Critics", label: (cs && cs.label) || "Critics", value: mc, n: mcN, taste: false });
   }
   if (pl != null) {

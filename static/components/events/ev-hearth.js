@@ -60,7 +60,5 @@ function hearthRender(host) {
     el.onclick = () => { hearthToggleLit(el.dataset.hearthlit); repaint(); };
   });
   evWirePicker(host, repaint, used);
-  if (typeof maybeEnrich === "function") {
-    maybeEnrich(st.shelf.filter(Boolean).map(evRow).filter(Boolean).concat(pool.slice(0, 40)));
-  }
+  maybeEnrich(st.shelf.filter(Boolean).map(evRow).filter(Boolean).concat(pool.slice(0, 40)));
 }

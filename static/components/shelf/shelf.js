@@ -20,19 +20,19 @@ async function renderShelf() {
 
 async function _renderShelf() {
   const host = document.getElementById("shelfview");
-  if (!SHELF.loaded) {
+  if (!shelfState.loaded) {
     host.innerHTML = `<div class="sh-empty">Reading the shelf…</div>`;
     await loadShelf();
   }
-  const wraps = SHELF.games.filter(shHasFaces).length;
-  const plats = [...new Set(SHELF.games.map((g) => g.p))].sort();
+  const wraps = shelfState.games.filter(shHasFaces).length;
+  const plats = [...new Set(shelfState.games.map((g) => g.p))].sort();
 
   host.innerHTML = `
     <div class="sh-head">
       <div>
         <h2>My Collection</h2>
         <p class="sh-sub">
-          <b>${SHELF.games.length.toLocaleString()}</b> games you can physically pick up —
+          <b>${shelfState.games.length.toLocaleString()}</b> games you can physically pick up —
           digital ones aren't objects and aren't here.
           <b>${wraps}</b> are showing the real scanned box.
         </p>
@@ -41,7 +41,7 @@ async function _renderShelf() {
         ${searchField("shelfsearch", "Find on the shelf…")}
         <select id="shelfplat" class="sel" aria-label="Platform">
           <option value="">All platforms</option>
-          ${plats.map((p) => `<option${p === SHELF.plat ? " selected" : ""}>${escapeHtml(p)}</option>`).join("")}
+          ${plats.map((p) => `<option${p === shelfState.plat ? " selected" : ""}>${escapeHtml(p)}</option>`).join("")}
         </select>
       </div>
     </div>
@@ -54,9 +54,9 @@ async function _renderShelf() {
     </div>`;
 
   const q = document.getElementById("shelfsearch");
-  q.value = SHELF.filter;
-  q.oninput = () => { SHELF.filter = q.value; paintShelfRows(); };
-  document.getElementById("shelfplat").onchange = (e) => { SHELF.plat = e.target.value; paintShelfRows(); };
+  q.value = shelfState.filter;
+  q.oninput = () => { shelfState.filter = q.value; paintShelfRows(); };
+  document.getElementById("shelfplat").onchange = (e) => { shelfState.plat = e.target.value; paintShelfRows(); };
   document.getElementById("shVeil").onclick = shelfClose;
   window.addEventListener("resize", shOnResize);   // dedup'd — re-pack boards to new width
   paintShelfRows();
@@ -97,7 +97,7 @@ function paintShelfRows() {
   // One CONTINUOUS shelf. Games flow across boards regardless of platform, and each
   // board highlights the platform SEGMENTS running through it — so a platform that
   // spans three boards is labelled on all three, and the shelf reads as one run.
-  const idxOf = new Map(SHELF.games.map((g, i) => [g, i]));
+  const idxOf = new Map(shelfState.games.map((g, i) => [g, i]));
   const total = {};
   for (const g of games) total[g.p] = (total[g.p] || 0) + 1;
   const started = new Set();
@@ -163,7 +163,7 @@ function shelfCase() {
 }
 
 function shBuild(i) {
-  const g = SHELF.games[i];
+  const g = shelfState.games[i];
   const el = shelfCase();
   shW = shPx(g.fitW ?? g.case.w); shH = shPx(g.case.h);
   el.style.setProperty("--w", shW + "px");
@@ -244,7 +244,7 @@ function shBuild(i) {
   inside.innerHTML =
     `<span class="sh-wall w-l"></span><span class="sh-wall w-r"></span>
      <span class="sh-wall w-t"></span><span class="sh-wall w-b"></span>`
-    + ((typeof mediaModelHtml === "function" && mediaFor(g.p)) ? mediaModelHtml(g) : "");
+    + (mediaFor(g.p) ? mediaModelHtml(g) : "");
   el.appendChild(inside);
 
   // The case element is REUSED between games. Leave it open and the next box you pull out is
@@ -268,8 +268,8 @@ function shBuild(i) {
     // sleeve never held its manual against the lid. The raw Archive URL is the
     // cover cache's key, so no cManual rewrite. A 404 (no PDF cover renderable)
     // removes the layer entirely: no booklet beats a blank slab pretending.
-    const art = typeof mediaArt === "function" ? mediaArt(g) : {};
-    if (typeof opensBy === "function" && opensBy(g.p) === "hinge" && art.manualPdf) {
+    const art = mediaArt(g);
+    if (opensBy(g.p) === "hinge" && art.manualPdf) {
       const man = document.createElement("span");
       man.className = "sh-manual";
       const im = new Image();
@@ -318,9 +318,9 @@ function shBuild(i) {
     </dl>
     <div class="sh-acts">
       <button class="sh-btn primary" id="shDetails">Full details</button>
-      ${typeof hasBoxContents === "function" && hasBoxContents(g)
+      ${hasBoxContents(g)
         ? `<button class="sh-btn" id="shOpen">Open the box</button>` : ""}
-      ${typeof IS_ADMIN !== "undefined" && IS_ADMIN
+      ${IS_ADMIN
         ? `<button class="sh-btn" id="shArt">${g.src === "upload" ? "Change art" : "Add / fix art"}</button>` : ""}
       <button class="sh-btn" id="shBack">← Put it back</button>
     </div>

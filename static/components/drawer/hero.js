@@ -22,7 +22,7 @@ function heroStatsHtml(row) {
   // Not on a combined card: its _k is the lead copy's, so the lead's Steam clock
   // would pose as the group's number (drawer.js guards its pills the same way).
   const grouped = !!(row._members && row._members.length > 1);
-  if (!grouped && typeof mineStatCells === "function") cells.push(...mineStatCells(row._k));
+  if (!grouped) cells.push(...mineStatCells(row._k));
   const units = salesOf(row);
   if (units != null) cells.push([fmtUnits(units), "Units sold", ""]);
   const cv = collectionValueOf(row);

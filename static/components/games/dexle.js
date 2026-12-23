@@ -206,16 +206,16 @@ function dxCelebrate() {
 function renderDaily() {
   const host = $("#daily");
   if (!host) return;
-  if (typeof picrossHomeInit === "function") picrossHomeInit();
+  picrossHomeInit();
   dexleMetaInit();
-  if (typeof hiloMetaInit === "function") hiloMetaInit();
+  hiloMetaInit();
 
-  const pxDone = typeof PX !== "undefined" && PX.solved;
-  const pxStarted = typeof PX !== "undefined" && (PX.cells || []).some((c) => c === 1);
+  const pxDone = PX.solved;
+  const pxStarted = (PX.cells || []).some((c) => c === 1);
   const pxLine = pxDone
     ? `Solved! It was <b>${escapeHtml(String((PX.game || {}).title || "…"))}</b>`
     : pxStarted ? "Half drawn. Finish it." : "A cover from your shelf, hidden in a grid.";
-  const pxMini = (typeof PX !== "undefined" && PX.w)
+  const pxMini = PX.w
     ? `<span class="px-mini" style="--w:${PX.w}">${PX.cells.map((c) =>
         `<i class="${c === 1 ? "on" : ""}"></i>`).join("")}</span>`
     : `<span class="px-mini px-mini-ph"></span>`;
@@ -226,19 +226,18 @@ function renderDaily() {
     : DX.guesses.length ? `${DX.maxGuesses - DX.guesses.length} guess${DX.maxGuesses - DX.guesses.length === 1 ? "" : "es"} left.`
     : m ? `Today's clue: ${m.label}.` : "Six guesses, one game a day.";
 
-  const hd = (typeof HL !== "undefined" && HL.dim && typeof HL_DIMS !== "undefined")
+  const hd = HL.dim
     ? (HL_DIMS[HL.dim] || { label: HL.dim, icon: "i-trend" }) : null;
-  const hlDone = typeof HL !== "undefined" && HL.over;
-  const hlLine = typeof HL === "undefined" ? "Call the numbers."
-    : HL.over ? (HL.cleared ? `Cleared the deck — <b>${HL.score} in a row</b>` : `Run of <b>${HL.score}</b> today.`)
+  const hlDone = HL.over;
+  const hlLine = HL.over ? (HL.cleared ? `Cleared the deck — <b>${HL.score} in a row</b>` : `Run of <b>${HL.score}</b> today.`)
     : HL.score ? `${HL.score} in a row and counting.`
     : hd ? `Today's stat: ${hd.label}.` : "Higher or lower, one stat a day.";
-  const hlRec = typeof hlRecord === "function" ? hlRecord() : { best: 0 };
+  const hlRec = hlRecord();
 
   host.innerHTML = `<div class="px-wrap">
     <div class="px-head">
       <div>
-        <span class="h-eyebrow">${icon("i-dice", 13)} Daily games${DX.date || (typeof PX !== "undefined" && PX.date) ? ` · ${escapeHtml(DX.date || PX.date)}` : ""}</span>
+        <span class="h-eyebrow">${icon("i-dice", 13)} Daily games${DX.date || PX.date ? ` · ${escapeHtml(DX.date || PX.date)}` : ""}</span>
         <h1>Three a day</h1>
         <p class="muted">A nonogram cut from your own shelf, a guessing game cut from
           everything the library knows, and a higher-or-lower run on its numbers.
@@ -252,7 +251,7 @@ function renderDaily() {
           <b>${icon("i-target", 15)} Daily Picross</b>
           <span class="muted">${pxLine}</span>
         </span>
-        <span class="px-home-s"><b>${typeof pxCurrentStreak === "function" ? pxCurrentStreak() : 0}</b><i>day streak</i></span>
+        <span class="px-home-s"><b>${pxCurrentStreak()}</b><i>day streak</i></span>
         <span class="gr-go">→</span>
       </button>
       <button class="dl-card${DX.done ? " done" : ""}" id="dlDexle">
@@ -291,9 +290,9 @@ function renderDaily() {
    The old single Picross card, grown into the daily pair. Each half goes straight to
    its game; the section header link goes to the landing page. */
 function dailyHomeCardHtml() {
-  const pxDone = typeof PX !== "undefined" && PX.solved;
+  const pxDone = PX.solved;
   const m = DX.mode ? (DX_MODES[DX.mode] || { label: DX.mode, icon: "i-dice" }) : null;
-  const pxMini = (typeof PX !== "undefined" && PX.w)
+  const pxMini = PX.w
     ? `<span class="px-mini" style="--w:${PX.w}">${PX.cells.map((c) =>
         `<i class="${c === 1 ? "on" : ""}"></i>`).join("")}</span>`
     : `<span class="px-mini px-mini-ph"></span>`;
@@ -301,13 +300,13 @@ function dailyHomeCardHtml() {
   const dxLine = DX.done ? (DX.won ? "Got it today" : "Out of guesses")
     : DX.guesses.length ? `${DX.guesses.length}/${DX.maxGuesses} guesses in`
     : m ? `Today: ${m.label}` : "Guess the game";
-  const hd = (typeof HL !== "undefined" && HL.dim && typeof HL_DIMS !== "undefined")
+  const hd = HL.dim
     ? (HL_DIMS[HL.dim] || { label: HL.dim, icon: "i-trend" }) : null;
-  const hlDone = typeof HL !== "undefined" && HL.over;
+  const hlDone = HL.over;
   const hlLine = hlDone ? `Run of ${HL.score} today`
-    : (typeof HL !== "undefined" && HL.score) ? `${HL.score} in a row, live`
+    : HL.score ? `${HL.score} in a row, live`
     : hd ? `Today: ${hd.label}` : "Higher or lower";
-  const hlRec = typeof hlRecord === "function" ? hlRecord() : { best: 0 };
+  const hlRec = hlRecord();
   return `<section class="h-sect">
     <div class="h-sect-head"><h2>${icon("i-dice", 17)} Daily games</h2>
       <div class="h-sect-act"><button class="linkbtn" id="hDailyAll">All three, one page →</button></div></div>
@@ -318,7 +317,7 @@ function dailyHomeCardHtml() {
           <b>Daily Picross</b>
           <span class="muted">${pxLine}</span>
         </span>
-        <span class="px-home-s"><b>${typeof pxCurrentStreak === "function" ? pxCurrentStreak() : 0}</b><i>day streak</i></span>
+        <span class="px-home-s"><b>${pxCurrentStreak()}</b><i>day streak</i></span>
         <span class="gr-go">→</span>
       </button>
       <button class="px-home${DX.done ? " done" : ""}" id="hDexle">

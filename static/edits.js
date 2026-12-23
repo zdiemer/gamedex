@@ -94,7 +94,7 @@ function editApplyLocal(row, column, value, derived) {
   editApplyDerived(row, derived);
   const edited = row._edited || (row._edited = []);
   if (!edited.includes(column)) edited.push(column);
-  if (typeof renderAll === "function") renderAll();
+  renderAll();
 }
 
 async function editDrop(sheet, key, column) {
@@ -109,7 +109,7 @@ async function editDrop(sheet, key, column) {
     if (r._k !== key || r._rowId) continue;
     if (body.state === "pending") editUnapplyLocal(r, column, body.base, body.derived);
   }
-  if (typeof renderAll === "function") renderAll();
+  renderAll();
   return body;
 }
 
@@ -186,7 +186,7 @@ function wireEditsQuick(body, row) {
   if (unadd) unadd.onclick = async () => {
     if (!confirm("Discard this game? It was never written to the spreadsheet.")) return;
     await editsDiscardAdded(unadd.dataset.qlUnadd);
-    if (typeof closeDrawer === "function") closeDrawer();
+    closeDrawer();
   };
 }
 
@@ -197,7 +197,7 @@ async function editsDiscardAdded(rowId) {
   for (const sheet of Object.values(DATA.sheets || {})) {
     if (sheet.rows) sheet.rows = sheet.rows.filter((r) => r._rowId !== rowId);
   }
-  if (typeof renderAll === "function") renderAll();
+  renderAll();
   showToast("Discarded", "i-trash");
   return body;
 }

@@ -73,7 +73,5 @@ function twopRender(host) {
     };
   });
   evWirePicker(host, repaint, used);
-  if (typeof maybeEnrich === "function") {
-    maybeEnrich(s.nights.map((n) => n.key && evRow(n.key)).filter(Boolean).concat(pool.slice(0, 40)));
-  }
+  maybeEnrich(s.nights.map((n) => n.key && evRow(n.key)).filter(Boolean).concat(pool.slice(0, 40)));
 }

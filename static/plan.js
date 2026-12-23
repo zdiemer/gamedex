@@ -63,7 +63,7 @@ const planTrackOf = (r) => rngSlotOf(r);
 const PLAN_MAX = 300;          // entries in all, about 12KB against the 256KB pref cap
 const PLAN_MAX_TRACK = 50;     // per lane: past this it is a backlog again, not a plan
 
-const planList = () => (typeof prefsLocal === "function" ? prefsLocal("plan") : []);
+const planList = () => prefsLocal("plan");
 const planSaveList = (list) => prefsSave("plan", list.slice(0, PLAN_MAX));
 
 // Every key anywhere in the plan. The candidate lists subtract this, so a game can't be
@@ -114,7 +114,7 @@ const planInPlay = (e) => rngIsPlaying(e.row);
 /* Beaten, by either sheet's reckoning. chBeaten makes the join across the Games and
    Finished Games sheets, which is the honest test; without challenges.js loaded the
    Completed flag is all there is, and it is what every other page here reads. */
-const planDone = (row) => (typeof chBeaten === "function" ? chBeaten(row) : !!(row && row.completed));
+const planDone = (row) => chBeaten(row);
 const planStarted = (row) => !!(row && (row.dateStarted || row.playingStatus));
 
 // The next thing to START in a lane: the first entry you aren't already playing (finished
@@ -138,8 +138,7 @@ function planAdd(key, trackId) {
   if (!planTrack(track)) return;
   const rest = planList().filter((p) => p && p.key !== key);
   if (rest.filter((p) => p.track === track).length >= PLAN_MAX_TRACK) {
-    if (typeof showToast === "function")
-      showToast(`That lane holds ${PLAN_MAX_TRACK} games — finish or drop one first`, "i-alert");
+    showToast(`That lane holds ${PLAN_MAX_TRACK} games — finish or drop one first`, "i-alert");
     return;
   }
   planSaveList([...rest, { track, key }]);
@@ -227,7 +226,7 @@ function planRoll(trackId) {
   const from = (prev && pool.length > 1) ? pool.filter((r) => r !== prev) : pool;
   const row = from.length ? rngWeightedPick(from, rngWeightOf(trackId)) : null;
   planRolls[trackId] = row ? row._k : null;
-  if (row && typeof pickAnimOn === "function" && pickAnimOn() && !pickReduced()) playPlanRoll(trackId, row, pool);
+  if (row && pickAnimOn() && !pickReduced()) playPlanRoll(trackId, row, pool);
   else renderPlan();
   return pool;
 }
@@ -256,7 +255,7 @@ function planRollDismiss(trackId) {
    blank run for a theme you've never opened), and a read on a render path has no business
    writing state for all 40-odd themes just to ask whether a key is in a list. */
 function planThemeHits(key) {
-  if (!key || typeof THEMES === "undefined" || typeof evState !== "function") return [];
+  if (!key) return [];
   const runs = (evState("themes") || {}).runs || {};
   const out = [];
   for (const t of THEMES) {
@@ -279,7 +278,6 @@ function planThemeHits(key) {
    the bucket maps. */
 let _planClear = new WeakMap(), _planClearEpoch = -1;
 function planClears(row) {
-  if (typeof chWouldClear !== "function") return { buckets: 0, challenges: 0, top: null, only: false };
   if (_planClearEpoch !== _enrichEpoch) { _planClearEpoch = _enrichEpoch; _planClear = new WeakMap(); }
   const hit = _planClear.get(row);
   if (hit) return hit;
@@ -415,7 +413,7 @@ function planCandidates(trackId) {
     }
   });
   const title = (r) => String(r.title || "");
-  const rating = (r) => (typeof combinedRating === "function" ? combinedRating(r) : null);
+  const rating = (r) => combinedRating(r);
   const cmp = {
     // Your own ranking of the backlog first, then what everyone thinks of it. The default,
     // because it is the only sort that costs nothing and still reads as a shortlist.
@@ -531,7 +529,7 @@ function planSetFilter(id) {
    still reading is not an empty plan, it is a lie. So the page shimmers instead, and
    loadAllEnrichment re-renders it on arrival (panels.js). */
 const planLoading = () =>
-  typeof ENRICH_ENABLED !== "undefined" && ENRICH_ENABLED && !ENRICH_READY;
+  ENRICH_ENABLED && !ENRICH_READY;
 
 /* ---- enrichment arriving --------------------------------------------------
    Two hooks, for the two ways the map lands.

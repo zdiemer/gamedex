@@ -4,7 +4,7 @@
 
    Spooktober gives the backlog a deadline on purpose: 31 nights, one game each, a date on
    every one of them. Cozy is the season where that would be the wrong idea. So this is a
-   SHELF OF SIX with no dates on it, nothing that expires, and no dice button. December 20
+   shelfState OF SIX with no dates on it, nothing that expires, and no dice button. December 20
    takes the banner away; it does not take the shelf away.
 
    Six is the number because it is a season's worth of evenings rather than a month's worth
@@ -28,7 +28,7 @@ const HEARTH_GENRES = new Set(["Simulation", "Visual Novel"]);
 function hearthIsCozy(row) {
   // Never anything the horror pool wants. A cozy shelf with Silent Hill on it is a joke
   // the second time and a bug the first.
-  if (typeof spookIsHorror === "function" && spookIsHorror(row)) return false;
+  if (spookIsHorror(row)) return false;
   if (/horror/i.test(String(row.genre || ""))) return false;
   const e = evEnrich(row);
   const kw = e && e.igdbId ? (e.keywords || []).map((k) => String(k).toLowerCase()) : [];

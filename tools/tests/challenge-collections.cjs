@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreTables } = require('./app-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 
@@ -24,6 +24,7 @@ const context = {
   opened: null, openDrawer: (row, sheet) => { context.opened = [row, sheet]; },
 };
 vm.createContext(context);
+vm.runInContext(coreTables(), context);
 vm.runInContext(readAppSource('static/challenges.js'), context);
 const run = (code) => vm.runInContext(code, context);
 

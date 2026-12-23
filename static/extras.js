@@ -206,7 +206,7 @@ const PREFS_ID = {
 const PREFS_SYNC = {};
 function prefsSync(key) {
   if (PREFS_SYNC[key]) return PREFS_SYNC[key];
-  if (typeof prefSync !== "function") return null;        // events.js loads first in the page
+          // events.js loads first in the page
   const id = PREFS_ID[key];
   return (PREFS_SYNC[key] = prefSync({
     key,
@@ -242,29 +242,29 @@ function prefsChanged(key) {
   prefsRepaint(new Set([key]));
 }
 function prefsRepaint(keys) {
-  if (typeof activeTab === "undefined" || !keys.size) return;
+  if (!keys.size) return;
   // The theme is not a repaint of anything you might be typing in, so it goes first.
-  if (keys.has("theme") && typeof applyTheme === "function" && typeof currentTheme === "function") {
+  if (keys.has("theme") && typeof currentTheme === "function") {
     const t = currentTheme();
     if (document.documentElement.getAttribute("data-theme") !== t) {
       applyTheme(t);
-      if (activeTab === "stats" && typeof renderStats === "function") renderStats();
+      if (activeTab === "stats") renderStats();
     }
   }
   const a = typeof document !== "undefined" ? document.activeElement : null;
   if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   const has = (...k) => k.some((x) => keys.has(x));
-  if (has("views") && typeof renderViews === "function") renderViews();
-  if (activeTab === "challenges" && has("challenges") && typeof renderChallenges === "function") renderChallenges();
+  if (has("views")) renderViews();
+  if (activeTab === "challenges" && has("challenges")) renderChallenges();
   // Landing straight on ?tab=pick renders the tab before this lands, and the saved-picker
   // bar reads the mirror synchronously — so without this it paints an empty bar and keeps
   // it until you touch something.
-  if (activeTab === "pick" && has("pickers", "birthday") && typeof renderPicker === "function") renderPicker();
+  if (activeTab === "pick" && has("pickers", "birthday")) renderPicker();
   // Same for Plan, whose lanes also show the pinned "now playing" games.
-  if (activeTab === "plan" && has("plan", "pins") && typeof renderPlan === "function") renderPlan();
+  if (activeTab === "plan" && has("plan", "pins")) renderPlan();
   // Dismissed recommendations are account preferences too.
-  if (activeTab === "swipe" && has("swiped", "swipeSettings", "dismissed") && typeof renderSwipe === "function") renderSwipe();
-  else if (activeTab === "recs" && has("dismissed") && typeof renderAll === "function") renderAll();
+  if (activeTab === "swipe" && has("swiped", "swipeSettings", "dismissed")) renderSwipe();
+  else if (activeTab === "recs" && has("dismissed")) renderAll();
 }
 
 /* On boot, on coming back to the app, and every so often on a page that shows these:
@@ -272,7 +272,7 @@ function prefsRepaint(keys) {
    server has never seen (the localStorage era) is pushed up by its sync. */
 let PREFS_LOAD = null, PREFS_LOADED_AT = 0;
 function loadPrefs(force = false) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return Promise.resolve();
+  if (!IS_ADMIN) return Promise.resolve();
   if (PREFS_LOAD) return PREFS_LOAD;
   if (!force && PREFS_LOADED_AT && Date.now() - PREFS_LOADED_AT < 30000) return Promise.resolve();
   PREFS_LOAD = (async () => {
@@ -310,7 +310,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined" && window.a
     if (document.visibilityState === "visible") loadPrefs(true);
   });
   setInterval(() => {
-    if (document.visibilityState === "visible" && typeof activeTab !== "undefined"
+    if (document.visibilityState === "visible"
       && PREFS_TABS.has(activeTab)) loadPrefs(true);
   }, 30000);
 }

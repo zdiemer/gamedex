@@ -34,7 +34,7 @@ function healthPager(id, total, page) {
 }
 
 function hzMatchDashboard() {
-  const s = typeof ENRICH_STATS !== "undefined" && ENRICH_STATS;
+  const s = ENRICH_STATS;
   if (!s || !s.total) return "";
   const pill = (label, matched) =>
     `<span class="hz-pill hz-match">${escapeHtml(label)} <b>${(matched || 0).toLocaleString()}</b></span>`;

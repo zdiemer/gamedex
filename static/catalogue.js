@@ -254,6 +254,6 @@ function resetCatalogue() {
   _sheetIds = null; _sheetIdsEpoch = -1;
   _unmatchedNames = null; _unmatchedEpoch = -1;
   _sheetTracked = null; _catalogueNormCounts = null;
-  if (typeof resetRecs === "function") resetRecs();
-  if (typeof resetSwipe === "function") resetSwipe();
+  resetRecs();
+  resetSwipe();
 }

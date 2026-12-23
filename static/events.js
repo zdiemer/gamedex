@@ -51,7 +51,7 @@ function evSetPreview(iso) {
     else sessionStorage.removeItem(EV_FAKE_KEY);
   } catch (_) {}
   evPreviewChrome();
-  if (typeof renderAll === "function") renderAll();
+  renderAll();
 }
 const evISO = (d = evNow()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -178,7 +178,7 @@ function evWireBanner(scope) {
     // role=button with no key handler is a button only for people holding a mouse.
     el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
   });
-  if (typeof wireSpookBanner === "function") wireSpookBanner(scope);
+  wireSpookBanner(scope);
 }
 
 /* ---- sync -----------------------------------------------------------------
@@ -314,7 +314,7 @@ function prefSync(o) {
   const persist = () => {
     try { localStorage.setItem(o.meta, JSON.stringify({ rev: S.rev, base: S.base })); } catch (_) {}
   };
-  const admin = () => typeof IS_ADMIN === "undefined" || !!IS_ADMIN;
+  const admin = () => !!IS_ADMIN;
   const shared = (doc) => (o.strip ? o.strip(evJ(doc)) : doc);
   const unsynced = (doc) => (S.base === undefined
     ? !evEq(shared(doc), shared(o.blank()))
@@ -546,21 +546,19 @@ const evSyncPending = () => EV_SYNC.pending();
 // into this page (Two-Player's names, a picker search), where a repaint would eat the caret.
 // The data is already merged; the next render shows it.
 function evRepaint() {
-  if (typeof activeTab === "undefined") return;
   if (evIsTab(activeTab) && !(EV.byId[activeTab] || {}).external) {
     const a = typeof document !== "undefined" ? document.activeElement : null;
-    const host = typeof $ === "function" ? $("#event") : null;
+    const host = $("#event");
     if (a && host && host.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     evRenderPage(activeTab);
   } else if (activeTab === "events") {
-    if (typeof evRenderAdmin === "function") evRenderAdmin();
-  } else if (activeTab === "home" && typeof evPatchBanner === "function") evPatchBanner();
+    evRenderAdmin();
+  } else if (activeTab === "home") evPatchBanner();
 }
 
 // Is anything on screen reading event state? Then it is worth asking the server.
-const evWatching = () => typeof activeTab !== "undefined" && (
-  (evIsTab(activeTab) && !(EV.byId[activeTab] || {}).external)
-  || activeTab === "events" || (activeTab === "home" && !!evTopBanner()));
+const evWatching = () => (evIsTab(activeTab) && !(EV.byId[activeTab] || {}).external)
+  || activeTab === "events" || (activeTab === "home" && !!evTopBanner());
 
 /* Coming back to the app is when another device is most likely to have done something —
    the phone was in your pocket while you used the desktop. And while an event page stays
@@ -586,8 +584,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined" && window.a
    enrichment lands and re-walking 14.9k rows on every keystroke is not how to notice. */
 // Defensive about DATA because two callers run early: the Home banner's own line (which is
 // built out of the collection) and the boot-time decision about whether to fetch prefs.
-const evRows = () => (((typeof DATA !== "undefined" && DATA && DATA.sheets && DATA.sheets.games) || {}).rows || []);
-const evEnrich = (r) => (typeof ENRICH !== "undefined" && ENRICH[r._k]) || null;
+const evRows = () => (((DATA && DATA.sheets && DATA.sheets.games) || {}).rows || []);
+const evEnrich = (r) => ENRICH[r._k] || null;
 
 const _evPools = new Map();
 function evPool(name, pred, opts) {

@@ -64,7 +64,7 @@ function launchTarget(row) {
   // library says I have it. PC-family rows only: the matcher ties the app to
   // every copy of the game, and the Switch copy was offering "Play on Steam"
   // with the PC sibling's appid.
-  const ownedSteam = typeof mineSteamAppId === "function" && mineOnHomePlatform(row._k, "steam")
+  const ownedSteam = mineOnHomePlatform(row._k, "steam")
     ? mineSteamAppId(row._k) : null;
   if ((!e || !e.stores) && !ownedSteam) return null;
   const notes = String(row.notes || "");

@@ -53,7 +53,7 @@ const SPOOK = {
 /* The one clock. evNow() is `new Date()` unless the preview board (?tab=events) has been
    moved to another day, which is the only way to see what this banner does on October 31st
    without waiting for October 31st. */
-const spookToday = () => (typeof evNow === "function" ? evNow() : new Date());
+const spookToday = () => evNow();
 
 // Inside the window, for any year. Compared as (month, day) pairs rather than by
 // building two Dates, so the same test works in every year without constructing one.
@@ -193,7 +193,7 @@ const spookSync = () => SPOOK_SYNC_ || (typeof prefSync === "function" ? (SPOOK_
     const a = typeof document !== "undefined" ? document.activeElement : null;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest("#spooktober")) return;
     if (activeTab === "spooktober") renderSpooktober();
-    else if (activeTab === "home" && typeof patchSpookBanner === "function") patchSpookBanner();
+    else if (activeTab === "home") patchSpookBanner();
   },
 })) : null);
 
@@ -214,8 +214,8 @@ function spookLoadPrefs(force = false) {
 
 if (typeof window !== "undefined" && typeof document !== "undefined" && window.addEventListener) {
   const refresh = () => {
-    if (typeof activeTab !== "undefined" && (activeTab === "spooktober"
-      || (activeTab === "home" && spookInSeason()))) spookLoadPrefs(true);
+    if (activeTab === "spooktober"
+      || (activeTab === "home" && spookInSeason())) spookLoadPrefs(true);
   };
   window.addEventListener("focus", refresh);
   document.addEventListener("visibilitychange", () => {
@@ -348,7 +348,7 @@ const SPOOK_KEYWORDS = new Set([
 
 function spookIsHorror(row) {
   if (/horror/i.test(String(row.genre || ""))) return true;
-  const e = (typeof ENRICH !== "undefined" && ENRICH[row._k]) || null;
+  const e = ENRICH[row._k] || null;
   if (!e || !e.igdbId) return false;
   if ((e.themes || []).some((t) => /horror/i.test(String(t)))) return true;
   return (e.keywords || []).some((k) => SPOOK_KEYWORDS.has(String(k).toLowerCase()));
@@ -363,7 +363,7 @@ function spookIsHorror(row) {
    the check is that the calendar stops offering you a game you've already beaten. */
 function spookIsDone(r) {
   if (r.completed) return true;
-  const done = typeof rowsByK === "function" ? rowsByK().completed : null;
+  const done = rowsByK().completed;
   if (!done) return false;
   const keys = r._members ? r._members.map((m) => m._k) : [r._k];
   return keys.some((k) => k && done.has(k));
@@ -373,7 +373,7 @@ let _spookPool = null, _spookPoolAt = -1;
 function spookPool() {
   if (_spookPool && _spookPoolAt === _enrichEpoch) return _spookPool;
   const rows = ((DATA.sheets.games || {}).rows || []).filter((r) => r.title && spookIsHorror(r));
-  const grouped = typeof groupByGame === "function" ? groupByGame(rows) : rows;
+  const grouped = groupByGame(rows);
   _spookPoolAt = _enrichEpoch;
   /* Done games come out AFTER grouping, because finishing it on any one copy finishes the
      game (groupRow merges the flag), and a PC copy you never touched shouldn't put a game
@@ -397,7 +397,7 @@ function spookAllGames() {
   if (_spookAll && _spookAllAt === spookSheetHash()) return _spookAll;
   const rows = ((DATA.sheets.games || {}).rows || []).filter((r) => r.title);
   _spookAllAt = spookSheetHash();
-  return (_spookAll = typeof groupByGame === "function" ? groupByGame(rows) : rows);
+  return (_spookAll = groupByGame(rows));
 }
 
 /* Resolving a saved night has to look at the RAW rows, not at either grouped list. A night
@@ -428,7 +428,7 @@ const spookRowFor = (key) => spookRowIndex().get(String(key)) || null;
    middle of a schedule where it is indistinguishable from a real one, and the whole value of
    the pace is that the plan is arithmetic you can check. */
 function spookHoursFor(row) {
-  const h = row && typeof playtimeOf === "function" ? +playtimeOf(row) : NaN;
+  const h = row ? +playtimeOf(row) : NaN;
   return Number.isFinite(h) && h > 0 ? h : null;
 }
 

@@ -168,7 +168,7 @@ function homePlayedElsewhere(row) {
    predictions are computed here from your own ratings. Both rotate daily from their full
    pool rather than always showing the same top 18.
 
-   Split out of renderHome so RECS landing in its own fetch can rebuild THIS SHELF instead
+   Split out of renderHome so RECS landing in its own fetch can rebuild THIS shelfState instead
    of the whole page — see patchHomeRecs. */
 function recShelfRows() {
   const byKey = new Map();
@@ -323,8 +323,7 @@ function wireHome(host, playing) {
   wireCoverRetry();
   wireHomeCards(host);
   // One banner, whichever event won the slot. evWireBanner covers Spooktober's too.
-  if (typeof evWireBanner === "function") evWireBanner(host);
-  else if (typeof wireSpookBanner === "function") wireSpookBanner(host);
+  evWireBanner(host);
   const pickMore = $("#hPickMore");
   // Land on an already-rolled game, not the empty builder — switchTab paints the picker (which
   // seeds the default backlog filter), then pickGame() rolls one and re-renders with the result.

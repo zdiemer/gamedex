@@ -60,7 +60,7 @@ function spookNightHtml(day, run) {
       </button></div>`;
   }
   const k = escapeHtml(String(row._k || ""));
-  const cs = typeof coverSrc === "function" ? coverSrc(ENRICH[row._k], "cover_big") : "";
+  const cs = coverSrc(ENRICH[row._k], "cover_big");
   const cover = cs
     ? `<img class="spk-cover" loading="lazy" decoding="async" src="${escapeHtml(cs)}" alt="">`
     : `<span class="spk-cover ph">${icon("i-library", 22)}</span>`;
@@ -167,7 +167,7 @@ function spookResultsHtml() {
   }
   // Best-rated first when you haven't typed anything: the top of a 1,400-game list should be
   // a recommendation, not whatever the sheet happens to start with.
-  const rank = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : 0);
+  const rank = (r) => (combinedRating(r) ?? 0);
   const sorted = q ? pool : pool.slice().sort((a, b) => rank(b) - rank(a));
   const shown = sorted.slice(0, 60);
   const cards = shown.map((r) => {
@@ -285,7 +285,7 @@ function renderSpooktober() {
   // Only the games on screen: the calendar's own 31, plus whatever the picker is showing.
   const seen = nights.map(([, r]) => r).filter(Boolean);
   const cands = SPOOK.picking == null ? [] : (SPOOK.all ? spookAllGames() : spookPool()).slice(0, 60);
-  if (typeof maybeEnrich === "function") maybeEnrich([...seen, ...cands]);
+  maybeEnrich([...seen, ...cands]);
 }
 
 function wireSpook(host) {
@@ -348,7 +348,7 @@ function wireSpook(host) {
       if (!res) return;
       res.innerHTML = spookResultsHtml();
       wireSpook(res);                       // the cards are new; the input is not
-      if (typeof maybeEnrich === "function") maybeEnrich(spookPool().slice(0, 60));
+      maybeEnrich(spookPool().slice(0, 60));
     };
     q.onkeydown = (e) => { if (e.key === "Escape") close(); };
   }
@@ -358,7 +358,7 @@ function wireSpook(host) {
     SPOOK.picking = null;
     SPOOK.dealt = days.slice().sort((a, b) => a - b);
     renderSpooktober();
-    if (typeof showToast === "function") showToast(done(res));
+    showToast(done(res));
   };
 
   // At one game per night the two numbers are the same and saying both is noise.
@@ -369,7 +369,7 @@ function wireSpook(host) {
   const fill = document.getElementById("spookFill");
   if (fill) fill.onclick = () => {
     const empty = spookNights().filter(([, r]) => !r).map(([d]) => d);
-    if (!empty.length) { if (typeof showToast === "function") showToast("Every night is spoken for"); return; }
+    if (!empty.length) { showToast("Every night is spoken for"); return; }
     roll(empty, (res) => (res.games
       ? rollText("Filled", res)
       : "Nothing on the shelf is short enough for the nights that are left"));
@@ -379,7 +379,7 @@ function wireSpook(host) {
   const reroll = document.getElementById("spookReroll");
   if (reroll) reroll.onclick = () => {
     const loose = spookRuns().filter((r) => r.row && !spookIsHeld(r));
-    if (!loose.length) { if (typeof showToast === "function") showToast("Every game is pinned or finished"); return; }
+    if (!loose.length) { showToast("Every game is pinned or finished"); return; }
     const days = [];
     for (const r of loose) for (let d = r.start; d <= r.end; d++) days.push(d);
     const held = spookGames() - loose.length;
@@ -394,7 +394,7 @@ function wireSpook(host) {
     spookSetHpd(hpd.value);
     SPOOK.picking = null;
     renderSpooktober();
-    if (typeof patchSpookBanner === "function") patchSpookBanner();
+    patchSpookBanner();
   };
 
   const repack = document.getElementById("spookRepack");
@@ -404,10 +404,8 @@ function wireSpook(host) {
     SPOOK.picking = null;
     SPOOK.dealt = spookRuns().filter((r) => r.row && !before.includes(r.start)).map((r) => r.start);
     renderSpooktober();
-    if (typeof showToast === "function") {
-      showToast(`Re-packed into ${res.games} game${res.games === 1 ? "" : "s"}` +
-        (res.dropped ? ` · ${res.dropped} no longer fit${res.dropped === 1 ? "s" : ""}` : ""));
-    }
+    showToast(`Re-packed into ${res.games} game${res.games === 1 ? "" : "s"}` +
+      (res.dropped ? ` · ${res.dropped} no longer fit${res.dropped === 1 ? "s" : ""}` : ""));
   };
 
   const reset = document.getElementById("spookReset");

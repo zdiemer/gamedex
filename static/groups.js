@@ -118,10 +118,10 @@ function groupNext(games) {
      remaster / remake / edition graph for that, and its bundle contents for the games you
      met inside a compilation (alreadyPlayed), so the pick skips everything you have
      already finished in some form and lands on the first game here that is genuinely new. */
-  const alt = (x) => (typeof alreadyPlayed === "function" ? alreadyPlayed(x) : null);
+  const alt = (x) => alreadyPlayed(x);
   const unfinished = games.filter((x) => !x.completed);
   const fresh = unfinished.filter((x) => !alt(x));
-  const next = fresh.find((x) => (typeof isCandidate === "function" ? isCandidate(x) : x.owned))
+  const next = fresh.find((x) => isCandidate(x))
     || fresh[0];
   // The one it stepped OVER, so the page can say why. Only worth naming when it really is
   // earlier than the pick — a later skip isn't what the eye was going to ask about, and
@@ -136,11 +136,11 @@ function groupNext(games) {
 function groupAggregates(games) {
   const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
   const rated = games.map((x) => x.rating).filter((v) => v != null);
-  const crits = games.map((x) => (typeof criticOf === "function" ? criticOf(x) : null))
+  const crits = games.map((x) => criticOf(x))
     .filter((v) => v != null);
   const played = games.reduce((s, x) => s + (playedHoursOf(x) ?? 0), 0);
   const left = games.filter((x) => !x.completed).reduce((s, x) => {
-    const t = typeof playtimeOf === "function" ? playtimeOf(x) : null;
+    const t = playtimeOf(x);
     return s + (t != null ? t : 0);
   }, 0);
   const spent = games.reduce((s, x) => s + (x.purchasePrice ? +x.purchasePrice : 0), 0);
@@ -192,7 +192,7 @@ function groupBest(s) {
    undercounting for the same reason. */
 function playedHoursOf(g) {
   if (!g.completed) return null;
-  const t = typeof historyOf === "function" ? historyOf(g).playTime : g.completionTime;
+  const t = historyOf(g).playTime;
   return t != null && t !== "" ? +t : null;
 }
 

@@ -69,7 +69,7 @@ function wrapCards(y) {
 // The last card is a handover: five games for January, best first. It is also where the
 // bracket gets its idea in March, which is the only thread between two events here.
 function wrapShortlist() {
-  const rate = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : (r.metacriticRating || 0));
+  const rate = (r) => (combinedRating(r) ?? 0);
   return evPool("wrapped-next", (r) => evOwnedUnfinished(r) && ["Will Play", "Must Play"].includes(String(r.priority || "")))
     .slice().sort((a, b) => rate(b) - rate(a)).slice(0, 5);
 }

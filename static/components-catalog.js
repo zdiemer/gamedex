@@ -838,7 +838,7 @@ const COMPONENT_SOURCES = [
     "name": "challengeSpotlight",
     "symbol": "challengeSpotlight",
     "file": "components/discovery/home.js",
-    "line": 115,
+    "line": 114,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -848,7 +848,7 @@ const COMPONENT_SOURCES = [
     "name": "renderHero",
     "symbol": "renderHero",
     "file": "components/discovery/home.js",
-    "line": 146,
+    "line": 144,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -858,7 +858,7 @@ const COMPONENT_SOURCES = [
     "name": "patchHomeCovers",
     "symbol": "patchHomeCovers",
     "file": "components/discovery/home.js",
-    "line": 159,
+    "line": 157,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -868,7 +868,7 @@ const COMPONENT_SOURCES = [
     "name": "recShelfHtml",
     "symbol": "recShelfHtml",
     "file": "components/discovery/home.js",
-    "line": 187,
+    "line": 185,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -878,7 +878,7 @@ const COMPONENT_SOURCES = [
     "name": "patchHomeRecs",
     "symbol": "patchHomeRecs",
     "file": "components/discovery/home.js",
-    "line": 199,
+    "line": 197,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -888,7 +888,7 @@ const COMPONENT_SOURCES = [
     "name": "patchHomeDaily",
     "symbol": "patchHomeDaily",
     "file": "components/discovery/home.js",
-    "line": 211,
+    "line": 209,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -898,7 +898,7 @@ const COMPONENT_SOURCES = [
     "name": "renderHome",
     "symbol": "renderHome",
     "file": "components/discovery/home.js",
-    "line": 218,
+    "line": 216,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2096,7 +2096,7 @@ const COMPONENT_SOURCES = [
     "name": "thmRecentHtml",
     "symbol": "thmRecentHtml",
     "file": "components/events/themes.js",
-    "line": 259,
+    "line": 257,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2106,7 +2106,7 @@ const COMPONENT_SOURCES = [
     "name": "thmLandingRender",
     "symbol": "thmLandingRender",
     "file": "components/events/themes.js",
-    "line": 278,
+    "line": 276,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2116,7 +2116,7 @@ const COMPONENT_SOURCES = [
     "name": "thmBannerHtml",
     "symbol": "thmBannerHtml",
     "file": "components/events/themes.js",
-    "line": 335,
+    "line": 333,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2418,7 +2418,7 @@ const COMPONENT_SOURCES = [
     "name": "dailyHomeCardHtml",
     "symbol": "dailyHomeCardHtml",
     "file": "components/games/dexle.js",
-    "line": 293,
+    "line": 292,
     "category": "Daily games",
     "tab": "daily"
   },

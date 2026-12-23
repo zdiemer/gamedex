@@ -101,7 +101,7 @@ function evPickerResultsHtml(used) {
   }
   // Best rated first when you haven't typed: the top of a long list should be a
   // recommendation, not wherever the sheet happens to start.
-  const rank = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : 0);
+  const rank = (r) => (combinedRating(r) ?? 0);
   const sorted = q ? pool : pool.slice().sort((a, b) => rank(b) - rank(a));
   const shown = sorted.slice(0, 60);
   const taken = used || new Map();
@@ -148,7 +148,7 @@ function evWirePicker(host, repaint, used) {
       if (!res) return;
       res.innerHTML = evPickerResultsHtml(used);
       evWirePicker(res, repaint, used);                 // the cards are new; the input is not
-      if (typeof maybeEnrich === "function") maybeEnrich((EVP.all ? evAllGames() : EVP.pool || []).slice(0, 60));
+      maybeEnrich((EVP.all ? evAllGames() : EVP.pool || []).slice(0, 60));
     };
     q.onkeydown = (e) => { if (e.key === "Escape") evPickerClose(repaint); };
   }
@@ -178,7 +178,7 @@ function evWirePicker(host, repaint, used) {
  */
 function evTileHtml(row, opts = {}) {
   if (!row) return `<span class="ev-tile empty">${opts.emptyText || "Empty"}</span>`;
-  const cs = typeof coverSrc === "function" ? coverSrc(ENRICH[row._k], "cover_big") : "";
+  const cs = coverSrc(ENRICH[row._k], "cover_big");
   const cover = cs
     ? `<img class="ev-cover" loading="lazy" decoding="async" src="${escapeHtml(cs)}" alt="">`
     : `<span class="ev-cover ph">${icon("i-library", 22)}</span>`;

@@ -63,7 +63,7 @@ async function dxSave() {
   const s = dxProgressSnapshot();
   try { localStorage.setItem(dxKey(), JSON.stringify(s)); }
   catch (_) { /* private mode: the server copy can still keep the round */ }
-  if (typeof IS_ADMIN !== "undefined" && IS_ADMIN) {
+  if (IS_ADMIN) {
     dxRemoteProgress = s;
     try {
       await fetch("api/prefs/dexleProgress", {
@@ -130,7 +130,7 @@ async function dxBumpStreak() {
   s.last = DX.date;
   dxPrefs = s;
   try { localStorage.setItem(DX_LOCAL, JSON.stringify(s)); } catch (_) {}
-  if (typeof IS_ADMIN === "undefined" || IS_ADMIN) {
+  if (IS_ADMIN) {
     try {
       await fetch("api/prefs/dexle", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s),
@@ -156,7 +156,7 @@ function dxBumpPracticeTally(won) {
 // The tally follows you between devices (prefs: dexlePractice). Each field only grows, so two
 // copies merge by taking the larger of each.
 function dxPushPractice(t) {
-  if (typeof IS_ADMIN !== "undefined" && !IS_ADMIN) return;
+  if (!IS_ADMIN) return;
   fetch("api/prefs/dexlePractice", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(t),
   }).catch(() => { /* the device mirror still counts it */ });
@@ -355,9 +355,9 @@ function wireDailyHome() {
 }
 
 function dailyHomeInit() {
-  if (typeof picrossHomeInit === "function") picrossHomeInit();
+  picrossHomeInit();
   dexleMetaInit();
-  if (typeof hiloMetaInit === "function") hiloMetaInit();
+  hiloMetaInit();
 }
 
 /* Landing state (core.js) — deliberately empty, like Picross's: DX is today's round

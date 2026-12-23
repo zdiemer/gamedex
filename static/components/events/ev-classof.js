@@ -8,7 +8,7 @@ function classofRender(host) {
   const year = st.dial;
   const now = evNow().getFullYear();
   const { rows, owned, done } = classofStats(year);
-  const rate = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : (r.metacriticRating || 0));
+  const rate = (r) => (combinedRating(r) ?? 0);
   const sorted = rows.slice().sort((a, b) => rate(b) - rate(a));
   const shown = sorted.slice(0, 60);
 
@@ -41,5 +41,5 @@ function classofRender(host) {
   host.querySelectorAll("[data-classof]").forEach((el) => {
     el.onclick = () => { classofSet(el.dataset.classof); classofRender(host); evWireTiles(host); };
   });
-  if (typeof maybeEnrich === "function") maybeEnrich(shown);
+  maybeEnrich(shown);
 }

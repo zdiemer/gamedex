@@ -68,7 +68,7 @@ function tlBucketLabel(r, spec) {
     if (vs.kind === "esttime") return v != null ? (bucketLabel(+v, PLAYTIME_BUCKETS) || "—") : "Unknown";
     return tlRatingBand(v);              // predicted / critic / user are all 0–1
   }
-  const type = spec.type || (typeof colByKey === "function" ? (colByKey(key) || {}).type : null);
+  const type = spec.type || (colByKey(key) || {}).type;
   if (key === "game" || key === "title") {
     // Strip diacritics first, so "Ōkami" buckets under O (and sits contiguously with the other
     // O's — cmpBy sorts titles accent-insensitively, so the label has to agree or you get a

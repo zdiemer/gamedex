@@ -846,7 +846,7 @@ const chKnowableUnbeaten = (c) => !c.groupBy || !CH_POST_HOC_FIELDS.has(chGroupF
    reason the card was combined in the first place. */
 function chDrawerRows(row) {
   if (!row || row._collection || row._wlOnly) return [];
-  const idx = typeof rowsByK === "function" ? rowsByK().games : null;
+  const idx = rowsByK().games;
   const ms = row._members && row._members.length > 1 ? (row._aggMembers || row._members) : [row];
   const out = [], seen = new Set();
   for (const m of ms) {
@@ -865,7 +865,7 @@ function chDrawerRows(row) {
 function chBeaten(row) {
   if (!row) return false;
   if (row.completed) return true;
-  const idx = typeof rowsByK === "function" ? rowsByK().completed : null;
+  const idx = rowsByK().completed;
   return !!(idx && row._k && idx.has(row._k));
 }
 
@@ -1061,8 +1061,8 @@ const CH_NAMED_GROUPERS = [
 // named few above that no column carries.
 function chGroupFields() {
   const cols = [...((DATA.sheets.games || {}).columns || []).filter((c) => c.facet)];
-  const igdb = typeof igdbFacetCols === "function" ? igdbFacetCols("games") : [];
-  const extra = typeof extraFacetCols === "function" ? extraFacetCols("games") : [];
+  const igdb = igdbFacetCols("games");
+  const extra = extraFacetCols("games");
   const dated = ((DATA.sheets.games || {}).columns || []).filter((c) => c.type === "date" || c.type === "money");
   const named = CH_NAMED_GROUPERS.map((g) => ({ ...g, facet: true, virtual: true, enriched: false, kind: "fn" }));
   const seen = new Set();
@@ -1109,7 +1109,7 @@ const chColByKey = (key) => chGroupCol(key);
 // multi-valued facet (themes) yields several buckets and a plain one yields one.
 function chFacetVals(row, col) {
   if (!col) return [];
-  return (typeof rowFacetItems === "function" ? rowFacetItems(row, col) : []).map((i) => i.key);
+  return rowFacetItems(row, col).map((i) => i.key);
 }
 
 /* A stored definition -> a challenge object computeChallenge understands.
@@ -1128,8 +1128,8 @@ function chFromCustom(def) {
   const sig = JSON.stringify(def);
   const hit = _chCustom.get(sig);
   if (hit) return hit;
-  const tree = typeof pickDecode === "function" ? pickDecode(def.fb || "") : null;
-  const match = tree && typeof compilePick === "function" ? compilePick(tree) : () => true;
+  const tree = pickDecode(def.fb || "");
+  const match = tree ? compilePick(tree) : () => true;
   const out = {
     id: def.id,
     icon: def.icon || "i-target",
@@ -1152,7 +1152,7 @@ function chCustomBlurb(def) {
   const gl = g ? g.label : def.groupBy;
   // describePicker takes any node, so a challenge and a saved picker describe their
   // criteria in the same words — one summariser, not two.
-  const desc = (typeof describePicker === "function" && def.fb)
+  const desc = def.fb
     ? describePicker(pickDecode(def.fb)) : "";
   return `Beat one game per ${gl}${desc ? `, limited to ${desc}` : ""}.`;
 }

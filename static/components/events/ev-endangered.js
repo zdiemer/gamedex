@@ -62,5 +62,5 @@ function endRender(host) {
   // Looking at the queue is what makes it quiet again. Done after the render so the page
   // you are looking at still shows how many were new when you arrived.
   if (fresh) setTimeout(endMarkSeen, 0);
-  if (typeof maybeEnrich === "function") maybeEnrich(queue.slice(0, 40).concat(gone.slice(0, 12)));
+  maybeEnrich(queue.slice(0, 40).concat(gone.slice(0, 12)));
 }

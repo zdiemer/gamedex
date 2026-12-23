@@ -108,7 +108,7 @@ function buildTranslationsSheet(force) {
   DATA.sheets.translations = { columns: TRANSLATION_COLUMNS, rows };
   _twSheetBuilt = true;
   resetSearchCache();               // the rows array changed identity (filters.js memo)
-  if (typeof applyDrawerFromURL === "function") applyDrawerFromURL();
+  applyDrawerFromURL();
 }
 
 async function loadTranslations(force) {
@@ -145,7 +145,7 @@ const twDefaultFacets = () => ({ quality: new Set(["Human"]) });
 TAB_RESET.translations = () => {
   if (tabState.translations) tabState.translations.facets = twDefaultFacets();
 };
-if (typeof tabState !== "undefined" && tabState.translations) {
+if (tabState.translations) {
   tabState.translations.facets = twDefaultFacets();
 }
 

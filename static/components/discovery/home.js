@@ -92,7 +92,6 @@ function onThisDay() {
 }
 
 async function fillChallengeSpotlight(slot, run) {
-  if (typeof CHALLENGES === "undefined") return;
   const epoch = _enrichEpoch, data = DATA, day = chToday();
   const results = [];
   for (const challenge of CHALLENGES) {
@@ -113,7 +112,6 @@ async function fillChallengeSpotlight(slot, run) {
 }
 
 function challengeSpotlight(results) {
-  if (typeof CHALLENGES === "undefined") return "";
   const live = results.filter((r) => r.total && r.remaining.size);
   if (!live.length) return "";
   live.sort((a, b) => a.remaining.size - b.remaining.size);
@@ -205,14 +203,14 @@ function patchHomeRecs() {
   if (homeState.cardRows) for (const { row } of recRows) homeState.cardRows.set("games:" + String(row._k || ""), row);
   wireHomeCards(slot);
   // These rows were not on screen at first paint, so nothing has asked for their covers.
-  if (typeof maybeEnrich === "function") maybeEnrich(recRows.map((x) => x.row));
+  maybeEnrich(recRows.map((x) => x.row));
 }
 
 function patchHomeDaily() {
   const slot = document.getElementById("hDailySlot");
   if (!slot || activeTab !== "home") return;
-  slot.innerHTML = typeof dailyHomeCardHtml === "function" ? dailyHomeCardHtml() : "";
-  if (typeof wireDailyHome === "function") wireDailyHome();
+  slot.innerHTML = dailyHomeCardHtml();
+  wireDailyHome();
 }
 
 function renderHome() {
@@ -239,9 +237,9 @@ function renderHome() {
   // The lead section: a grid of big poster cards right under the hero. Rotate six out of the
   // top ~60 predicted so it's a fresh set daily but always from the strongest picks.
   const loved = dailyStable(hRows()
-    .filter((r) => !r.completed && !r.playingStatus && (typeof isCandidate !== "function" || isCandidate(r))
+    .filter((r) => !r.completed && !r.playingStatus && isCandidate(r)
       && !homePlayedElsewhere(r))
-    .map((r) => ({ r, p: typeof predictedCached === "function" ? predictedCached(r) : null }))
+    .map((r) => ({ r, p: predictedCached(r) }))
     .filter((x) => x.p && x.p.confidence >= 0.75)
     .sort((a, b) => b.p.score - a.p.score)
     .slice(0, 60), 6, "loved", (x) => String(x.r._k || ""));
@@ -264,8 +262,7 @@ function renderHome() {
     // isn't here every day, so it has to be the first thing you see or it may as well not
     // exist. There is room for exactly one, and when windows overlap the registry decides
     // which (events.js). With nothing in season this returns "" and Home is what it was.
-    (typeof evHomeBannerHtml === "function" ? evHomeBannerHtml()
-      : (typeof spookBannerHtml === "function" ? spookBannerHtml() : "")) +
+    evHomeBannerHtml() +
     heroSection(playing) +
     (loved.length ? `<section class="h-sect">
       <div class="h-sect-head"><h2>${icon("i-trend", 17)} You'd probably love</h2>
@@ -279,7 +276,7 @@ function renderHome() {
     shelf("hNext", `${icon("i-play", 16)} Up next`, upNext.map((r) => homeCard(r, "games"))) +
     shelf("hHold", `${icon("i-clock", 16)} On hold`, onHold.map((r) => homeCard(r, "games",
       r.dateStarted ? `Started ${escapeHtml(fmtDate(r.dateStarted))}` : ""))) +
-    `<div id="hDailySlot">${typeof dailyHomeCardHtml === "function" ? dailyHomeCardHtml() : ""}</div>` +
+    `<div id="hDailySlot">${dailyHomeCardHtml()}</div>` +
     onThisDay() +
     shelf("hRecent", `${icon("i-trophy", 16)} Recently completed`, recent.map((r) => homeCard(r, "completed",
       r.rating != null ? `You gave it ${Math.round(r.rating * 100)}%` : (r.date ? escapeHtml(fmtDate(r.date)) : "")))) +
@@ -292,8 +289,8 @@ function renderHome() {
 
   wireHome(host, playing);
   scheduleHomeChallenges();
-  if (typeof wireDailyHome === "function") wireDailyHome();
-  if (typeof dailyHomeInit === "function") dailyHomeInit();
+  wireDailyHome();
+  dailyHomeInit();
 
   /* Ask for THESE games' covers now, instead of waiting for the whole-library map.
      maybeEnrich was wired into the grid (table.js) and search, but never here — so the

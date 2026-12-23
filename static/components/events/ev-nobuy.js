@@ -76,5 +76,5 @@ function nobuyRender(host) {
   if (join) join.onclick = () => { st.joined = true; evSave(); nobuyRender(host); evWireTiles(host); };
   const leave = document.getElementById("nobuyLeave");
   if (leave) leave.onclick = () => { st.joined = false; evSave(); nobuyRender(host); evWireTiles(host); };
-  if (typeof maybeEnrich === "function") maybeEnrich(vault.slice(0, 8));
+  maybeEnrich(vault.slice(0, 8));
 }

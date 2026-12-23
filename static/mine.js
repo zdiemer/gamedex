@@ -139,7 +139,7 @@ const MINE_PLAT_FAMILY = {
 // key → games-sheet row, memoized per rows array so a data reload rebuilds it.
 let _mineRowIdx = null, _mineRowSrc = null;
 function mineRowOf(key) {
-  const rows = (((typeof DATA !== "undefined" && DATA ? DATA.sheets : {}) || {}).games || {}).rows || [];
+  const rows = (((DATA ? DATA.sheets : {}) || {}).games || {}).rows || [];
   if (rows !== _mineRowSrc) {
     _mineRowSrc = rows;
     _mineRowIdx = new Map(rows.map((r) => [r._k, r]));

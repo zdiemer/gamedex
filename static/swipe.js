@@ -209,7 +209,7 @@ function swipeInsertLocal(body, x) {
   ((DATA.sheets.games || {}).rows || []).push(row);
   const previousEnrich = swipeSeedEnrichment(body, x);
   if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
-  if (typeof buildWishlistSheet === "function") buildWishlistSheet();
+  buildWishlistSheet();
   return { row, previousEnrich };
 }
 
@@ -318,7 +318,7 @@ async function swipeUndo() {
     swipeForget(last.x.row.igdbId);
     _swipeAccepted = Math.max(0, _swipeAccepted - 1);
     if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
-    if (typeof buildWishlistSheet === "function") buildWishlistSheet();
+    buildWishlistSheet();
     _swipeLast = null;
     showToast("Wishlist add undone");
   } catch (err) {

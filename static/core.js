@@ -55,8 +55,12 @@ const pageSizeOf = (tab) => {
    challenges.js). app.js only dispatches — nothing in the spine has to know what a
    challenge or a shelf is.
 
-   VIEW state only. A tab's loaded data (SHELF.games, CAT) and its display preferences
-   are not view state and must survive. */
+   VIEW state only. A tab's loaded data (shelfState.games, CAT) and its display preferences
+   are not view state and must survive.
+
+   Naming: a tab's mutable state object is camelCase `<tab>State` (statsState, shelfState,
+   pickState…). UPPERCASE globals are data loaded from the server (DATA, ENRICH, CAT,
+   MINE) or constant tables. */
 const TAB_RESET = {};
 
 // The top-bar search is GLOBAL now — it answers "do I already own or have this on order?"

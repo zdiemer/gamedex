@@ -15,7 +15,7 @@
  * the case, turned.
  */
 
-const SHELF = { games: [], loaded: false, filter: "", plat: "" };
+const shelfState = { games: [], loaded: false, filter: "", plat: "" };
 
 const PX_MM = 1.28;                  // one scale, millimetres -> pixels, for everything
 const SHELF_REST_Y = 24;             // +y turns the LEFT wall (the spine) toward you
@@ -158,12 +158,12 @@ function shObserveFit(root) {
 }
 
 async function loadShelf() {
-  if (SHELF.loaded) return;
+  if (shelfState.loaded) return;
   const r = await fetch("api/shelf");
   if (!r.ok) return;
   const d = await r.json();
-  SHELF.games = d.games || [];
-  SHELF.loaded = true;
+  shelfState.games = d.games || [];
+  shelfState.loaded = true;
 }
 
 // The board width depends on the viewport, so re-pack when it changes. Debounced, and a
@@ -187,9 +187,9 @@ function shOnResize() {
 /* ---------- the rows of spines ---------- */
 
 function shelfVisible() {
-  const q = SHELF.filter.trim().toLowerCase();
-  return SHELF.games.filter((g) =>
-    (!SHELF.plat || g.p === SHELF.plat) &&
+  const q = shelfState.filter.trim().toLowerCase();
+  return shelfState.games.filter((g) =>
+    (!shelfState.plat || g.p === shelfState.plat) &&
     (!q || (g.t || "").toLowerCase().includes(q)));
 }
 
@@ -255,7 +255,7 @@ function shFitCase(el, g, img) {
   const dims = document.getElementById("shDims");
   if (dims) dims.textContent = `${w} × ${g.case.h} × ${g.case.d} mm`;
   // The thing inside was sized against the box's old shape; give it the new one.
-  if (typeof mediaResize === "function") mediaResize(el, g.p, { w, h: g.case.h });
+  mediaResize(el, g.p, { w, h: g.case.h });
   if (shCur >= 0) shPaint();                     // the pull animation is mid-flight; keep it centred
 }
 
@@ -379,10 +379,10 @@ function shBindSheet(card) {
 // full shelf reload.
 async function reloadShelfBox(k) {
   const r = await fetch("api/shelf");
-  if (r.ok) SHELF.games = (await r.json()).games || SHELF.games;
+  if (r.ok) shelfState.games = (await r.json()).games || shelfState.games;
   paintShelfRows();
-  const g = SHELF.games.find((x) => x.k === k);
-  if (g) shelfOpen(SHELF.games.indexOf(g));
+  const g = shelfState.games.find((x) => x.k === k);
+  if (g) shelfOpen(shelfState.games.indexOf(g));
 }
 
 function shPaint() {
@@ -506,9 +506,9 @@ function shelfTeardown() {
   syncScrollLock?.();
 }
 
-// Landing state (core.js). The filters only — SHELF.games/loaded is the /api/shelf
+// Landing state (core.js). The filters only — shelfState.games/loaded is the /api/shelf
 // payload, and dropping it would re-fetch and flash "Reading the shelf…" every visit.
-TAB_RESET.shelf = () => { SHELF.filter = ""; SHELF.plat = ""; };
+TAB_RESET.shelf = () => { shelfState.filter = ""; shelfState.plat = ""; };
 
 /* ---------- turning it, once it's out ---------- */
 

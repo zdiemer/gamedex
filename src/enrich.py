@@ -10,7 +10,6 @@ as `_k`; sources resolve independently and are merged at read time.
 from __future__ import annotations
 
 import json
-import os
 import re
 import logging
 import sqlite3
@@ -286,7 +285,9 @@ from cooptimus import PLATFORMS as _COOP_SYSTEM_IDS          # noqa: E402
 _COOP_PLATFORMS = frozenset(_COOP_SYSTEM_IDS)
 
 _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
-VALUE_RESCRAPE_DAYS = int(os.environ.get("VALUE_RESCRAPE_DAYS", "7"))
+# Defaults only: app.py reads VALUE_RESCRAPE_DAYS / RELEASE_REFRESH_DAYS from the
+# environment and passes them to Enricher, so importing this module reads no config.
+VALUE_RESCRAPE_DAYS = 7
 # Bump when the shape or the source map of `stores` changes — the backfill
 # rebuilds every record instead of skipping the ones that already have a value.
 STORES_VERSION = "4"
@@ -312,7 +313,7 @@ TITLE_RULE_VERSION = "1"
 RELEASE_VERSION = "1"
 # How often the unfinished games (early access, alpha, beta…) get their status re-asked. See
 # backfill_release: the steady-state pass is a couple of hundred ids, not the library.
-RELEASE_REFRESH_DAYS = float(os.environ.get("RELEASE_REFRESH_DAYS", "7"))
+RELEASE_REFRESH_DAYS = 7.0
 # GameTDB is dump-backed, so a re-match is free — bump this and every disc picks up the
 # new record shape (this bump adds the box front, `cover`).
 GAMETDB_VERSION = "2"
@@ -341,8 +342,12 @@ PCGW_VERSION = "2"
 
 class Enricher:
     def __init__(self, igdb_client, db_path: str, backfill: bool = False,
-                 secondary: dict = None, fallback=None):
+                 secondary: dict = None, fallback=None,
+                 value_rescrape_days: int = VALUE_RESCRAPE_DAYS,
+                 release_refresh_days: float = RELEASE_REFRESH_DAYS):
         self._igdb = igdb_client
+        self._value_rescrape_days = value_rescrape_days
+        self._release_refresh_days = release_refresh_days
         self._secondary = dict(secondary or {})     # name -> client
         self._fallback = fallback                   # tried when IGDB misses
         self._backfill = backfill
@@ -539,7 +544,7 @@ class Enricher:
                 # The "last scraped" date lives in the DB, not in memory: this
                 # process restarts on every deploy, and an in-memory counter
                 # would kick off a 4-hour scrape each time.
-                if self._days_since_scrape() >= VALUE_RESCRAPE_DAYS:
+                if self._days_since_scrape() >= self._value_rescrape_days:
                     if self.refresh_source("gameye"):
                         self._drain("gameye", timeout=8 * 3600)
                     self._kv_set("gameye_scraped", datetime.now(timezone.utc).date().isoformat())
@@ -1555,7 +1560,7 @@ class Enricher:
                     self._kv_set("release_version", RELEASE_VERSION)
                     log.info("release backfill: %d records updated", stats["n"])
             first = False
-            if self._stop.wait(RELEASE_REFRESH_DAYS * 86400):
+            if self._stop.wait(self._release_refresh_days * 86400):
                 return
 
     def _await_reindex(self) -> bool:

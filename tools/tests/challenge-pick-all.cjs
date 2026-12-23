@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreTables } = require('./app-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 
@@ -11,6 +11,7 @@ const context = {
   pickCond: (key, vals) => ({ key, vals, not: false }),
 };
 vm.createContext(context);
+vm.runInContext(coreTables(), context);
 vm.runInContext(readAppSource('static/challenges.js'), context);
 const run = (code) => vm.runInContext(code, context);
 const plain = (v) => JSON.parse(JSON.stringify(v));

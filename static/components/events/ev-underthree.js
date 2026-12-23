@@ -23,7 +23,7 @@ function u3Render(host) {
   const ev = EV.byId.underthree;
   const s = u3YearState();
   const pool = u3Pool();
-  const rate = (r) => (typeof combinedRating === "function" ? (combinedRating(r) ?? 0) : (+r.metacriticRating || 0));
+  const rate = (r) => (combinedRating(r) ?? 0);
   const shortlist = pool.filter((r) => !u3Has(evKey(r))).sort((a, b) => rate(b) - rate(a)).slice(0, 24);
   const hours = u3Hours();
   const left = Math.max(0, s.target - hours);
@@ -71,5 +71,5 @@ function u3Render(host) {
   });
   const target = document.getElementById("u3Target");
   if (target) target.onchange = () => { u3SetTarget(target.value); u3Render(host); evWireTiles(host); };
-  if (typeof maybeEnrich === "function") maybeEnrich(shortlist.concat(s.cleared.map((c) => evRow(c.key)).filter(Boolean)));
+  maybeEnrich(shortlist.concat(s.cleared.map((c) => evRow(c.key)).filter(Boolean)));
 }

@@ -87,7 +87,7 @@ function pickSheetSet(open) {
   if (!open && pickPop.path !== null) dismissPickPop();
   // The page behind the sheet holds still (drawer.js owns the lock, and knows a desktop
   // "sheet" has no box to lock for).
-  if (typeof syncScrollLock === "function") syncScrollLock();
+  syncScrollLock();
   // Modal focus discipline, phones only: in on open, back to the Criteria pill (or
   // whoever opened it) on close.
   if (!pickSheetMedia.matches || open === was) return;
@@ -364,7 +364,7 @@ function pickExtraFields() {
        it allows low-priority and unreleased games — so a bucket handed over from
        Challenges has to be able to say "and it would really count". */
     { key: "__pk_candidate", label: "Challenge candidate", group: "Progress", kind: "fn",
-      getVals: (r) => (typeof isCandidate === "function" && isCandidate(r) ? ["Yes"] : ["No"]) },
+      getVals: (r) => (isCandidate(r) ? ["Yes"] : ["No"]) },
     // An empty ladder means the column is empty too — offering it would be a dead end.
   ].filter((f) => f.kind !== "bucket" || f.buckets.length);
 }
@@ -388,7 +388,7 @@ function pickFields() {
    the field picker keeps offering fields and not every field × every transform. */
 const pickFieldByKey = (k) =>
   pickFields().find((f) => f.key === k) ||
-  (typeof chGroupCol === "function" ? chGroupCol(k) : null);
+  chGroupCol(k);
 
 /* ---- the filter tree ----------------------------------------------------
    A group is {op:"and"|"or", not, kids}; a criterion is {key, vals, not}. Groups
@@ -578,7 +578,7 @@ function pickFieldValues(field, except) {
     }
   }
   const vals = [...counts.entries()].map(([key, v]) => ({ key, label: v.label, n: v.n }));
-  const rank = typeof valueOrderOf === "function" ? valueOrderOf(field) : null;
+  const rank = valueOrderOf(field);
   if (field.buckets) {                       // ladders have a meaning-order, not a count-order
     const ord = new Map(field.buckets.map((b, i) => [b.label, i]));
     vals.sort((a, b) => (ord.get(a.key) ?? 99) - (ord.get(b.key) ?? 99));
@@ -704,7 +704,7 @@ const pickIsDefault = () =>
 
    PREFS_KEYS is a const in extras.js, which loads AFTER this file — read it at runtime
    (inside these functions) and never at parse time. See the note at extras.js's PREFS_KEYS. */
-const savedPickers = () => (typeof prefsLocal === "function" ? prefsLocal("pickers") : []);
+const savedPickers = () => prefsLocal("pickers");
 const storePickers = (l) => prefsSave("pickers", l.slice(0, 24));
 
 // The criteria in words: the chip row's tooltip, and the name the save prompt suggests.
@@ -1132,6 +1132,6 @@ TAB_RESET.pick = () => {
   // visit. Drop the class and tell the lock, or the page stays pinned under a sheet
   // that is no longer showing.
   $("#pickSheet")?.classList.remove("open");
-  if (typeof syncScrollLock === "function") syncScrollLock();
+  syncScrollLock();
   applyPreset(PICK_DEFAULT_PRESET);
 };

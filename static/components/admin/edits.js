@@ -7,7 +7,7 @@
 // Grouped cards have no single row to write to, and a wishlist/recommendation row
 // isn't in the collection at all.
 function editsQuickHtml(row) {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return "";
+  if (!IS_ADMIN) return "";
   if (!row || !row._k || row._collection || row._wlOnly) return "";
   if ((drawerSheet || "games") !== "games") return "";
   // A grouped card is several platform copies under one title, and a cell belongs to
@@ -69,7 +69,7 @@ function editsModal(title, inner, cls) {
 
 /* ---- add a game --------------------------------------------------------- */
 function openAddGame(prefill) {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return;
+  if (!IS_ADMIN) return;
   const m = editsModal("Add a game", `
     <p class="ce-sub">Search IGDB for the game, then fill in the columns only you know.
       It lands in the collection straight away and is staged until you key it into the
@@ -245,10 +245,10 @@ function openAddGame(prefill) {
       ((DATA.sheets.games || {}).rows || []).push(row);
       if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
       m.close();
-      if (typeof renderAll === "function") renderAll();
+      renderAll();
       showToast(body.igdbPinned ? "Added — IGDB pinned, other sources matching" : "Added", "i-check");
       // Straight into its drawer: the next thing you want is to see what came back.
-      if (typeof openDrawer === "function") openDrawer(row, "games");
+      openDrawer(row, "games");
     };
   }
 
@@ -260,7 +260,7 @@ function openAddGame(prefill) {
 
 /* ---- pending edits ------------------------------------------------------ */
 function openPendingEdits() {
-  if (typeof IS_ADMIN === "undefined" || !IS_ADMIN) return;
+  if (!IS_ADMIN) return;
   const m = editsModal("Pending edits", `<div class="muted">Loading…</div>`, "ed-wide");
   const render = async () => {
     let body;
@@ -387,10 +387,8 @@ function openPendingEdits() {
           || { ...pending.fields, _rowId: rowId, _added: true, _k: pending.matchKey,
                _igdbId: pending.igdbId };
         m.close();
-        if (typeof openDrawer === "function") {
-          openDrawer(row, pending.sheet || "games", false,
-            { label: "Pending edits", open: openPendingEdits });
-        }
+        openDrawer(row, pending.sheet || "games", false,
+          { label: "Pending edits", open: openPendingEdits });
       };
     });
   };

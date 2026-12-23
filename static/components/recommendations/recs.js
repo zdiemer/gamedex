@@ -10,14 +10,14 @@ const recsMsg = (html) =>
    renderAll (app.js) shows #recs when this is false and the shared listing when it's true. */
 function recsReady() {
   const host = $("#recs");
-  if (typeof catEnabled === "function" && !catEnabled()) {
+  if (!catEnabled()) {
     host.innerHTML = recsMsg(`The IGDB catalog isn't enabled, so there's nothing to recommend from.
       Set <code>igdb.catalogue: true</code> and give the crawl a few minutes.`);
     return false;
   }
-  if (typeof CAT === "undefined" || !CAT) {
+  if (!CAT) {
     host.innerHTML = recsMsg(`${icon("i-sparkle", 16)} Fetching the IGDB catalog…`);
-    if (!_recsBusy && typeof ensureCatalogue === "function") {
+    if (!_recsBusy) {
       _recsBusy = true;
       ensureCatalogue().then(() => { _recsBusy = false; if (activeTab === "recs") renderAll(); });
     }
@@ -29,7 +29,7 @@ function recsReady() {
   }
   // Wait for the ownership/tag map before spending time fitting a model that
   // would immediately be invalidated (and briefly recommending tracked games).
-  if (typeof ENRICH_ENABLED !== "undefined" && ENRICH_ENABLED && !ENRICH_READY) {
+  if (ENRICH_ENABLED && !ENRICH_READY) {
     ENRICH_WAITING = true;
     if (typeof ENRICH_BATCH_DONE === "function") ENRICH_BATCH_DONE();
     host.innerHTML = recsMsg("Loading your library’s game data…");
