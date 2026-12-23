@@ -275,7 +275,7 @@ function shBuild(i) {
       const im = new Image();
       im.draggable = false;
       im.onerror = () => man.remove();
-      im.src = `/api/manual/cover?u=${encodeURIComponent(art.manualPdf)}`;
+      im.src = `api/manual/cover?u=${encodeURIComponent(art.manualPdf)}`;
       man.appendChild(im);
       lid.appendChild(man);
     }
@@ -633,7 +633,7 @@ function openCoverEditor({ key, platform, title, hasUpload, caseDefault, existin
   // Reopening a game that already has art: pull its original image back in, at the
   // rotation and guides it was saved with, so you adjust rather than start over.
   if (existing) {
-    fetch(`/api/shelf/original?key=${encodeURIComponent(key)}`)
+    fetch(`api/shelf/original?key=${encodeURIComponent(key)}`)
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => { if (b) loadBlob(b, { rotate: existing.rotate || 0, crop: existing.crop }); })
       .catch(() => {});
@@ -642,7 +642,7 @@ function openCoverEditor({ key, platform, title, hasUpload, caseDefault, existin
   $("#ceCancel").onclick = () => close();
   if (hasUpload) $("#ceRemove").onclick = async () => {
     $("#ceRemove").disabled = true;
-    await fetch(`/api/shelf/cover?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+    await fetch(`api/shelf/cover?key=${encodeURIComponent(key)}`, { method: "DELETE" });
     close(); onDone && onDone();
   };
 
@@ -677,7 +677,7 @@ function openCoverEditor({ key, platform, title, hasUpload, caseDefault, existin
       q.set("cx2", crop.x2.toFixed(4)); q.set("cy2", crop.y2.toFixed(4));
     }
     try {
-      const r = await fetch(`/api/shelf/cover?${q}`, { method: "POST", body: file });
+      const r = await fetch(`api/shelf/cover?${q}`, { method: "POST", body: file });
       // HTTP/2 (production behind Traefik) sends no statusText, so reading it left the
       // message blank on every failure. Read the JSON error, then the body, then status.
       if (!r.ok) {

@@ -113,7 +113,7 @@ class VgChartzClient:
             })
         return out
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         results = self._search(title)
         best = None
@@ -128,7 +128,7 @@ class VgChartzClient:
                 best = r                     # right game, other platform — hold it
         return self._to_record(best) if best else None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         m = re.search(r"[?&]id=(\d+)", url or "")
         if not m:
             return None

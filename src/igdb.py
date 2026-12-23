@@ -347,7 +347,7 @@ class IgdbClient:
         return self._search(title)
 
     def match(self, title, platform=None, release_year=None,
-              developer=None, publisher=None, franchise=None):
+              developer=None, publisher=None, franchise=None) -> tuple[dict | None, float]:
         """Return (enrichment_dict, score) for the best acceptable candidate, or
         (None, 0) when nothing clears the confidence bar (blank-on-low-confidence)."""
         game = ExcelGame(
@@ -695,7 +695,7 @@ class IgdbClient:
         res = self._post("games", f"{_FIELDS} where id = {iid}; limit 1;")
         return self.enrichment_from_result(res[0]) if res else None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: build an enrichment record from a pasted IGDB URL."""
         m = re.search(r"/games/([^/?#]+)", url)
         if not m:

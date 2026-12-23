@@ -55,7 +55,7 @@ class VndbClient:
             return None
         return self.match(meta["title"], meta.get("platform"), meta.get("year"))
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         for r in self._search(title):
             names = self._names(r)
@@ -69,7 +69,7 @@ class VndbClient:
                 return self._to_record(r)
         return None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping from a vndb.org/vNNNN url."""
         m = re.search(r"/(v\d+)", url or "")
         if not m:

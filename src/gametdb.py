@@ -77,7 +77,7 @@ def title_key(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-class GameTdb:
+class GameTdbClient:
     def __init__(self, cache_dir: str = "/data/gametdb", ttl_days: int = 30):
         self._dir = pathlib.Path(cache_dir)
         self._dir.mkdir(parents=True, exist_ok=True)

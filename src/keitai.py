@@ -152,7 +152,7 @@ class KeitaiClient:
         self._v = validator or MatchValidator()
         self._s = requests.Session()
         self._s.headers["User-Agent"] = _UA
-        self._rl = RateLimiter(3)             # gentle on a volunteer wiki
+        self._limiter = RateLimiter(3)             # gentle on a volunteer wiki
 
     @property
     def configured(self) -> bool:
@@ -165,7 +165,7 @@ class KeitaiClient:
     def _api(self, **params):
         params.setdefault("format", "json")
         params.setdefault("formatversion", "2")
-        self._rl.wait()
+        self._limiter.wait()
         r = self._s.get(API, params=params, timeout=25)
         r.raise_for_status()
         return r.json()
@@ -237,7 +237,7 @@ class KeitaiClient:
             "confidence": score,
         }
 
-    def override_from_url(self, title: str, url: str):
+    def override_from_url(self, title: str, url: str) -> dict | None:
         """Manual mapping: take the page straight from a pasted Keitai Wiki URL.
 
         No validation — you chose this page, so the score is a full manual 15. This is how
@@ -253,7 +253,7 @@ class KeitaiClient:
             return None
         return self._record(page, _fields(wt), wt, 15)
 
-    def match(self, game: ExcelGame):
+    def match(self, game: ExcelGame) -> dict | None:
         """First candidate the validator accepts. Platform is never compared — the wiki
         talks about 'i-mode' where the sheet says 'DoJa' — so the score rests on the
         title, the year, and the publisher/developer, exactly as the IGN source does."""

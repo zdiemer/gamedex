@@ -150,7 +150,7 @@ class HltbClient:
         resp.raise_for_status()
         return _json(resp, "search")
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         data = self._search(title)
         for r in (data or {}).get("data", []):
@@ -164,7 +164,7 @@ class HltbClient:
                 return self._to_hltb(r)
         return None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: pick the HLTB result whose game id matches the URL."""
         m = re.search(r"/game/(\d+)", url)
         if not m:

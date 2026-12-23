@@ -113,7 +113,7 @@ class CooptimusClient:
     def supports(self, platform) -> bool:
         return platform in PLATFORMS
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         if platform not in PLATFORMS:
             return None
         self._limiter.wait()

@@ -55,7 +55,7 @@ class SpeedrunClient:
         r.raise_for_status()
         return r.json()
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         j = self._get("/games", {"name": title, "max": 5})
         for g in (j or {}).get("data") or []:
@@ -66,7 +66,7 @@ class SpeedrunClient:
                 return self._records(g)
         return None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping from a speedrun.com/<abbrev> url."""
         slug = (url or "").rstrip("/").rsplit("/", 1)[-1]
         if not slug:

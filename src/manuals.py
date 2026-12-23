@@ -117,7 +117,7 @@ class ManualClient:
         self._v = validator or MatchValidator()
         self._s = requests.Session()
         self._s.headers["User-Agent"] = _UA
-        self._rl = RateLimiter(3)              # the Archive is a charity; don't hammer it
+        self._limiter = RateLimiter(3)              # the Archive is a charity; don't hammer it
 
     @property
     def configured(self) -> bool:
@@ -135,14 +135,14 @@ class ManualClient:
         params = [("q", q), ("rows", str(rows)), ("output", "json"),
                   ("fl[]", "identifier"), ("fl[]", "title"), ("fl[]", "year"),
                   ("fl[]", "collection")]
-        self._rl.wait()
+        self._limiter.wait()
         r = self._s.get(SEARCH, params=params, timeout=25)
         r.raise_for_status()
         return (r.json().get("response") or {}).get("docs") or []
 
     def _files(self, identifier: str) -> dict:
         """What the item actually contains — is there a PDF, and how many pages?"""
-        self._rl.wait()
+        self._limiter.wait()
         r = self._s.get(META.format(identifier), timeout=25)
         r.raise_for_status()
         j = r.json() or {}
@@ -176,7 +176,7 @@ class ManualClient:
         name = next((f.get("name") for f in files if f.get("format") == "Scandata"), None)
         if not name:
             return None                       # no page record: say nothing rather than guess
-        self._rl.wait()
+        self._limiter.wait()
         try:
             r = self._s.get(DOWNLOAD.format(identifier, urllib.parse.quote(name)), timeout=25)
             r.raise_for_status()
@@ -206,7 +206,7 @@ class ManualClient:
             "confidence": score,
         }
 
-    def override_from_url(self, title: str, url: str):
+    def override_from_url(self, title: str, url: str) -> dict | None:
         """Manual mapping: paste an archive.org item URL and it's pinned. No validation — you
         picked it, so it's right."""
         m = re.search(r"archive\.org/(?:details|embed)/([^/?#]+)", (url or "").strip())
@@ -225,7 +225,7 @@ class ManualClient:
             return None
         return self.match(meta.get("title"), meta.get("platform"), meta.get("year"))
 
-    def match(self, title: str, platform=None, year=None):
+    def match(self, title: str, platform=None, year=None) -> dict | None:
         if not title:
             return None
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)

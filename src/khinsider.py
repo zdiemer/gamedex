@@ -134,7 +134,7 @@ class KhinsiderClient:
     def match_meta(self, meta: dict):
         return self.match(meta.get("title"), meta.get("platform"), meta.get("year"))
 
-    def match(self, title: str, platform=None, year=None):
+    def match(self, title: str, platform=None, year=None) -> dict | None:
         if not title:
             return None
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
@@ -199,7 +199,7 @@ class KhinsiderClient:
         rec["confidence"] = 12 if best.get("_exact") else 10
         return rec
 
-    def override_from_url(self, title: str, url: str):
+    def override_from_url(self, title: str, url: str) -> dict | None:
         """Soundtrack mapping: paste a khinsider album URL and it's pinned. You picked it,
         so it's right — no validation."""
         m = re.search(r"/game-soundtracks/album/([^/?#]+)", (url or "").strip())

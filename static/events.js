@@ -640,9 +640,7 @@ function evDraw(pool, n, taken) {
    say whichever year the preview is in. The tab keeps ev.name; the poster asks. */
 const evName = (ev) => (typeof ev.title === "function" ? ev.title() : ev.name);
 
-const EV_MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-                   "August", "September", "October", "November", "December"];
-const evDateText = ([m, d]) => `${EV_MONTHS[m - 1]} ${d}`;
+const evDateText = ([m, d]) => `${MONTH_NAMES[m - 1]} ${d}`;
 const evWindowText = (ev) => ev.window ? `${evDateText(ev.window.from)} to ${evDateText(ev.window.to)}` : "all year";
 
 /* ---- a game card, and a picker ---------------------------------------------

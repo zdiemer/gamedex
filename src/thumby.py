@@ -78,7 +78,7 @@ class ThumbyClient:
             return None
         return self.match(meta["title"], platform, meta.get("year"))
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         if platform not in _PLATFORMS:
             return None
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
@@ -90,7 +90,7 @@ class ThumbyClient:
                 return self._to_record(plat, name, urls)
         return None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: pin by the game's folder name on GitHub."""
         want = (url or "").rstrip("/").rsplit("/", 1)[-1].lower()
         for plat, name, urls in self._load():

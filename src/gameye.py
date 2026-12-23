@@ -33,7 +33,7 @@ def _dollars(cents):
 class GameEyeClient:
     def __init__(self):
         self._v = MatchValidator()
-        self._lim = RateLimiter(500 / 3600)     # 500/hour
+        self._limiter = RateLimiter(500 / 3600)     # 500/hour
         self._platforms = None
 
     @property
@@ -42,26 +42,26 @@ class GameEyeClient:
 
     def _platform_map(self):
         if self._platforms is None:
-            self._lim.wait()
+            self._limiter.wait()
             d = requests.get(f"{_BASE}/platforms", headers={"User-Agent": _UA}, timeout=30).json()
             self._platforms = {p["id"]: p["name"] for p in d.get("platforms", [])}
         return self._platforms
 
     def _search(self, title):
-        self._lim.wait()
+        self._limiter.wait()
         r = requests.get(f"{_BASE}/deep_search",
                          params={"offset": 0, "limit": 30, "title": title, "order": 0, "asc": 1, "cat": 0},
                          headers={"User-Agent": _UA}, timeout=30)
         r.raise_for_status()
         return r.json().get("records") or []
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: fetch a GameEye item directly by its encyclopedia id."""
         m = re.search(r"/encyclopedia/(\d+)", url)
         if not m:
             return None
         iid = m.group(1)
-        self._lim.wait()
+        self._limiter.wait()
         it = requests.get(f"{_BASE}/items/{iid}", headers={"User-Agent": _UA}, timeout=30).json()
         price = it.get("price") or {}
         if not (price.get("Loose") or price.get("CIB") or price.get("New")):
@@ -74,7 +74,7 @@ class GameEyeClient:
             "priceBox": _dollars(price.get("BoxPrice")),
         }
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         pmap = self._platform_map()
         for rec in self._search(title):

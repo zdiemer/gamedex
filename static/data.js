@@ -16,11 +16,6 @@ const columns = () => sheet().columns;
 const searchCols = () => columns().filter((c) => c.search).map((c) => c.key);
 const colByKey = (key) => columns().find((c) => c.key === key);
 
-// The 13 platforms Co-Optimus covers (see src/cooptimus.py).
-const COOP_PLATFORMS = new Set(["Nintendo Switch", "Nintendo Wii U", "PC", "PlayStation 2",
-  "PlayStation 3", "PlayStation 4", "PlayStation 5", "Nintendo Wii", "WiiWare", "Xbox",
-  "Xbox 360", "Xbox One", "Xbox Series X|S"]);
-
 const titleCase = (s) => String(s).replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 /* Priority is a LABEL now, not a number — so sorting or listing it alphabetically

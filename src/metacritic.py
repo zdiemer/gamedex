@@ -51,7 +51,7 @@ class MetacriticClient:
         resp.raise_for_status()
         return resp.json()
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         """Manual mapping: pick the Metacritic search item whose slug matches."""
         m = re.search(r"/game/([^/?#]+)", url)
         if not m:
@@ -68,7 +68,7 @@ class MetacriticClient:
                         "url": f"{_SITE}/game/{slug}/"}
         return None
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         data = self._search(title)
         comp = next((c for c in data.get("components", [])

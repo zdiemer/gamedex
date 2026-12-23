@@ -252,12 +252,6 @@ _SECONDARY_LIGHT = {
 # Not every source applies to every game. These gates keep the queues honest:
 # an arcade scraper has nothing to say about a Switch game, and asking anyway
 # would just burn rate limit and write thousands of no_match rows.
-# The 13 platforms Co-Optimus knows about (see cooptimus.PLATFORMS).
-_COOP_PLATFORMS = {
-    "Nintendo Switch", "Nintendo Wii U", "PC", "PlayStation 2", "PlayStation 3",
-    "PlayStation 4", "PlayStation 5", "Nintendo Wii", "WiiWare", "Xbox",
-    "Xbox 360", "Xbox One", "Xbox Series X|S",
-}
 
 _SOURCE_GATE = {
     "gameye": lambda m: m.get("owned") and (m.get("format") or "").lower() == "physical",
@@ -288,6 +282,8 @@ _SOURCE_GATE = {
 from manuals import PLATFORMS as _MANUAL_PLATFORMS          # noqa: E402
 from gametdb import PLATFORMS as _GAMETDB_PLATFORMS         # noqa: E402
 from pcgamingwiki import PLATFORMS as _PCGW_PLATFORMS       # noqa: E402
+from cooptimus import PLATFORMS as _COOP_SYSTEM_IDS          # noqa: E402
+_COOP_PLATFORMS = frozenset(_COOP_SYSTEM_IDS)
 
 _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 VALUE_RESCRAPE_DAYS = int(os.environ.get("VALUE_RESCRAPE_DAYS", "7"))

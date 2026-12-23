@@ -45,7 +45,7 @@ class GuideClient:
         r.raise_for_status()
         return r.json()
 
-    def match(self, title, platform=None, year=None):
+    def match(self, title, platform=None, year=None) -> dict | None:
         game = ExcelGame(title=title, platform=platform_from_str(platform), release_year=year)
         j = self._get({"action": "query", "list": "search", "srsearch": title, "srlimit": 5})
         for hit in ((j or {}).get("query") or {}).get("search") or []:
@@ -57,7 +57,7 @@ class GuideClient:
                 return self._to_record(name)
         return None
 
-    def override_from_url(self, title, url):
+    def override_from_url(self, title, url) -> dict | None:
         page = (url or "").rstrip("/").rsplit("/", 1)[-1].replace("_", " ")
         return self._to_record(page) if page else None
 

@@ -1,3 +1,4 @@
+"use strict";
 /* The shelf — the physical collection, as objects you can pick up.
  *
  * The shelf is SPINES: flat divs with a background colour or a scanned spine. Two
@@ -30,7 +31,7 @@ const shPx = (mm) => Math.round(mm * PX_MM);
 // Plus/4, OS/2, TI-99/4A), and an encoded slash in a path is decoded by the proxy and
 // re-splits the route — a 405 on upload, a 404 on the face.
 const faceUrl = (k, f, v) =>
-  `/api/shelf/face?key=${encodeURIComponent(k)}&face=${f}${v ? `&v=${v}` : ""}`;
+  `api/shelf/face?key=${encodeURIComponent(k)}&face=${f}${v ? `&v=${v}` : ""}`;
 
 /* Does this box have REAL art on its faces — i.e. is /api/shelf/face going to answer?
  * Three sources say yes: the owner's own upload, a Cover Project wrap, and a
@@ -158,7 +159,7 @@ function shObserveFit(root) {
 
 async function loadShelf() {
   if (SHELF.loaded) return;
-  const r = await fetch("/api/shelf");
+  const r = await fetch("api/shelf");
   if (!r.ok) return;
   const d = await r.json();
   SHELF.games = d.games || [];
@@ -377,7 +378,7 @@ function shBindSheet(card) {
 // After an upload changes, refresh just this game's data + the pulled case, without a
 // full shelf reload.
 async function reloadShelfBox(k) {
-  const r = await fetch("/api/shelf");
+  const r = await fetch("api/shelf");
   if (r.ok) SHELF.games = (await r.json()).games || SHELF.games;
   paintShelfRows();
   const g = SHELF.games.find((x) => x.k === k);

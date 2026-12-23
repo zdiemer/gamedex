@@ -685,8 +685,6 @@ td.cover { width: 46px; padding: 5px 8px; }
 .chb-row em { display: block; grid-column: 2; font: 400 12px/1.5 var(--font); color: var(--text-2); font-style: normal; margin-top: 6px; }
 .chb-filter { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
 .chb-filter select[multiple] { min-width: 220px; }
-.chb-del { background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: 14px; padding: 6px; }
-.chb-del:hover { color: var(--bad); }
 .chb-preview {
   margin: 18px 0 8px; padding: 12px 14px; border-radius: 10px;
   background: var(--surface-2); border: 1px solid var(--border);
@@ -773,8 +771,6 @@ td.cover { width: 46px; padding: 5px 8px; }
   font: 700 14px/1.3 var(--display); letter-spacing: -.01em;
 }
 .mine-sect h3 .ico { color: var(--accent); }
-.mine-rows .detail-row { border-bottom: 1px solid var(--border); }
-.mine-rows .detail-row:last-child { border-bottom: 0; }
 
 /* Status, at a glance, before any numbers. */
 .mine-pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -885,20 +881,6 @@ td.cover { width: 46px; padding: 5px 8px; }
 /* Full release date, under the facet pills in the drawer hero. */
 .hero-rel { margin-top: 7px; font-size: 12px; color: var(--dim); }
 
-.combinebtn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 10px; border-radius: 8px;
-  border: 1px solid var(--border); background: var(--surface);
-  color: var(--text-2); font: 600 12px/1 var(--font);
-  cursor: pointer; white-space: nowrap;
-  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
-}
-.combinebtn:hover { color: var(--text); border-color: var(--accent-soft); }
-.combinebtn.active {
-  background: var(--accent-soft); border-color: var(--accent);
-  color: var(--accent-ink, var(--accent));
-}
-
 .card-preview {
   /* A 960x540 player scaled down, not a card-sized one: the video then FILLS the card
      (the old card-shaped iframe letterboxed the 16:9 video, leaving black bars), and
@@ -941,7 +923,7 @@ img.card-cover.loaded { opacity: 1; }
 
 /* Placeholders hold an ICON now, not a character — so they need to centre a box,
    and the icon should sit back rather than shout. */
-.card-cover.ph, .cover-big.ph, .h-hero-cover.ph, .fr-art.ph, .rev-cover.ph,
+.card-cover.ph, .cover-big.ph, .h-hero-cover.ph, .fr-art.ph,
 .tl-cover.ph, .pick-ph, .poster-ph, .sim-ph, .rl-ph, .fr-ph, .cmdk-ph, .ch-chip-ph,
 .empty-art {
   display: flex; align-items: center; justify-content: center;
@@ -1316,7 +1298,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 /* Enriched block */
 .igdb-detail { margin: 4px 0 10px; }
 .igdb-loading { color: var(--dim); padding: 10px 0; font-size: 13px; }
-.igdb-head { display: flex; gap: 18px; margin-bottom: 14px; }
 .cover-big {
   width: 136px; aspect-ratio: 3 / 4; object-fit: cover;   /* fixed ratio — never stretches */
   border-radius: var(--r); flex-shrink: 0; background: var(--surface-2);
@@ -1328,7 +1309,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
   display: flex; align-items: center; justify-content: center;
   font-size: 40px; opacity: .35;
 }
-.igdb-side { flex: 1; min-width: 0; }
 .igdb-rating { font-family: var(--display); font-size: 30px; font-weight: 800; margin-bottom: 10px; line-height: 1; }
 .igdb-rating small { font-size: 11.5px; font-weight: 500; color: var(--dim); font-family: var(--font); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
@@ -1337,7 +1317,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
   padding: 3px 11px; font-size: 11.5px; transition: all .14s;
 }
 .chip.manual { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
-.igdb-side .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
 
 /* Screenshot carousel */
 .shots { position: relative; margin: 16px 0; border-radius: var(--r); overflow: hidden; background: var(--bg-2); border: 1px solid var(--border); }
@@ -1565,14 +1544,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .bars.diverging .bar.neg .bar-val { color: var(--bad); }
 .bars.diverging .bar:not(.neg) .bar-val { color: var(--good); }
-
-/* A single number that IS the chart. */
-.s-big { display: flex; flex-direction: column; gap: 6px; padding: 14px 0 6px; }
-.s-big b {
-  font: 800 44px/1 var(--display); letter-spacing: -.03em; color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-.s-big span { color: var(--muted); font-size: 13px; }
 
 /* ---- Stats sub-page navigation ------------------------------------------
    The Stats page used to be one endless scroll of ~40 charts. It's split into
@@ -2558,7 +2529,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
   }
   .h-dots { position: static; flex-basis: 100%; justify-content: center; margin-top: 4px; }
   .h-sect { padding: 18px 12px 4px; }
-  .h-top { padding: 12px 12px 0; }
   .h-otd-head { padding: 20px 12px 0; }
   .h-shelf > .card { flex-basis: 124px; }
   .h-picks { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
@@ -2600,8 +2570,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .hm-cell[data-tip], .rd-dot[data-tip] { cursor: default; }
 
-.ln-dot { cursor: default; }
-
 /* The crosshair: one hover band per x, reporting every line at that point. */
 .ln-band { cursor: default; }
 /* A dot you can hover is worth enlarging, and it should say it's clickable. */
@@ -2614,7 +2582,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 .ln-mark { opacity: 0; transition: opacity .12s var(--ease); }
 .ln-band:hover .ln-guide { opacity: .55; }
 .ln-band:hover .ln-mark { opacity: 1; }
-.ln-dot:hover { fill: var(--accent); fill-opacity: .35; }
 
 /* Calendar heatmap */
 .hm-wrap { overflow-x: auto; }
@@ -2765,84 +2732,6 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 .rl-b-cur { flex: none; font-size: 11px; font-weight: 600; color: var(--accent); }
 .rl-copy-mine { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px; }
 .rl-copy-mine .mine-pill { font-size: 10.5px; padding: 2px 8px; }
-
-/* ---- Predicted rating ---------------------------------------------------- */
-.pw {
-  /* Needs air on BOTH sides: it sat right on top of the launch button. */
-  margin: 12px 0 18px; border-radius: var(--r);
-  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface-2);
-  border: 1px solid var(--accent-line);
-  overflow: hidden;
-}
-.pw > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 13px 15px; cursor: pointer; list-style: none;
-}
-.pw > summary::-webkit-details-marker { display: none; }
-.pw-head { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.pw-eyebrow {
-  font: 700 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase;
-  color: var(--accent-2); white-space: nowrap;
-}
-.pw-score {
-  font: 800 30px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums;
-}
-.pw-score small { font-size: 15px; font-weight: 600; opacity: .55; margin-left: 1px; }
-.pw-conf {
-  flex: none; font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-  text-transform: uppercase; letter-spacing: .04em;
-}
-.pw-high { background: var(--good-soft); color: var(--good); }
-.pw-fair { background: rgba(251, 191, 36, .14); color: var(--warn); }
-.pw-low { background: var(--surface-3); color: var(--muted); }
-
-.pw-body { padding: 2px 15px 13px; }
-.pw-row {
-  /* The BAR gets the flexible column, not the label — the bar is the point.
-     The first column must fit the longest kind: "DEVELOPER" and "PUBLISHER" run
-     to ~68px at this size, and 62px + nowrap meant they bled straight into the
-     game's developer name next to them. */
-  display: grid; grid-template-columns: 80px minmax(72px, 148px) minmax(0, 1fr) 52px;
-  align-items: center; gap: 12px; padding: 5px 0;
-}
-.pw-kind {
-  font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* never bleed */
-}
-.pw-label {
-  font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* The bar is read against the baseline marker, not against zero. */
-.pw-track {
-  position: relative; height: 6px; border-radius: 999px;
-  background: var(--surface-3); overflow: visible;
-}
-.pw-fill {
-  display: block; height: 100%; width: 0; border-radius: 999px;
-  animation: pwgrow .7s var(--ease) forwards;
-}
-@keyframes pwgrow { to { width: var(--w); } }
-.pw-fill.up { background: linear-gradient(90deg, var(--accent), var(--good)); }
-.pw-fill.down { background: linear-gradient(90deg, var(--surface-3), var(--warn)); }
-.pw-base {
-  position: absolute; top: -3px; bottom: -3px; width: 2px;
-  background: var(--text); opacity: .45; border-radius: 1px;
-}
-.pw-val {
-  text-align: right; font: 700 12.5px var(--display); font-variant-numeric: tabular-nums;
-}
-.pw-val.up { color: var(--good); }
-.pw-val.down { color: var(--muted); }
-.pw-val i { font-style: normal; font-weight: 500; font-size: 10px; color: var(--dim); margin-left: 3px; }
-.pw-foot { margin-top: 10px; font-size: 10.5px; color: var(--dim); line-height: 1.5; }
-
-@media (max-width: 760px) {
-  /* Too narrow for four columns: drop the kind label (the value speaks for
-     itself) rather than truncating it to "DEVEL…". */
-  .pw-row { grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) 44px; gap: 8px; }
-  .pw-kind { display: none; }
-  .pw-score { font-size: 25px; }
-}
 
 /* ---- Series (franchise pages) -------------------------------------------- */
 .series { flex: 1; overflow-y: auto; padding: 26px 20px 40px; }
@@ -3269,9 +3158,6 @@ tr.kb { background: var(--accent-soft); }
 
 /* ---- Reviews ------------------------------------------------------------ */
 .reviews { flex: 1; overflow-y: auto; padding: 26px 20px 40px; }
-.rev-head { max-width: 860px; margin: 0 auto 22px; }
-.rev-head h1 { font-family: var(--display); font-size: 30px; letter-spacing: -.02em; margin-bottom: 8px; }
-.rev-head p { color: var(--muted); font-size: 14px; }
 .rev-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
 #revQ {
   flex: 1; min-width: 200px; max-width: 380px; padding: 9px 14px; border-radius: 999px;
@@ -3280,55 +3166,8 @@ tr.kb { background: var(--accent-soft); }
 }
 #revQ:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 4px var(--accent-soft); }
 
-.rev-list { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-.rev {
-  display: flex; gap: 18px; padding: 20px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
-  transition: border-color .16s;
-}
-.rev:hover { border-color: var(--surface-3); }
-.rev-art { background: none; border: none; padding: 0; cursor: pointer; flex: none; }
-.rev-cover {
-  width: 88px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-sm);
-  border: 1px solid var(--border); background: var(--surface-2); display: block;
-  transition: transform .18s var(--ease);
-}
-.rev-art:hover .rev-cover { transform: translateY(-3px); }
-.rev-cover.ph { display: flex; align-items: center; justify-content: center; font-size: 24px; opacity: .35; }
-.rev-body { flex: 1; min-width: 0; }
-.rev-body header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.rev-title {
-  background: none; border: none; padding: 0; cursor: pointer; text-align: left;
-  font: 600 17px/1.3 var(--display); color: var(--text); letter-spacing: -.01em;
-}
-.rev-title:hover { color: var(--accent); }
-.rev-score { font: 700 17px/1 var(--display); flex: none; font-variant-numeric: tabular-nums; }
-.rev-meta { color: var(--dim); font-size: 11.5px; margin: 5px 0 12px; }
-.rev-critic, .rev-time { white-space: nowrap; }
-/* Collapsed to ~6 lines with a fade; "Read more" opens it. */
-.rev-text {
-  font-size: 14px; line-height: 1.72; color: var(--muted); white-space: pre-wrap;
-  position: relative; max-height: 168px; overflow: hidden;
-}
-.rev-text::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
-  background: linear-gradient(transparent, var(--surface));
-  pointer-events: none;
-}
-.rev.open .rev-text { max-height: none; }
-.rev.open .rev-text::after { display: none; }
-.rev-text mark { background: var(--accent-soft); color: var(--text); border-radius: 3px; padding: 0 2px; }
-.rev-more {
-  margin-top: 10px; background: none; border: none; padding: 0; cursor: pointer;
-  color: var(--accent); font: 600 12.5px var(--display);
-}
-.rev-more:hover { text-decoration: underline; }
-
 @media (max-width: 760px) {
   .reviews { overflow: visible; flex: none; padding: 18px 12px 32px; }
-  .rev { flex-direction: column; gap: 14px; padding: 16px; }
-  .rev-cover { width: 74px; }
-  .rev-head h1 { font-size: 24px; }
 }
 
 /* ---- Launch / store buttons --------------------------------------------- */
@@ -3523,7 +3362,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ch-path-done { margin-left: auto; color: var(--good); white-space: nowrap; }
 .ch-path .chtl { margin: 6px 0 16px; }
 
-.ch-bucket-done { border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .04); }
 .ch-bucket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
 .ch-bucket-head h4 { font-size: 13.5px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .ch-bucket-head .muted { font-size: 11.5px; white-space: nowrap; flex: none; }
@@ -3900,7 +3738,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .hero-txt h2 { font-size: 21px; }
   .hero-stat b { font-size: 17px; }
   .drawer h2 { font-size: 20px; }
-  .igdb-head { gap: 14px; }
   .cover-big { width: 106px; }
   .detail-row { grid-template-columns: 116px 1fr; }
   /* The items are <button class="sim">, not <a> — so the old `.similar a` never
@@ -5599,9 +5436,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 }
 
 /* Home launcher */
-/* Align with the section column (max-width + 20px inset) so the button doesn't hug
-   the screen edge. */
-.h-top { max-width: 1180px; margin: 0 auto 10px; padding: 14px 20px 0; display: flex; justify-content: flex-end; }
 .h-attract {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 8px 15px; border-radius: 999px; cursor: pointer;
@@ -5617,104 +5451,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .attract-stage { transition-duration: 380ms; }
 }
 
-/* ---- Recommendations ----------------------------------------------------
-   Games that are NOT on the sheet, so nothing here can borrow the grid card: no
-   drawer to open, no launch button, no ownership badge. Everything is built from
-   the vars above so it follows the light theme like the rest. */
+/* ---- Recommendations ---------------------------------------------------- */
 /* Same shape as every other special tab (.stats, .picker, .groups): own the scroll and
    keep the content off the bezel. Without the horizontal padding the grid ran edge to edge
    on a wide monitor. */
 .recs { flex: 1; overflow-y: auto; padding: 26px 20px 60px; }
-.rec-head { max-width: 760px; margin: 0 auto 22px; text-align: center; }
-.rec-head h2 { font: 700 24px/1.2 var(--display); display: flex; gap: 9px; align-items: center; justify-content: center; }
-.rec-sub { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin-top: 10px; }
-.rec-sub b { color: var(--text); }
 
-.rec-bar {
-  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-  justify-content: center; margin-bottom: 22px;
-}
-.rec-bar select {
-  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-  border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px;
-}
-.rec-conf-f { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
-
-.rec-grid {
-  display: grid; gap: 14px;
-  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
-}
-.rec {
-  position: relative;
-  display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--border-soft);
-  border-radius: 12px; padding: 10px; transition: border-color .15s, transform .15s var(--ease);
-}
-.rec:hover { border-color: var(--accent-line); transform: translateY(-2px); }
-/* Stretched over the whole card so the card IS the link. Everything it must not eat
-   (the dismiss button) sits above it. */
-.rec-link { position: absolute; inset: 0; z-index: 1; border-radius: 12px; }
-.rec-link:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-.rec:hover .rec-igdb { color: var(--accent-2); }
-.rec-art { position: relative; flex: 0 0 76px; }
-.rec-art .card-cover {
-  width: 76px; height: 101px; border-radius: 7px; object-fit: cover; display: block;
-  background: var(--surface-3);
-}
-.rec-art .card-cover.ph { display: grid; place-items: center; color: var(--dim); }
-/* Inside the art, not hanging off it: the badge belongs to the cover it is scoring. */
-.rec-score {
-  position: absolute; left: 4px; bottom: 4px;
-  background: var(--glass); border: 1px solid var(--border);
-  border-radius: 999px; padding: 2px 6px; font: 700 12px/1 var(--display);
-  backdrop-filter: blur(6px);
-}
-.rec-score small { font-size: 8px; opacity: .7; margin-left: 1px; }
-.rec-score.rating-good { color: var(--good); }
-.rec-score.rating-mid { color: var(--warn); }
-.rec-score.rating-bad { color: var(--bad); }
-
-.rec-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.rec-body h3 {
-  font: 600 13.5px/1.3 var(--display); overflow: hidden; padding-right: 16px;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-}
-.rec-meta { color: var(--dim); font-size: 11px; }
-.rec-why {
-  color: var(--accent-2); font-size: 11px; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rec-foot { margin-top: auto; padding-top: 4px; display: flex; align-items: center; gap: 8px; }
-/* nowrap: "confidence" wrapped onto a second line and made every card two rows taller. */
-.rec-conf {
-  font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;
-  border-radius: 4px; padding: 2px 5px; font-weight: 700;
-}
-.rec-conf.high { background: var(--good-soft); color: var(--good); }
-.rec-conf.fair { background: var(--accent-soft); color: var(--accent-2); }
-.rec-conf.low { background: var(--surface-3); color: var(--dim); }
-/* A hint, not a control — the card behind it is the link. */
-.rec-igdb { color: var(--dim); font-size: 11px; margin-left: auto; transition: color .12s; }
-/* Dismiss lives in the card's own corner and only on hover — it is a rare, destructive-ish
-   action and it should not compete with the title for attention on 60 cards at once. */
-.rec-no {
-  position: absolute; top: 4px; right: 4px; z-index: 2;
-  background: none; border: none; color: var(--dim); cursor: pointer;
-  font-size: 12px; line-height: 1; padding: 3px 5px; border-radius: 5px;
-  opacity: 0; transition: opacity .12s;
-}
-.rec:hover .rec-no { opacity: 1; }
-.rec-no:hover { color: var(--bad); background: var(--surface-3); }
-.rec-no:focus-visible { opacity: 1; }
-
-.rec-more { text-align: center; margin-top: 24px; }
-.rec-more button {
-  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-  border-radius: 999px; padding: 9px 22px; font: 600 13px/1 var(--display); cursor: pointer;
-}
-.rec-more button:hover { border-color: var(--accent-line); }
 .rec-empty { text-align: center; color: var(--muted); padding: 40px 20px; }
 .rec-empty h2 { font: 700 22px/1.2 var(--display); color: var(--text); margin-bottom: 10px; }
-.rec-load { display: flex; gap: 8px; align-items: center; justify-content: center; }
 
 /* The "Recommended for you" block inside a rec game's drawer (recsDrawerHtml). Reuses the
    .hltb card shell; adds the predicted score line, the reason, and the dismiss button. */
@@ -5865,8 +5609,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   input, select, textarea,
   .field input, .facet-filter,
   .chb-row input[type="text"], .chb-row input[type="date"], .chb-row select,
-  .map-row input, .page-jump input, .auth-form input, .px-guess input,
-  .rec-bar select {
+  .map-row input, .page-jump input, .auth-form input, .px-guess input {
     font-size: 16px;
   }
 }

@@ -163,7 +163,7 @@ const ROMM_STREAM_ONLY = new Set([
 let ROMM = { enabled: false, baseUrl: "", roms: {} };
 async function loadRomm() {
   try {
-    const r = await fetch("/api/romm");
+    const r = await fetch("api/romm");
     if (!r.ok) return;
     ROMM = await r.json();
     if (ROMM.enabled) patchPlayButtons();
@@ -181,7 +181,7 @@ async function loadRomm() {
 let NAS = { generatedAt: 0, unindexed: [], games: {} };
 async function loadNas() {
   try {
-    const r = await fetch("/api/nas");
+    const r = await fetch("api/nas");
     if (!r.ok) return;
     NAS = await r.json();
     if (!NAS.generatedAt) return;
