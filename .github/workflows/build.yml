@@ -107,6 +107,12 @@ jobs:
           docker run --rm --entrypoint python
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/app_names.py
+      - name: Enrichment access tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/enrichment_access.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python
