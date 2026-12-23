@@ -5,9 +5,9 @@
 // criteria builder (pickGroupHtml) for each rule's tree.
 
 // Open the dialog shell. Its body is painted by spPaintEditor on every repaint.
-function spMountEditor(onClose) {
+function spMountEditor(onClose, canDismiss) {
   return openUiDialog({
-    className: "spx", panelClass: "spx-ce pk-scroll", label: "Subplatform rules", onClose,
+    className: "spx", panelClass: "spx-ce pk-scroll", label: "Subplatform rules", onClose, canDismiss,
     html: `<h3>Subplatform rules</h3>
       <p class="ce-sub">How One Per Platform splits a platform · first match wins</p>
       <div class="spx-main"></div>`,

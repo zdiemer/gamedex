@@ -587,7 +587,7 @@ const COMPONENT_SOURCES = [
     "name": "openUiDialog",
     "symbol": "openUiDialog",
     "file": "components/controls/dialog.js",
-    "line": 28,
+    "line": 29,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -601,9 +601,10 @@ const COMPONENT_SOURCES = [
         "{string} [options.label=\"\"] - Accessible name; supply a label or label content appropriately.",
         "{string} [options.role=\"dialog\"] - ARIA role, usually dialog or alertdialog.",
         "{function(*):void} [options.onClose=()=>{}] - Called once with the close result.",
-        "{*} [options.dismissValue=null] - Result used for Escape, backdrop or the close button."
+        "{*} [options.dismissValue=null] - Result used for Escape, backdrop or the close button.",
+        "{function(*):(boolean|Promise<boolean>)} [options.canDismiss=null] - Asked before Escape, backdrop, the close button or dismiss() closes; resolve false to keep the dialog open (e.g. after a uiConfirm about unsaved edits). close() never asks."
       ],
-      "returns": "{{host: HTMLElement, close: function(*):void}} Dialog handle; close(result) is idempotent.",
+      "returns": "{{host: HTMLElement, close: function(*):void, dismiss: function(*):Promise<void>}} Dialog handle; close(result) is idempotent and unconditional, dismiss(result) asks canDismiss first.",
       "requires": [
         "escapeHtml, mountUiDialog; .ce-* or .np-* styles; app syncScrollLock when available."
       ],
@@ -623,7 +624,7 @@ const COMPONENT_SOURCES = [
     "name": "mountUiDialog",
     "symbol": "mountUiDialog",
     "file": "components/controls/dialog.js",
-    "line": 60,
+    "line": 62,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -634,9 +635,10 @@ const COMPONENT_SOURCES = [
         "{function(*):void} [options.onClose=()=>{}] - Called once after removal.",
         "{*} [options.dismissValue=null] - Default close result.",
         "{string} [options.backdropEvent=\"click\"] - Backdrop dismissal event; standard modals use mousedown.",
-        "{function(*):HTMLElement|null} [options.returnFocus=null] - Resolve a focus target after close; otherwise use the initially focused element."
+        "{function(*):HTMLElement|null} [options.returnFocus=null] - Resolve a focus target after close; otherwise use the initially focused element.",
+        "{function(*):(boolean|Promise<boolean>)} [options.canDismiss=null] - Asked before an Escape/backdrop dismissal or dismiss(); resolve false to stay open. Not asked by close(). While it is pending, further dismissals are ignored."
       ],
-      "returns": "{{host: HTMLElement, close: function(*):void}} A handle for idempotent dismissal.",
+      "returns": "{{host: HTMLElement, close: function(*):void, dismiss: function(*):Promise<void>}} close() removes unconditionally and is idempotent; dismiss() is the user's \"go away\", which canDismiss may refuse.",
       "requires": [
         "Browser document; uiDialogStack from this file; optional syncScrollLock. Caller supplies shell styles."
       ],
@@ -656,7 +658,7 @@ const COMPONENT_SOURCES = [
     "name": "uiPrompt",
     "symbol": "uiPrompt",
     "file": "components/controls/dialog.js",
-    "line": 116,
+    "line": 131,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -689,7 +691,7 @@ const COMPONENT_SOURCES = [
     "name": "uiConfirm",
     "symbol": "uiConfirm",
     "file": "components/controls/dialog.js",
-    "line": 161,
+    "line": 176,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {

@@ -334,9 +334,20 @@ function spOpenEditor() {
     closePickPop();
     pkbUse(null);
     if (activeTab === "challenges") renderChallenges();
-  });
+  }, spConfirmDiscard);
   window.addEventListener("keydown", spEscape, true);
   spRepaint();
+}
+
+// Escape, the backdrop, ✕ and Cancel all mean "throw the draft away". An untouched draft
+// just goes; an edited one asks first, so a stray click outside the panel can't lose a
+// table you spent ten minutes on. Save and leaving the tab close without asking.
+async function spConfirmDiscard() {
+  if (!spEd.dirty) return true;
+  closePickPop();
+  return uiConfirm({ title: "Discard your changes?",
+    body: "Your edits to the subplatform rules haven't been saved.",
+    ok: "Discard", cancel: "Keep editing", danger: true });
 }
 
 /* Escape belongs to an open criteria popover before it belongs to the dialog: the dialog
@@ -417,7 +428,7 @@ function spWireEditor() {
       spEd.sel = 0;
       change();
     };
-    else if (act === "cancel") el.onclick = () => spEd.dialog.close();
+    else if (act === "cancel") el.onclick = () => spEd.dialog.dismiss();
     else if (act === "save") el.onclick = () => {
       spStore(spDraftStored());
       showToast(spIsCustom() ? "Subplatform rules saved" : "Subplatform rules back to the defaults");
