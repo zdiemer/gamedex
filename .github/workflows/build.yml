@@ -90,6 +90,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/screenscraper_manuals.py
+      - name: Game link preview tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/og_game_cards.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python

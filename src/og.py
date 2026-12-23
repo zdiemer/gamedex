@@ -156,3 +156,162 @@ def render_og(snapshot: dict, light: dict, img_cache) -> bytes:
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
     return out.getvalue()
+
+
+# ---- one game's card (#56) ---------------------------------------------------
+#
+# A deep link (/?game=<matchkey>) used to unfurl as the site card above. index_html()
+# now points that link's og:image at /og/game.jpg: the same 1200x630 card, about one game. Only
+# fields the public library view already shows go on it: title, platform, year,
+# developer, where it sits in the collection, and the owner's rating once it's finished.
+# Never notes or prices.
+
+# The same order as the UI's coverSrc (static/enrich.js), minus the upload (the caller
+# reads that off the volume). IGDB's 720p cut rather than the grid's cover_big: the card
+# shows the cover at about 2x the grid's size.
+_GAME_COVER_FIELDS = ("vnCover", "adbCover", "thumbyCover", "gtdbCover", "vgcCover")
+
+
+def game_cover_url(light_entry: dict | None) -> str | None:
+    e = light_entry or {}
+    u = e.get("coverUrl")
+    if u and u.startswith("http"):
+        return u
+    if e.get("cover"):
+        return f"https://images.igdb.com/igdb/image/upload/t_720p/{e['cover']}.jpg"
+    for f in _GAME_COVER_FIELDS:
+        u = e.get(f)
+        if u and u.startswith("http"):
+            return u
+    return None
+
+
+def _text(r: dict, *keys) -> str:
+    for k in keys:
+        v = r.get(k)
+        if v not in (None, "", "N/A"):
+            return str(v).strip()
+    return ""
+
+
+def game_facts(row: dict, sheet: str) -> dict:
+    """What the card and the meta tags say about one sheet row.
+
+    {"title", "line": "Platform · Year", "by": developer, "status"}. `sheet` is the
+    sheet the row came from (games / completed / onOrder)."""
+    title = _text(row, "title", "game", "name") or "Untitled"
+    year = _text(row, "releaseYear")
+    if not year and sheet == "onOrder":
+        year = _text(row, "estimatedRelease")
+    line = " · ".join(x for x in (_text(row, "platform"), year) if x)
+    done = sheet == "completed" or row.get("completed") is True
+    if done:
+        status = "Completed"
+        when = _text(row, "date", "dateCompleted")[:4]
+        if when.isdigit():
+            status += f" in {when}"
+        if isinstance(row.get("rating"), (int, float)):
+            status += f" · rated {round(row['rating'] * 100)}/100"
+    elif sheet == "onOrder":
+        status = "On order"
+    elif row.get("owned"):
+        status = "In the collection"
+    else:
+        status = "On the list"
+    return {"title": title, "line": line, "by": _text(row, "developer"), "status": status}
+
+
+def _wrap(draw, text: str, font, width: int) -> list[str]:
+    lines, cur = [], ""
+    for word in text.split():
+        nxt = f"{cur} {word}".strip()
+        if cur and draw.textlength(nxt, font=font) > width:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = nxt
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _fit_title(draw, title: str, width: int, max_lines: int = 3):
+    """The biggest size the title fits in `max_lines` at; the last line ellipsised if
+    even the smallest size doesn't."""
+    for size in (72, 64, 56, 50, 44):
+        font = _font("archivo-800.ttf", size)
+        lines = _wrap(draw, title, font, width)
+        if len(lines) <= max_lines and all(draw.textlength(l, font=font) <= width for l in lines):
+            return font, size, lines
+    def clip(t: str, last: bool) -> str:
+        if not last and draw.textlength(t, font=font) <= width:
+            return t
+        while t and draw.textlength(t + "…", font=font) > width:
+            t = t[:-1]
+        return t.rstrip() + "…"
+    cut = len(lines) > max_lines
+    lines = lines[:max_lines]
+    return font, size, [clip(l, cut and i == len(lines) - 1) for i, l in enumerate(lines)]
+
+
+def render_game_og(facts: dict, cover: bytes | None, host: str) -> bytes:
+    img = Image.new("RGB", (W, H), BG)
+    art = None
+    if cover:
+        try:
+            art = Image.open(io.BytesIO(cover)).convert("RGB")
+        except Exception:
+            art = None
+
+    x = 64
+    if art is not None:
+        # The cover, blurred and dimmed, as the whole card's backdrop: the card takes the
+        # game's colours without the text fighting the art.
+        from PIL import ImageFilter
+        back = ImageOps.fit(art, (W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(36))
+        img = Image.blend(back, img, 0.78)
+        # The cover itself, whole (never cropped), in a 380x510 box. Tiny pixel art
+        # (a Thumby icon) scales with hard edges.
+        box_w, box_h = 380, 510
+        scale = min(box_w / art.width, box_h / art.height)
+        size = (max(1, round(art.width * scale)), max(1, round(art.height * scale)))
+        sharp = art.resize(size, Image.NEAREST if max(art.size) <= 128 else Image.LANCZOS)
+        cy = (H - size[1]) // 2
+        shadow = Image.new("RGB", (size[0] + 2, size[1] + 2), (0, 0, 0))
+        img.paste(shadow, (x - 1, cy - 1))
+        img.paste(sharp, (x, cy))
+        x += size[0] + 56
+
+    draw = ImageDraw.Draw(img)
+    width = W - x - 64
+
+    mark = _font("archivo-800.ttf", 34)
+    draw.text((x, 60), "Game", font=mark, fill=TEXT)
+    draw.text((x + draw.textlength("Game", font=mark), 60), "dex", font=mark, fill=MUTED)
+
+    font, size, lines = _fit_title(draw, facts["title"], width)
+    y = 150
+    for line in lines:
+        draw.text((x, y), line, font=font, fill=TEXT)
+        y += round(size * 1.12)
+
+    y += 18
+    meta_f = _font("plex-sans.ttf", 30)
+    for text, colour in ((facts.get("line"), MUTED), (facts.get("by"), DIM)):
+        if text:
+            lines = _wrap(draw, text, meta_f, width)[:1]
+            draw.text((x, y), lines[0] if lines else text, font=meta_f, fill=colour)
+            y += 44
+
+    status_f = _font("plex-sans.ttf", 28)
+    sy = H - 128
+    draw.rectangle([x, sy + 4, x + 4, sy + 34], fill=ACCENT)
+    draw.text((x + 20, sy), facts["status"], font=status_f, fill=TEXT)
+
+    draw.text((x, H - 64), host, font=_font("plex-sans.ttf", 22), fill=DIM)
+
+    # JPEG, not PNG: a blurred photo backdrop is ~500 KB as PNG, and some unfurlers
+    # (WhatsApp) skip an image that large. ~100 KB like this.
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=88, optimize=True, progressive=True)
+    return out.getvalue()

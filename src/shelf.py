@@ -1000,6 +1000,14 @@ class Shelf:
 
     # ---------- manual uploads ----------
 
+    def upload_front(self, mk: str) -> bytes | None:
+        """The front of the owner's own upload for a match key (any region, the same one
+        uploaded_covers picks), or None. The per-game share card (og.py) draws it."""
+        for key in self._uploads:
+            if key.rsplit("#", 1)[0] == mk:
+                return self.face(key, "front")
+        return None
+
     def uploaded_covers(self) -> dict:
         """{matchKey: {"url": front-face URL, "v": version}} for every manual upload —
         so the grid and drawer can show hand-supplied art as the game's cover, not just
