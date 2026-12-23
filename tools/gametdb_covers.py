@@ -37,6 +37,7 @@ import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 import gametdb  # noqa: E402  (src/gametdb.py: art URLs, region folders, title key)
+import regions  # noqa: E402  (src/regions.py: which regional pressing to prefer)
 
 # Both Wii and GameCube IDs live in wiitdb.txt (there is no usable gctdb); GC IDs are
 # the ones whose first letter is G.
@@ -52,13 +53,8 @@ PLATFORM = {
 }
 
 REGION_FOLDER = gametdb.ID_REGION_DIR      # 4th char of the ID -> the CDN's region folder
-# Which region to prefer, given the sheet's release region.
-REGION_PREF = {
-    "North America": ["E", "P", "J"],
-    "Europe": ["P", "E", "J"],
-    "Japan": ["J", "E", "P"],
-}
-DEFAULT_PREF = ["E", "P", "J"]
+# Which pressing to try first is src/regions.py's call, the same table the server and
+# resolve_covers.py rank by. The folder translates the ID's region letter into its terms.
 
 # GameTDB's Wii/GC wrap is a standard DVD-keepcase layout; the case dims differ by
 # platform but the slice ratio is the same ~1.51. (Kept in step with cp_wrap.TEMPLATES.)
@@ -126,10 +122,12 @@ def resolve(game, index) -> dict | None:
     if not variants:
         return None
 
-    for region in REGION_PREF.get(game.get("releaseRegion") or "", DEFAULT_PREF):
-        gid = variants.get(region)
-        if not gid:
-            continue
+    def pref(region):
+        folder = REGION_FOLDER[region]
+        return regions.rank(gametdb.FOLDER_REGION[folder], game.get("releaseRegion"))
+
+    for region in sorted(variants, key=pref):
+        gid = variants[region]
         folder = REGION_FOLDER[region]
         url = gametdb.art_url("wii", "coverfullHQ", folder, gid)   # GameCube lives under /wii/ too
         if exists(url):
