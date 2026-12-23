@@ -15,14 +15,16 @@ crawl and gives parked keys another go against the external APIs, for anyone. Pi
 
 The handler and its request model are lifted out of app.py with ast and mounted on a
 small FastAPI app, so validation and the dependency run for real, without app startup.
+Requests go straight through ASGI (no httpx in the image, so no TestClient).
 """
 import ast
+import asyncio
+import json
 import unittest
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, StringConstraints
 
 _HERE = Path(__file__).resolve().parent.parent.parent
@@ -64,7 +66,44 @@ def build(enricher):
     exec(compile(ast.Module(body=body, type_ignores=[]), "app.py", "exec"), ns)
     app = FastAPI()
     app.post("/api/enrichment")(ns["enrichment_batch"])
-    return TestClient(app), ns
+    return Client(app), ns
+
+
+class Response:
+    def __init__(self, status_code, body):
+        self.status_code, self._body = status_code, body
+
+    def json(self):
+        return json.loads(self._body)
+
+
+class Client:
+    """Just enough of a test client: one POST through the ASGI interface."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def post(self, path, json=None, headers=None):
+        body = __import__("json").dumps(json).encode()
+        hdrs = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+        hdrs += [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+                 "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
+                 "root_path": "", "headers": hdrs, "client": ("test", 1), "server": ("test", 80)}
+        sent, out = [False], []
+
+        async def receive():
+            if sent[0]:
+                return {"type": "http.disconnect"}
+            sent[0] = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        async def send(message):
+            out.append(message)
+
+        asyncio.run(self.app(scope, receive, send))
+        status = next(m["status"] for m in out if m["type"] == "http.response.start")
+        return Response(status, b"".join(m.get("body", b"") for m in out if m["type"] == "http.response.body"))
 
 
 class EnrichmentAccessTest(unittest.TestCase):
