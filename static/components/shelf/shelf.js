@@ -392,10 +392,10 @@ function openCoverEditor({ key, platform, title, hasUpload, caseDefault, existin
   // shape the Cover Project scans come in. Default those platforms to the per-face turn
   // (front rot90 / back rot270 / spine 0); everything else to none. Toggleable, in case
   // a given scan is already upright.
-  const SIDEWAYS_PLATS = new Set(["snes", "n64"]);
+  const SIDEWAYS_PLATS = new Set(["SNES", "Nintendo 64"]);   // the sheet's names (src/platforms.py)
   let faceRot = (existing && existing.faceRot != null)
     ? existing.faceRot
-    : (SIDEWAYS_PLATS.has(PLAT_KEY[(platform || "").trim().toLowerCase()]) ? 90 : 0);
+    : (SIDEWAYS_PLATS.has(platform) ? 90 : 0);
   let x1 = (existing && existing.x1) ?? 130 / 273;           // spine guides (fractions of width)
   let x2 = (existing && existing.x2) ?? 144 / 273;
   let depth = (existing && existing.d) || (caseDefault && caseDefault.d) || 14;

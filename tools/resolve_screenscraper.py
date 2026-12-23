@@ -57,7 +57,7 @@ from resolve_covers import IGDB_IMG, fingerprint, get, row_key, similarity  # no
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "src"))
 from screenscraper import (SYSTEME_ID, QuotaExceeded, ScreenScraper,      # noqa: E402
                            art_for)
-from shelf import DEFAULT_CASE, FALLBACK_CASE                             # noqa: E402
+from shelf import case_mm                                                  # noqa: E402
 
 # How much the candidate's box front has to look like the IGDB cover before a
 # NON-exact name is believed.
@@ -243,7 +243,7 @@ def resolve(client: ScreenScraper, game: dict, cover_fp, verify_top: int) -> dic
     region = (game.get("releaseRegion") or "").strip()
 
     def entry(jeu, art, score):
-        mm = FALLBACK_CASE.get(game.get("platform"), DEFAULT_CASE)
+        mm = case_mm(game.get("platform"))
         return {"jeuid": str(jeu.get("id") or ""), "systemeid": sid,
                 "name": (_titles(jeu) or [title])[0],
                 "score": None if score is None else round(score, 4),

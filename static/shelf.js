@@ -83,37 +83,24 @@ const SPINE_LOGOS = {
   dreamcast:{ base:"linear-gradient(90deg,#eef1f5,#f7f9fb)", band:"#e35205", bandInk:"#ffffff", ink:"#16181d", label:"DREAMCAST", mark:"font-size:7.5px;" },
   saturn:   { base:"linear-gradient(90deg,#101014,#1a1a20)", band:"#101014", bandInk:"#e8e8ee", ink:"#eef0f6", label:"SEGA SATURN", mark:"font-size:7.5px;letter-spacing:.06em;" },
 };
-const PLAT_KEY = {
-  "nintendo switch":"switch", "switch":"switch",
-  "nintendo switch 2":"switch2", "switch 2":"switch2",
-  "super nintendo entertainment system":"snes", "super nintendo":"snes", "snes":"snes",
-  "nintendo entertainment system":"nes", "nes":"nes",
-  "nintendo 64":"n64", "n64":"n64",
-  "nintendo gamecube":"gamecube", "gamecube":"gamecube",
-  "nintendo wii":"wii", "wii":"wii",
-  "nintendo wii u":"wiiu", "wii u":"wiiu",
-  "nintendo 3ds":"n3ds", "new nintendo 3ds":"n3ds", "3ds":"n3ds",
-  "nintendo ds":"ds", "nintendo dsi":"ds", "ds":"ds", "nds":"ds",
-  "nintendo game boy":"gameboy", "game boy":"gameboy",
-  "nintendo game boy color":"gbc", "game boy color":"gbc",
-  "nintendo game boy advance":"gba", "game boy advance":"gba",
-  "playstation":"ps1", "playstation 1":"ps1", "ps1":"ps1", "psx":"ps1", "ps one":"ps1",
-  "playstation 2":"ps2", "ps2":"ps2",
-  "playstation 3":"ps3", "ps3":"ps3",
-  "playstation 4":"ps4", "ps4":"ps4",
-  "playstation 5":"ps5", "ps5":"ps5",
-  "playstation portable":"psp", "psp":"psp",
-  "playstation vita":"vita", "ps vita":"vita", "vita":"vita",
-  "xbox":"xbox",
-  "xbox 360":"xbox360",
-  "xbox one":"xboxone",
-  "xbox series x|s":"xboxsx", "xbox series x":"xboxsx", "xbox series s":"xboxsx", "xbox series":"xboxsx",
-  "sega genesis":"genesis", "genesis":"genesis", "sega mega drive":"genesis", "mega drive":"genesis",
-  "sega dreamcast":"dreamcast", "dreamcast":"dreamcast",
-  "sega saturn":"saturn", "saturn":"saturn",
+// Which spine each platform wears, keyed by the sheet's platform name: the shelf payload's
+// `p` is already that name (src/platforms.py folds any other spelling server-side), so
+// this is one row per platform and a plain lookup. A DSi box looks like a DS box.
+const SPINE_OF = {
+  "Nintendo Switch": "switch", "Nintendo Switch 2": "switch2",
+  "SNES": "snes", "NES": "nes", "Nintendo 64": "n64",
+  "Nintendo GameCube": "gamecube", "Nintendo Wii": "wii", "Nintendo Wii U": "wiiu",
+  "Nintendo 3DS": "n3ds", "New Nintendo 3DS": "n3ds",
+  "Nintendo DS": "ds", "Nintendo DSi": "ds",
+  "Game Boy": "gameboy", "Game Boy Color": "gbc", "Game Boy Advance": "gba",
+  "PlayStation": "ps1", "PlayStation 2": "ps2", "PlayStation 3": "ps3",
+  "PlayStation 4": "ps4", "PlayStation 5": "ps5",
+  "PlayStation Portable": "psp", "PlayStation Vita": "vita",
+  "Xbox": "xbox", "Xbox 360": "xbox360", "Xbox One": "xboxone", "Xbox Series X|S": "xboxsx",
+  "Sega Genesis": "genesis", "Sega Dreamcast": "dreamcast", "Sega Saturn": "saturn",
 };
 const spineStyle = (p) =>
-  SPINE_LOGOS[PLAT_KEY[(p || "").trim().toLowerCase()]] ||
+  SPINE_LOGOS[SPINE_OF[p]] ||
   { base:"#26262d", band:"#3a3a45", bandInk:"rgba(255,255,255,.82)", ink:"#f2f2f5",
     label:(p || "Unknown").toUpperCase() };
 
