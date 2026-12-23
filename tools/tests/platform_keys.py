@@ -268,7 +268,8 @@ class SourceTables(unittest.TestCase):
     def test_inline_gates_are_sheet_names(self):
         # The gates enrich.py writes inline rather than importing from a client.
         import ast
-        src = open(os.path.join(ROOT, "src", "enrich.py")).read()
+        # Found on the import path (src/ here, /app/src in CI) without importing it.
+        src = open(importlib.util.find_spec("enrich").origin).read()
         gate = next(n for n in ast.walk(ast.parse(src))
                     if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_SOURCE_GATE")
         for key, fn in zip(gate.value.keys, gate.value.values):
