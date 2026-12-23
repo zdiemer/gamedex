@@ -62,7 +62,7 @@ const SHELL_URLS = [
   "./components/games/hilo.js", "./hilo.js", "./components/media/jukebox.js",
   "./jukebox.js", "./components/navigation/konami.js", "./konami.js",
   "./components/lists/timeline.js", "./timeline.js", "./components/lists/search.js",
-  "./search.js", "./components/drawer/relations.js", "./relations.js",
+  "./search.js", "./components/lists/scan.js", "./scan.js", "./components/drawer/relations.js", "./relations.js",
   "./similar.js", "./predict.js", "./catalogue.js",
   "./components/recommendations/recs.js", "./recs.js", "./components/recommendations/swipe.js",
   "./swipe.js", "./components/recommendations/translations.js", "./translations.js",

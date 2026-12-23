@@ -66,6 +66,7 @@ import screenscraper as screenscraper_mod
 import shelf as shelf_mod
 import textnorm
 import translations as translations_mod
+import upc as upc_mod
 
 from arcadedb import ArcadeDbClient
 from catalogue import Catalogue
@@ -1577,6 +1578,53 @@ def api_hilo_guess(body: HiloGuess):
     if not deck:
         return {"ok": False}
     return hilo_mod.Hilo.judge(deck, int(body.n), body.dir)
+
+
+# ---- "do I own this?" by barcode (#57) ------------------------------------------
+# The scan button in the search box sends a UPC here (upc.py has the whole story). Owner
+# only: a fresh lookup spends UPCitemdb's free 100-a-day allowance, which is per server,
+# so the public can't be allowed to use it up.
+BARCODES = upc_mod.Barcodes(os.environ.get("UPC_DB", "/data/upc.sqlite"))
+_upc_library_cache = {"key": None, "lib": None}
+_upc_library_lock = threading.Lock()
+
+
+def _upc_library() -> "upc_mod.Library":
+    """The Games and On Order rows keyed for matching, rebuilt when the sheet changes."""
+    snap = store.snapshot()
+    key = (snap.get("meta") or {}).get("sourceHash")
+    with _upc_library_lock:
+        if _upc_library_cache["lib"] is None or _upc_library_cache["key"] != key:
+            _upc_library_cache.update(key=key, lib=upc_mod.Library(snap.get("data") or {}))
+        return _upc_library_cache["lib"]
+
+
+def _barcode(code: str) -> str:
+    c = upc_mod.normalize_code(code)
+    if not c:
+        raise HTTPException(status_code=400, detail="That isn't a UPC or EAN barcode.")
+    return c
+
+
+@app.get("/api/upc/{code}")
+def api_upc(code: str, user: dict = Depends(require_admin)):
+    """What a scanned barcode is, and which of your games it might be."""
+    return upc_mod.answer(_barcode(code), BARCODES, _upc_library())
+
+
+class UpcLearn(BaseModel):
+    k: str | None = None       # the match key this barcode is, or null to forget it
+
+
+@app.post("/api/upc/{code}/learn")
+def api_upc_learn(code: str, body: UpcLearn, user: dict = Depends(require_admin)):
+    """Remember (or forget) which game a barcode is. Returns the fresh answer."""
+    c = _barcode(code)
+    lib = _upc_library()
+    if body.k and not lib.has(body.k):
+        raise HTTPException(status_code=404, detail="That game isn't in your games or orders.")
+    BARCODES.learn(c, body.k)
+    return upc_mod.answer(c, BARCODES, lib)
 
 
 @app.get("/api/uploads")

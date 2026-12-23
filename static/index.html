@@ -135,6 +135,7 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.3l3.4 2"/></g></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 21.5 20H2.5z"/><path d="M12 10v4.2"/><circle cx="12" cy="17.4" r=".2" stroke-width="2.2"/></g></symbol>
     <symbol id="i-trend" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 16.5 5.5-6 4 3.5 7.5-8"/><path d="M15 6h5.5v5.5"/></g></symbol>
+    <symbol id="i-barcode" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8V5.5A1.5 1.5 0 0 1 4.5 4H7M17 4h2.5A1.5 1.5 0 0 1 21 5.5V8M21 16v2.5a1.5 1.5 0 0 1-1.5 1.5H17M7 20H4.5A1.5 1.5 0 0 1 3 18.5V16" stroke-width="1.8"/><path d="M7 8v8M10.5 8v8M15 8v8" stroke-width="1.6"/><path d="M12.75 8v8M17.5 8v8" stroke-width="2.4"/></g></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></g></symbol>
@@ -225,6 +226,9 @@
       <input id="search" type="search" placeholder="Search my games…" autocomplete="off" />
       <button id="searchClear" class="search-x" title="Clear search" aria-label="Clear search" tabindex="-1">
         <svg class="ico" width="12" height="12" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <button id="scanBtn" class="search-scan" type="button" title="Scan a barcode: do I own this?" aria-label="Scan a barcode" hidden>
+        <svg class="ico" width="17" height="17" aria-hidden="true"><use href="#i-barcode"/></svg>
       </button>
     </span>
     <div class="freshness" id="freshness"></div>
@@ -556,6 +560,8 @@
   <script defer src="timeline.js"></script>
   <script defer src="components/lists/search.js"></script>
   <script defer src="search.js"></script>
+  <script defer src="components/lists/scan.js"></script>
+  <script defer src="scan.js"></script>
   <script defer src="components/drawer/relations.js"></script>
   <script defer src="relations.js"></script>
   <script defer src="similar.js"></script>

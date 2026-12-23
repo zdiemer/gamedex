@@ -2807,6 +2807,211 @@ const COMPONENT_SOURCES = [
     "tab": "games"
   },
   {
+    "id": "components-lists-scan-js-scanDialogHtml-93d1882113",
+    "legacyId": "scan-scanDialogHtml",
+    "name": "scanDialogHtml",
+    "symbol": "scanDialogHtml",
+    "file": "components/lists/scan.js",
+    "line": 18,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Render the barcode scan dialog's shell: viewfinder, typed-digits form and answer area.",
+      "params": [
+        "{Object} options - Shell options.",
+        "{boolean} options.camera - True when this browser can read barcodes from the camera; false shows only the digits form with a note."
+      ],
+      "returns": "{string} Dialog inner HTML for openUiDialog (family \"modal\").",
+      "requires": [
+        "escapeHtml, icon; .scan-* styles in style.css."
+      ],
+      "events": [
+        "Caller wires #scanForm submit, #scanCode input and the [data-scan-*] buttons rendered into #scanAnswer."
+      ],
+      "cleanup": "No resources; the caller stops the camera stream when the dialog closes.",
+      "escaping": "Static markup only.",
+      "examples": [
+        "openUiDialog({ html: scanDialogHtml({ camera: \"BarcodeDetector\" in window }), label: \"Scan a barcode\" });"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanNoteHtml-54009af2fc",
+    "legacyId": "scan-scanNoteHtml",
+    "name": "scanNoteHtml",
+    "symbol": "scanNoteHtml",
+    "file": "components/lists/scan.js",
+    "line": 48,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Render a one-line status note in the scan dialog (looking up, errors, empty picker).",
+      "params": [
+        "{string} msg - Plain text.",
+        "{Object} [options={}] - Note options.",
+        "{string} [options.tag=\"p\"] - \"p\" for the answer area, \"li\" inside a .scan-cands list."
+      ],
+      "returns": "{string} A .scan-note element.",
+      "requires": [
+        "escapeHtml; .scan-note styles."
+      ],
+      "events": [
+        "None."
+      ],
+      "cleanup": "None.",
+      "escaping": "msg is escaped.",
+      "examples": [
+        "host.innerHTML = scanNoteHtml(\"Looking up 045496870010\u2026\");"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanChipsHtml-2018e3fcaf",
+    "legacyId": "scan-scanChipsHtml",
+    "name": "scanChipsHtml",
+    "symbol": "scanChipsHtml",
+    "file": "components/lists/scan.js",
+    "line": 64,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Render the status chips for one game in your collection (Owned / Tracked / Completed / On order).",
+      "params": [
+        "{Object} st - Ownership summary: {owned, tracked, completed, onorder} booleans."
+      ],
+      "returns": "{string} Chip HTML using the global search's .s-chip styles; empty when nothing applies.",
+      "requires": [
+        ".s-chip styles (global search)."
+      ],
+      "events": [
+        "None."
+      ],
+      "cleanup": "None.",
+      "escaping": "Static labels only.",
+      "examples": [
+        "scanChipsHtml({ owned: true, completed: true });"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanCandidateHtml-ef896416ba",
+    "legacyId": "scan-scanCandidateHtml",
+    "name": "scanCandidateHtml",
+    "symbol": "scanCandidateHtml",
+    "file": "components/lists/scan.js",
+    "line": 86,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Render one possible game for a scanned barcode, with a button to teach it.",
+      "params": [
+        "{Object} c - {k, title, platform} for the game.",
+        "{Object} st - Ownership summary for scanChipsHtml.",
+        "{string} [action=\"It's this one\"] - Button label."
+      ],
+      "returns": "{string} A .scan-cand row with a [data-scan-learn] button carrying the match key.",
+      "requires": [
+        "escapeHtml, scanChipsHtml; .scan-cand styles."
+      ],
+      "events": [
+        "Caller handles clicks on [data-scan-learn] (value: match key)."
+      ],
+      "cleanup": "None.",
+      "escaping": "Title, platform, key and label are escaped.",
+      "examples": [
+        "scanCandidateHtml({ k: \"halo2|xbox|2004\", title: \"Halo 2\", platform: \"Xbox\" }, { owned: true });"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanAnswerHtml-1263777734",
+    "legacyId": "scan-scanAnswerHtml",
+    "name": "scanAnswerHtml",
+    "symbol": "scanAnswerHtml",
+    "file": "components/lists/scan.js",
+    "line": 108,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Render the answer for one scanned barcode: the verdict, the matched game and the alternatives.",
+      "params": [
+        "{Object} a - The /api/upc answer: {code, learned, status, product, query, platform, candidates, best}.",
+        "{function(string):Object} ownership - Match key to {row, sheet, owned, tracked, completed, onorder}.",
+        "{Object} [options={}] - View state.",
+        "{boolean} [options.picking=false] - Show the alternatives and the library picker even when there is a confident match."
+      ],
+      "returns": "{string} Answer HTML for #scanAnswer.",
+      "requires": [
+        "escapeHtml, posterCardHtml, scanChipsHtml, scanCandidateHtml; .scan-* styles."
+      ],
+      "events": [
+        "Caller handles [data-scan-learn], [data-scan-forget], [data-scan-wrong], [data-scan-search], [data-scan-again], [data-scan-open] and #scanPick input."
+      ],
+      "cleanup": "None.",
+      "escaping": "Product titles, codes, queries and game fields are escaped; poster markup comes from posterCardHtml.",
+      "examples": [
+        "host.innerHTML = scanAnswerHtml(answer, scanOwnership);"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanPaint-6db0becb7f",
+    "legacyId": "scan-scanPaint",
+    "name": "scanPaint",
+    "symbol": "scanPaint",
+    "file": "components/lists/scan.js",
+    "line": 162,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Paint the scan dialog's answer area: a note, an answer, or nothing.",
+      "params": [
+        "{Object|null} content - {note: string} for a status line, {answer, ownership, picking} for an answer, or null to clear."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "#scanAnswer from scanDialogHtml; scanNoteHtml and scanAnswerHtml."
+      ],
+      "events": [
+        "Caller's delegated listener on the dialog host keeps working across repaints."
+      ],
+      "cleanup": "None; a missing #scanAnswer (dialog closed) is a no-op.",
+      "escaping": "Delegates to scanNoteHtml / scanAnswerHtml.",
+      "examples": [
+        "scanPaint({ note: \"Looking up 045496870010\u2026\" });"
+      ]
+    }
+  },
+  {
+    "id": "components-lists-scan-js-scanPaintPicked-6cc4498e59",
+    "legacyId": "scan-scanPaintPicked",
+    "name": "scanPaintPicked",
+    "symbol": "scanPaintPicked",
+    "file": "components/lists/scan.js",
+    "line": 182,
+    "category": "Game tiles & lists",
+    "tab": "games",
+    "contract": {
+      "summary": "Paint the library picker's results under \"Pick it from your games\".",
+      "params": [
+        "{Array<Object>|null} rows - Sheet rows ({_k, title|game, platform}) best first; null clears the list; [] says nothing matched.",
+        "{function(string):Object} ownership - Match key to the summary scanChipsHtml reads."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "#scanPicked from scanAnswerHtml; scanCandidateHtml, scanNoteHtml."
+      ],
+      "events": [
+        "Rows carry [data-scan-learn]; the caller's delegated listener handles them."
+      ],
+      "cleanup": "None; a missing #scanPicked is a no-op.",
+      "escaping": "Delegates to scanCandidateHtml / scanNoteHtml.",
+      "examples": [
+        "scanPaintPicked(rows.slice(0, 8), scanOwnership);"
+      ]
+    }
+  },
+  {
     "id": "components-lists-search-js-renderSearch-a71738b7ef",
     "legacyId": "search-renderSearch",
     "name": "renderSearch",
@@ -3364,7 +3569,7 @@ const COMPONENT_SOURCES = [
     "name": "openAuthModal",
     "symbol": "openAuthModal",
     "file": "components/navigation/chrome.js",
-    "line": 86,
+    "line": 90,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3374,7 +3579,7 @@ const COMPONENT_SOURCES = [
     "name": "openLoginDialog",
     "symbol": "openLoginDialog",
     "file": "components/navigation/chrome.js",
-    "line": 93,
+    "line": 97,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3384,7 +3589,7 @@ const COMPONENT_SOURCES = [
     "name": "openAccountMenu",
     "symbol": "openAccountMenu",
     "file": "components/navigation/chrome.js",
-    "line": 125,
+    "line": 129,
     "category": "Navigation & account",
     "tab": "home"
   },
@@ -3394,7 +3599,7 @@ const COMPONENT_SOURCES = [
     "name": "openPasswordDialog",
     "symbol": "openPasswordDialog",
     "file": "components/navigation/chrome.js",
-    "line": 142,
+    "line": 146,
     "category": "Navigation & account",
     "tab": "home"
   },
