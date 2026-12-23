@@ -72,7 +72,7 @@ _SCOREABLE_SQL = (
 # all 370k existing rows and the watermark pass only revisits what IGDB touched, so without
 # this the new field would fill in over WEEKS as games happened to be edited. Forces one
 # full sweep — eight minutes — and then the ordinary cadence resumes. Mirrors
-# STORES_VERSION and friends in enrich.py.
+# STORES_VERSION and friends in enrich_backfills.py.
 # v2: parent_id / version_parent_id, for "is this an edition of a game I already own?"
 LEAN_VERSION = "2"
 # The same idea for pass 2, and it needs its own knob because the two passes notice change
