@@ -389,6 +389,13 @@ time. That test is geometry, not a platform list, so it catches whatever else th
 
 ### 8.5 Still to do
 
-- **Manuals** (`manuel`, a real PDF on `mediaManuelJeu.php`). Stored per game already. A second
-  source behind the Archive.org reader, useful where Archive has no scan.
+- ~~**Manuals**~~ shipped (2026-12-23, #40): the reader's second source, behind the Internet
+  Archive. `GET /api/shelf/manual?key=` serves the `manuel` PDF (`mediaManuelJeu.php`, fetched
+  with `ScreenScraper.fetch_pdf`, which only accepts bytes that start `%PDF-`). It is fetched the
+  first time someone opens it and then served off the volume (`<key>.manual.pdf`, stamped
+  `.manual.done`). There is no warm crawl: booklets are megabytes, so fetching them up front
+  would spend the quota on manuals nobody opens. The shelf row carries `ssManual: {region,
+  own}` and the drawer detail carries `ssmanual: [{key, region, own}]`, so the reader can say
+  "German printing" before you open one. At ship time: 271 manuals, 159 of them for games the
+  Archive has none for, and 29 of those 159 are another region's printing.
 - **Re-run the resolver** when the collection grows; it resumes and only asks about what's new.

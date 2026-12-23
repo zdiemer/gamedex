@@ -49,7 +49,8 @@ function renderIgdbSection(key, el, status, detail) {
   if (readBtn) {
     readBtn.onclick = (ev) => {
       ev.preventDefault();
-      openManual({ mk: key, t: (drawerRow && (drawerRow.title || drawerRow.game)) || "" });
+      openManual({ mk: key, k: shelfBoxKey(key, drawerRow),
+                   t: (drawerRow && (drawerRow.title || drawerRow.game)) || "" });
     };
   }
 

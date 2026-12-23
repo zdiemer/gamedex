@@ -292,6 +292,27 @@ class ScreenScraper:
             return None
         return r.content
 
+    def fetch_pdf(self, ref: dict, timeout: int = 120, max_bytes: int = 64 * 1024 * 1024) -> bytes | None:
+        """A manual: the PDF behind mediaManuelJeu.php. fetch() won't do — it asks their
+        server to resize (meaningless for a booklet) and only accepts image bytes, so a real
+        PDF would be thrown away as "not an image". Their "not found" is still a text body
+        with a 200, so only something that starts like a PDF counts, and an oversized one is
+        refused rather than held in memory."""
+        if not self.enabled or self.quota_spent:
+            return None
+        self._limit.wait()
+        try:
+            r = self._session.get(self.media_url(ref), timeout=timeout)
+        except Exception as e:
+            log.warning("screenscraper manual %s: %s", ref.get("media"), e)
+            return None
+        if r.status_code == 429:
+            self.quota_spent = True
+            raise QuotaExceeded("media quota")
+        if r.status_code >= 400 or not r.content.startswith(b"%PDF-") or len(r.content) > max_bytes:
+            return None
+        return r.content
+
 
 # ---------- picking, out of what a game happens to have ----------
 

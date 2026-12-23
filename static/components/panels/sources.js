@@ -155,6 +155,12 @@ const SOURCE_PANEL_DATA = {
 
   const rows = [];
   if (m && m.pages) rows.push(["Manual", `${m.pages} pages`]);
+  // No Archive manual: ScreenScraper's booklet for this copy, if they have one.
+  const ss = !(m && (m.embed || m.pdf)) ? ssManualOf({ mk: key, k: shelfBoxKey(key, row) }) : null;
+  if (ss) {
+    const note = ssManualNote(ss);
+    rows.push(["Manual", `ScreenScraper${note ? ` · ${note}` : ""}`]);
+  }
   if (g && g.gameId) rows.push(["Disc ID", g.gameId + (g.region ? ` · ${g.region}` : "")]);
   // Your copy, per the sheet's Notes.
   if (row.copiesOwned > 1) rows.push(["Copies owned", String(row.copiesOwned)]);
@@ -172,6 +178,10 @@ const SOURCE_PANEL_DATA = {
     links.push(`<a class="hltb-link" href="#" data-read-manual>Read the manual${m.pages ? ` (${m.pages} pages)` : ""}</a>`);
   }
   if (m && m.pdf) links.push(`<a class="hltb-link" href="${escapeHtml(cManual(m.pdf))}" target="_blank" rel="noopener">Open the PDF ↗</a>`);
+  if (ss) {
+    links.push(`<a class="hltb-link" href="#" data-read-manual>Read the manual</a>`);
+    links.push(`<a class="hltb-link" href="${escapeHtml(ssManualUrl(ss.key))}" target="_blank" rel="noopener">Open the PDF ↗</a>`);
+  }
   if (g && g.url) links.push(`<a class="hltb-link" href="${escapeHtml(g.url)}" target="_blank" rel="noopener">View on GameTDB ↗</a>`);
 
   if (!(art || body || dmg || links.length)) return null;

@@ -119,6 +119,8 @@ const DETAIL = {};                 // matchKey -> full IGDB detail (drawer cache
 const SOURCE_CACHE = Object.freeze(Object.fromEntries([
   "hltb", "metacritic", "gameye", "arcadedb", "vndb", "vgchartz", "thumby", "steamx",
   "speedrun", "guides", "cooptimus", "manuals", "gametdb", "pcgw", "wikidata", "khinsider",
+  // ScreenScraper's manuals for this game's boxes, [{key, region, own}] (see shelf.py).
+  "ssmanual",
 ].map((src) => [src, {}])));
 const ENRICH_REQUESTED = new Set();
 const UPLOADS = {};                // matchKey -> {url, v} : hand-uploaded box art

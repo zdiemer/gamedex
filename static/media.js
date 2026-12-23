@@ -105,12 +105,13 @@ const mediaUrl = (k) => `api/shelf/media?key=${encodeURIComponent(k)}`;
    saying plainly which it is. */
 function hasBoxContents(g) {
   const e = ENRICH[g.mk] || {};
-  return !!(g.media || e.discArt || e.manualEmbed || e.manualPdf);
+  return !!(g.media || e.discArt || e.manualEmbed || e.manualPdf || g.ssManual);
 }
 
 // The art for the medium, best first.
 function mediaArt(g) {
   const e = ENRICH[g.mk] || {};
+  const ss = ssManualOf(g);
   return {
     // The medium itself, scanned: cartridge, card or disc, cut out on transparency.
     scan: g.media ? mediaUrl(g.k) : null,
@@ -128,6 +129,9 @@ function mediaArt(g) {
     // How thick the booklet is — a 4-page leaflet and a 64-page JRPG tome are different
     // propositions, and you want to know which before you open it.
     manualPages: e.manualPages || null,
+    // ScreenScraper's booklet, read only when the Archive has neither of the above.
+    ssManual: ss ? ssManualUrl(ss.key) : null,
+    ssManualNote: ssManualNote(ss),
   };
 }
 
