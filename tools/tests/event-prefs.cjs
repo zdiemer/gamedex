@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -42,6 +42,7 @@ function device(srv, scripts, { local = {}, admin = true, fetchImpl } = {}) {
     criticOf: () => null, showToast: () => {},
     fetch: fetchImpl || srv.handle,
   });
+  vm.runInContext(coreFetch(), context);
   for (const s of scripts) vm.runInContext(read(s), context);
   context.run = (code) => vm.runInContext(code, context);
   context.storage = storage;

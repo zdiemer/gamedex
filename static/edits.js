@@ -61,19 +61,12 @@ async function editPost(row, column, value, sheet) {
   sheet = sheet || "games";
   const key = row._k;
   if (!key) { showToast("That row has no match key yet"); return null; }
-  let res;
+  let body;
   try {
-    res = await fetch("api/edits", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, column, value, sheet }),
-    });
-  } catch (_) {
-    showToast("Offline — the edit wasn’t saved");
-    return null;
-  }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    showToast(body.error || "The sheet’s schema refused that value");
+    body = await fetchJSON("api/edits", { json: { key, column, value, sheet } });
+  } catch (e) {
+    showToast(e.status ? apiErrorMessage(e, "The sheet’s schema refused that value")
+                       : "Offline — the edit wasn’t saved");
     return null;
   }
   // The server coerced it (0.85 from "85", a label from a code), so take ITS value

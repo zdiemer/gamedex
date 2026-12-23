@@ -163,9 +163,7 @@ const ROMM_STREAM_ONLY = new Set([
 let ROMM = { enabled: false, baseUrl: "", roms: {} };
 async function loadRomm() {
   try {
-    const r = await fetch("api/romm");
-    if (!r.ok) return;
-    ROMM = await r.json();
+    ROMM = await fetchJSON("api/romm");
     if (ROMM.enabled) patchPlayButtons();
   } catch (_) { /* RomM being down must never break gamedex */ }
 }
@@ -181,9 +179,7 @@ async function loadRomm() {
 let NAS = { generatedAt: 0, unindexed: [], games: {} };
 async function loadNas() {
   try {
-    const r = await fetch("api/nas");
-    if (!r.ok) return;
-    NAS = await r.json();
+    NAS = await fetchJSON("api/nas");
     if (!NAS.generatedAt) return;
     // The index lands AFTER the first render, so the ROM library facet would sit there with three
     // empty buckets until you touched something else. Same as the GameRankings archive does.
@@ -214,9 +210,7 @@ const nasBytes = (n) => {
 // challenges as soon as it lands.
 async function loadGameRankings() {
   try {
-    const r = await fetch("api/gamerankings");
-    if (!r.ok) return;
-    const m = await r.json();
+    const m = await fetchJSON("api/gamerankings");
     const n = Object.keys(m).length;
     if (!n) return;
     Object.assign(GR, m);
@@ -231,9 +225,7 @@ async function loadGameRankings() {
 // including games IGDB never matched, which otherwise have no cover at all.
 async function loadUploads() {
   try {
-    const r = await fetch("api/uploads");
-    if (!r.ok) return;
-    const m = await r.json();
+    const m = await fetchJSON("api/uploads");
     let changed = false;
     for (const [mk, u] of Object.entries(m)) {
       UPLOADS[mk] = u;

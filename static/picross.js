@@ -95,7 +95,7 @@ function pxStreak() {
 }
 async function pxLoadPrefs() {
   try {
-    const j = await (await fetch("api/prefs")).json();
+    const j = await fetchJSON("api/prefs");
     const s = (j.prefs || {}).picross;
     pxRemoteProgress = (j.prefs || {}).picrossProgress || null;
     if (s && typeof s === "object") {
@@ -439,10 +439,7 @@ async function pxMaybeSolved() {
     grid.push(Array.from({ length: PX.w }, (_, x) => (PX.cells[y * PX.w + x] === 1 ? 1 : 0)));
   }
   try {
-    const r = await fetch("api/picross/solve", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grid, date: PX.date }),
-    });
-    const j = await r.json();
+    const j = await fetchJSON("api/picross/solve", { json: { grid, date: PX.date } });
     if (!j.solved) return;
     PX.solved = true; PX.game = j.game;
     await pxBumpStreak();
@@ -459,10 +456,7 @@ async function pxGuess() {
   msg.textContent = "Checking…";        // the verdict is a round trip away; ack the keypress now
   msg.className = "px-guess-msg";
   try {
-    const r = await fetch("api/picross/guess", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: v, date: PX.date }),
-    });
-    const j = await r.json();
+    const j = await fetchJSON("api/picross/guess", { json: { title: v, date: PX.date } });
     if (j.correct) {
       PX.solved = true; PX.game = j.game; PX.guessedEarly = true;
       await pxBumpStreak();
@@ -472,7 +466,11 @@ async function pxGuess() {
       msg.className = "px-guess-msg bad";
       input.select();
     }
-  } catch (_) {}
+  } catch (_) {
+    // Offline or refused: say so rather than leaving "Checking…" up forever.
+    msg.textContent = "Couldn’t check that. Try again.";
+    msg.className = "px-guess-msg bad";
+  }
 }
 
 // The guess box completes against the games it could possibly be — the ones I own or have
@@ -506,7 +504,7 @@ async function picrossHomeInit() {
   pxMetaLoaded = true;
   await pxLoadPrefs();
   try {
-    const j = await (await fetch("api/picross/daily")).json();
+    const j = await fetchJSON("api/picross/daily");
     if (!j.ok) return;
     PX.date = j.date; PX.w = j.w; PX.h = j.h; PX.rows = j.rows; PX.cols = j.cols;
     if (!pxLoad()) PX.cells = new Array(PX.w * PX.h).fill(0);
@@ -517,8 +515,7 @@ async function picrossHomeInit() {
 async function loadPicross() {
   await pxLoadPrefs();
   try {
-    const r = await fetch("api/picross/daily");
-    const j = await r.json();
+    const j = await fetchJSON("api/picross/daily");
     if (!j.ok) { PX.date = "—"; PX.w = 0; renderPicross(); return; }
     PX.date = j.date; PX.w = j.w; PX.h = j.h; PX.rows = j.rows; PX.cols = j.cols;
     if (!pxLoad()) PX.cells = new Array(PX.w * PX.h).fill(0);

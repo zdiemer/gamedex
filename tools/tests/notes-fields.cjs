@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const challenges = fs.readFileSync(path.join(root, 'static/challenges.js'), 'utf8');
@@ -53,6 +53,7 @@ const ctx = vm.createContext({
   showToast() {}, escapeHtml: (s) => String(s),
   DATA: { sheets: { games: { rows: [] } } },
 });
+vm.runInContext(coreFetch(), ctx);
 vm.runInContext('function renderAll() { renders++; }', ctx);
 vm.runInContext(readAppSource(path.join(root, 'static/edits.js'), 'utf8'), ctx);
 vm.runInContext('function editsPaintBadge() {}', ctx);

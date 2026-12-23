@@ -272,7 +272,7 @@ async function swipeAct(direction, x) {
   if (!res.ok) {
     await fling;
     swipeSetBusy(host, false, "");
-    swipeError(card, body.error || "That game couldn’t be added.");
+    swipeError(card, apiErrorMessage(body, "That game couldn’t be added."));
     return;
   }
 
@@ -304,9 +304,7 @@ async function swipeUndo() {
   }
   _swipeBusy = true;
   try {
-    const res = await fetch(`api/games/${encodeURIComponent(last.rowId)}`, { method: "DELETE" });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || "Couldn’t undo");
+    const body = await fetchJSON(`api/games/${encodeURIComponent(last.rowId)}`, { method: "DELETE" });
     for (const sheet of Object.values(DATA.sheets || {})) {
       if (sheet.rows) sheet.rows = sheet.rows.filter((r) => r._rowId !== last.rowId);
     }
@@ -322,7 +320,7 @@ async function swipeUndo() {
     _swipeLast = null;
     showToast("Wishlist add undone");
   } catch (err) {
-    showToast(String(err.message || err));
+    showToast(apiErrorMessage(err, "Couldn’t undo"));
   } finally {
     _swipeBusy = false;
     renderSwipe();

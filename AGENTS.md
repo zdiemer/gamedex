@@ -45,6 +45,8 @@ remain discoverable; add a contract when introducing or changing a shared API.
 Theme tokens and shared styles live in `static/style.css`; keep feature styles scoped.
 Preserve accessibility, selectors used by event delegation, and existing behavior.
 Escape data in HTML; keep state and event handlers in the consuming feature.
+Request API JSON with `fetchJSON` and show server errors with `apiErrorMessage`
+(both in `static/core.js`); the backend reports errors as `HTTPException` `detail`.
 
 Browse all UI via **Menu → Admin → Component library** (`/?tab=components`).
 Maintain useful isolated examples or app-context entries for UI changes. Discovery

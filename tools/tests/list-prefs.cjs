@@ -1,6 +1,6 @@
 /* The list prefs — saved views, challenges, pickers, RNG pins, the Plan queue, swipe
    history — synced between two simulated devices that share one revisioned server. */
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -44,6 +44,7 @@ function device(srv, { local = {}, admin = true, fetchImpl } = {}) {
     renderPlan: () => repaints.push('plan'), renderViews: () => repaints.push('views'),
     fetch: fetchImpl || ((u, o) => srv.handle(u, o)),
   });
+  vm.runInContext(coreFetch(), context);
   vm.runInContext(read('events.js'), context);
   vm.runInContext(read('extras.js'), context);
   const d = {

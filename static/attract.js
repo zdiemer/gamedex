@@ -354,8 +354,7 @@ const _attractDetailReq = {};
 function attractFetchDetail(k) {
   if (DETAIL[k]) return Promise.resolve(DETAIL[k]);
   if (_attractDetailReq[k]) return _attractDetailReq[k];
-  const p = fetch("api/enrichment/detail?key=" + encodeURIComponent(k))
-    .then((r) => r.json())
+  const p = fetchJSON("api/enrichment/detail?key=" + encodeURIComponent(k))
     .then((j) => (j && j.status === "matched" && j.detail) ? (DETAIL[k] = j.detail) : null)
     .catch(() => null)
     .finally(() => { delete _attractDetailReq[k]; });

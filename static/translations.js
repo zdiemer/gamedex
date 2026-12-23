@@ -115,13 +115,10 @@ async function loadTranslations(force) {
   if (_twBusy || (_twFetched && !force)) return;
   _twBusy = true;
   try {
-    const r = await fetch("api/translations");
-    if (r.ok) {
-      TRANSLATIONS = await r.json();
-      _twFetched = true;
-      _twSheetBuilt = false;
-      buildTranslationsSheet(true);
-    }
+    TRANSLATIONS = await fetchJSON("api/translations");
+    _twFetched = true;
+    _twSheetBuilt = false;
+    buildTranslationsSheet(true);
   } catch (_) {
     /* leave TRANSLATIONS null; the gate paints the offline message */
   } finally {

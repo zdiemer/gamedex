@@ -168,13 +168,7 @@ function maybeEnrich(rows) {
 async function postEnrich(keys) {
   keys.forEach((k) => ENRICH_REQUESTED.add(k));
   try {
-    const res = await fetch("api/enrichment", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ keys }),
-    });
-    if (!res.ok) return;
-    const j = await res.json();
+    const j = await fetchJSON("api/enrichment", { json: { keys } });
     if (j.enabled === false) { ENRICH_ENABLED = false; return; }
     let changed = false;
     // MERGE, don't replace: a hand-uploaded cover (uploadCover) is stamped onto ENRICH[k] by

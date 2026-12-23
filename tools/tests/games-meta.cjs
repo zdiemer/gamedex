@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 
 // A fake server: ids in `slow` stay "pending" (completion time still resolving) for
 // `slowRounds` requests that include them; ids in `broken` make the whole request fail.
@@ -27,6 +27,7 @@ function harness({ slow = [], slowRounds = 2, broken = [] } = {}) {
       return { ok: true, json: async () => ({ items, pending }) };
     },
   });
+  vm.runInContext(coreFetch(), context);
   vm.runInContext(readAppSource('static/data.js', 'utf8'), context);
   const tick = async () => { const fns = timers.splice(0); for (const fn of fns) await fn(); };
   return { context, asked, tick, timers };
@@ -106,6 +107,7 @@ function harness({ slow = [], slowRounds = 2, broken = [] } = {}) {
     });
     const enrich = readAppSource('static/enrich.js', 'utf8');
     const decl = enrich.slice(enrich.indexOf('const SOURCE_CACHE'), enrich.indexOf('const ENRICH_REQUESTED'));
+    vm.runInContext(coreFetch(), context);
     vm.runInContext(decl + '\nconst DETAIL = {}; let drawerRow = null;\n' + fs.readFileSync('static/panels.js', 'utf8'), context);   // orchestration only; renderer stubbed
     const SC = vm.runInContext('SOURCE_CACHE', context);
     await vm.runInContext('loadDetail("k", null)', context);

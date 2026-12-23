@@ -278,9 +278,7 @@ function loadPrefs(force = false) {
   PREFS_LOAD = (async () => {
     let j;
     try {
-      const r = await fetch("api/prefs", { cache: "no-store" });
-      if (!r.ok) return;
-      j = await r.json();
+      j = await fetchJSON("api/prefs", { cache: "no-store" });
     } catch (_) {
       return;                    // offline: carry on with whatever is in the mirror
     }

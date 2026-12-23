@@ -29,9 +29,7 @@ async function loadMineDetail(key, el) {
   if (!el || !MINE_ENABLED || !mineEntries(key).length) return;
   if (!MINED[key]) {
     try {
-      const r = await fetch("api/mine/detail?key=" + encodeURIComponent(key));
-      if (!r.ok) return;
-      MINED[key] = (await r.json()).items || {};
+      MINED[key] = (await fetchJSON("api/mine/detail?key=" + encodeURIComponent(key))).items || {};
     } catch (_) { return; }
   }
   // Same home-platform rule as the pills: the achievement grid, screenshots and
@@ -178,8 +176,7 @@ function achTipShow(cell) {
 async function openPlatformsDialog() {
   let state = null;
   try {
-    const r = await fetch("api/platforms");
-    if (r.ok) state = (await r.json()).providers;
+    state = (await fetchJSON("api/platforms")).providers;
   } catch (_) { /* rendered below as unreachable */ }
   const host = openAuthModal(`
       <h3>Linked platforms</h3>
@@ -197,9 +194,7 @@ async function openPlatformsDialog() {
     if (active && host.contains(active) && active.matches("input, button")) return;
     if ([...host.querySelectorAll(".plat-form input")].some((i) => i.value)) return;
     try {
-      const r = await fetch("api/platforms");
-      if (!r.ok) return;
-      const providers = (await r.json()).providers;
+      const providers = (await fetchJSON("api/platforms")).providers;
       const cards = host.querySelector("#platCards");
       if (!cards || !host.isConnected) return;
       // Preserve which sections the user has expanded — a blind re-render resets

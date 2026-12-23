@@ -266,8 +266,7 @@ function loadHeroShot(playing) {
   if (!playing.length || !ENRICH_ENABLED) return;
   const row = playing[homeState.heroIdx % playing.length];
   if (!row._k || DETAIL[row._k] || _homeHeroRequests.has(row._k)) return;
-  const request = fetch("api/enrichment/detail?key=" + encodeURIComponent(row._k))
-    .then((r) => r.ok ? r.json() : null)
+  const request = fetchJSON("api/enrichment/detail?key=" + encodeURIComponent(row._k))
     .then((j) => {
       if (!j || j.status !== "matched" || !j.detail) return;
       DETAIL[row._k] = j.detail;

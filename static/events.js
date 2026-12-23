@@ -418,9 +418,7 @@ function prefSync(o) {
     S.pull = (async () => {
       let j;
       try {
-        const r = await fetch(`api/prefs/${o.key}`, { cache: "no-store" });
-        if (!r.ok) throw new Error(`api/prefs/${o.key} returned ${r.status}`);
-        j = await r.json();
+        j = await fetchJSON(`api/prefs/${o.key}`, { cache: "no-store" });
       } catch (_) {
         // Offline: the local mirror stands in. A page that was waiting on this first answer
         // (24 Doors holds its Draw button) still needs to hear that none is coming.

@@ -5,12 +5,7 @@
 
 async function submitOverride(key, url, source = "igdb", remove = false) {
   try {
-    const res = await fetch("api/enrichment/override", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, url, source, remove }),
-    });
-    if (!res.ok) return false;
-    const j = await res.json();
+    const j = await fetchJSON("api/enrichment/override", { json: { key, url, source, remove } });
     // Clear caches so the refetch shows the new mapping.
     delete DETAIL[key];
     for (const cache of Object.values(SOURCE_CACHE)) delete cache[key];
@@ -32,9 +27,8 @@ async function loadDetail(key, el, attempt = 0, row = null, igdbId = null) {
   if (DETAIL[key]) { renderIgdbSection(key, el, "matched", DETAIL[key]); return; }
   if (attempt === 0) renderIgdbSection(key, el, "loading", null);
   try {
-    const res = await fetch("api/enrichment/detail?key=" + encodeURIComponent(key)
+    const j = await fetchJSON("api/enrichment/detail?key=" + encodeURIComponent(key)
       + (igdbId ? "&igdb=" + encodeURIComponent(igdbId) : ""));
-    const j = await res.json();
     for (const src in SOURCE_CACHE) if (src in j) SOURCE_CACHE[src][key] = j[src];
     if (j.status === "matched" && j.detail) { DETAIL[key] = j.detail; renderIgdbSection(key, el, "matched", j.detail); }
     else if (j.status === "no_match") { renderIgdbSection(key, el, "no_match", null); }

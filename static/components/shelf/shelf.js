@@ -680,9 +680,10 @@ function openCoverEditor({ key, platform, title, hasUpload, caseDefault, existin
       const r = await fetch(`api/shelf/cover?${q}`, { method: "POST", body: file });
       // HTTP/2 (production behind Traefik) sends no statusText, so reading it left the
       // message blank on every failure. Read the JSON error, then the body, then status.
+      // Not fetchJSON: a proxy's own refusal (an oversized upload) is a plain-text page.
       if (!r.ok) {
         let msg = "";
-        try { msg = (await r.clone().json()).error; } catch { try { msg = await r.text(); } catch {} }
+        try { msg = apiErrorMessage(await r.clone().json()); } catch { try { msg = await r.text(); } catch {} }
         throw new Error(msg || `HTTP ${r.status}`);
       }
       close(); onDone && onDone();

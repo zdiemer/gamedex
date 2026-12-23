@@ -1,4 +1,4 @@
-const { readAppSource } = require('./app-source.cjs');
+const { readAppSource, coreFetch } = require('./app-source.cjs');
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -86,6 +86,7 @@ const catalogueContext = vm.createContext({
   ENRICH: {}, NO_MATCH: new Set(), _enrichEpoch: 1,
   resetRecs() {}, resetSwipe() {},
 });
+vm.runInContext(coreFetch(), catalogueContext);
 vm.runInContext(readAppSource("static/catalogue.js", "utf8"), catalogueContext);
 vm.runInContext(`CAT = [
   {igdbId:42, _norm:"trackedgame", _parent:null, _vparent:null, releaseYear:2020,
@@ -144,6 +145,7 @@ console.log("Swipe: tracked-only sheet rows stay out of the deck");
     tabState: {},
     TAB_RESET: {}, sessionStorage: { getItem: () => null },
   });
+  vm.runInContext(coreFetch(), prefContext);
   vm.runInContext(readAppSource("static/events.js", "utf8"), prefContext);
   vm.runInContext(readAppSource("static/extras.js", "utf8"), prefContext);
   await vm.runInContext("loadPrefs()", prefContext);

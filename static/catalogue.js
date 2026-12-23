@@ -57,8 +57,7 @@ async function fetchCatalogue() {
     // ?g= is a cache key, not a selector — the server ignores it and always answers with
     // the current generation, which is why the body says which one it actually is. A stale
     // g costs a wasted cache entry, never wrong data.
-    const res = await fetch(`api/catalogue?g=${encodeURIComponent(catMeta().generation)}`);
-    const j = await res.json();
+    const j = await fetchJSON(`api/catalogue?g=${encodeURIComponent(catMeta().generation)}`);
     if (!j || j.enabled === false || j.ready === false || !j.games) { CAT = []; return CAT; }
     CAT = hydrateCatalogue(j);
   } catch (_) {

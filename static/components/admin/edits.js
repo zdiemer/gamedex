@@ -98,11 +98,9 @@ function openAddGame(prefill) {
     formHost.innerHTML = "";
     let body;
     try {
-      const res = await fetch(`api/igdb/search?q=${encodeURIComponent(term)}`);
-      body = await res.json();
-      if (!res.ok) throw new Error(body.error || "search failed");
+      body = await fetchJSON(`api/igdb/search?q=${encodeURIComponent(term)}`);
     } catch (err) {
-      if (mine === seq) results.innerHTML = `<div class="muted">${esc(String(err.message || err))}</div>`;
+      if (mine === seq) results.innerHTML = `<div class="muted">${esc(apiErrorMessage(err, err.status ? "search failed" : String(err.message || err)))}</div>`;
       return;
     }
     if (mine !== seq) return;                       // a later search already answered
@@ -222,21 +220,15 @@ function openAddGame(prefill) {
       };
       const save = formHost.querySelector("#agSave");
       save.disabled = true; save.textContent = "Adding…"; err.hidden = true;
-      let body, res;
+      let body;
       try {
-        res = await fetch("api/games", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ igdbId: hit ? hit.igdbId : null, platform, sheet: "games", fields }),
+        body = await fetchJSON("api/games", {
+          json: { igdbId: hit ? hit.igdbId : null, platform, sheet: "games", fields },
         });
-        body = await res.json();
-      } catch (_) {
+      } catch (e) {
         save.disabled = false; save.textContent = "Add to collection";
-        err.hidden = false; err.textContent = "Offline — nothing was saved.";
-        return;
-      }
-      if (!res.ok) {
-        save.disabled = false; save.textContent = "Add to collection";
-        err.hidden = false; err.textContent = body.error || "That didn’t go in.";
+        err.hidden = false;
+        err.textContent = e.status ? apiErrorMessage(e, "That didn’t go in.") : "Offline — nothing was saved.";
         return;
       }
       // Put it in the live dataset so it's searchable and faceted without a reload,
@@ -265,11 +257,9 @@ function openPendingEdits() {
   const render = async () => {
     let body;
     try {
-      const res = await fetch("api/edits");
-      body = await res.json();
-      if (!res.ok) throw new Error(body.error || "couldn’t load");
+      body = await fetchJSON("api/edits");
     } catch (err) {
-      m.body.innerHTML = `<div class="muted">${esc(String(err.message || err))}</div>`;
+      m.body.innerHTML = `<div class="muted">${esc(apiErrorMessage(err, err.status ? "couldn’t load" : String(err.message || err)))}</div>`;
       return;
     }
     EDIT_COUNTS = body.counts || EDIT_COUNTS;
