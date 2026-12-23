@@ -24,7 +24,6 @@ const cImg = (u) =>
 // Same idea for the Internet Archive PDF manuals: proxy them through the PVC so a
 // booklet you've opened before comes off local disk, not the Archive.
 const cManual = (u) => (u && /^https?:\/\//.test(u) ? `api/manual?u=${encodeURIComponent(u)}` : (u || ""));
-
 const IMG = (id, size) => (id ? cImg(`https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`) : "");
 
 /* Fade each poster cover in as it finishes loading, so a page's worth of images doesn't flash
