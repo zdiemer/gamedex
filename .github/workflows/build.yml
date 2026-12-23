@@ -102,6 +102,11 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/upc_barcodes.py
+      - name: app.py name-collision check
+        run: >-
+          docker run --rm --entrypoint python
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/app_names.py
       - name: HLTB client tests
         run: >-
           docker run --rm --entrypoint python

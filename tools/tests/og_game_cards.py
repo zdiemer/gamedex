@@ -59,7 +59,7 @@ ROWS = {
 def load_routes(snap, uploads=None, light=None):
     source = (ROOT / "src" / "app.py").read_text()
     tree = ast.parse(source)
-    names = ("_og_row", "_og_card", "_site_url", "_set_meta", "_game_meta", "og_game_jpg")
+    names = ("_og_row", "_og_card", "_site_url", "_set_meta", "_preview_tags", "og_game_jpg")
     found = {}
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name in names:
@@ -116,7 +116,7 @@ class GameMetaTest(unittest.TestCase):
         self.site = meta(INDEX, "property", "og:url")
 
     def tags(self, mk, gs=None):
-        return self.ns["_game_meta"](INDEX, mk, gs, SNAP)
+        return self.ns["_preview_tags"](INDEX, mk, gs, SNAP)
 
     def test_the_link_names_the_game(self):
         out = self.tags("halo|xbox|2001")
@@ -158,10 +158,10 @@ class GameMetaTest(unittest.TestCase):
     def test_the_image_url_changes_with_the_card(self):
         before = meta(self.tags("halo|xbox|2001"), "property", "og:image")
         changed = load_routes(SNAP, light={"halo|xbox|2001": {"cover": "co9zzz"}})
-        after = meta(changed["_game_meta"](INDEX, "halo|xbox|2001", None, SNAP), "property", "og:image")
+        after = meta(changed["_preview_tags"](INDEX, "halo|xbox|2001", None, SNAP), "property", "og:image")
         self.assertNotEqual(before, after)
         uploaded = load_routes(SNAP, uploads={"halo|xbox|2001": {"url": "x", "v": 3}}, light=LIGHT)
-        self.assertNotEqual(meta(uploaded["_game_meta"](INDEX, "halo|xbox|2001", None, SNAP), "property", "og:image"), before)
+        self.assertNotEqual(meta(uploaded["_preview_tags"](INDEX, "halo|xbox|2001", None, SNAP), "property", "og:image"), before)
 
 
 class GameCardRouteTest(unittest.TestCase):
