@@ -431,6 +431,17 @@ class EnricherBackfills:
             if self._stop.wait(self._release_refresh_days * 86400):
                 return
 
+    def _await_reindex(self) -> bool:
+        """True once the first spreadsheet poll has landed. start() runs before it, so a
+        backfill that reads _key_meta has nothing to work with at boot."""
+        while not self._stop.is_set():
+            with self._lock:
+                if self._key_meta:
+                    return True
+            if self._stop.wait(20):
+                return False
+        return False
+
     def reset_pcgw(self):
         """Throw away PCGamingWiki rows resolved against an INCOMPLETE dump.
 

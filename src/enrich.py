@@ -573,7 +573,7 @@ class Enricher(EnricherStore, EnricherBackfills):
         log.info("enrich: indexed %d match keys (backfill=%s, sources=%s)",
                  len(key_meta), self._backfill, self._sources)
 
-    # -- db helpers ---------------------------------------------------------
+    # -- saving results (and releasing the keys parked on them) ------------
     def _save_igdb(self, key, enrichment, score, manual=False):
         try:
             self._write_igdb(key, enrichment, score, manual)
@@ -1015,17 +1015,6 @@ class Enricher(EnricherStore, EnricherBackfills):
                 if not requeued:
                     with self._lock:
                         self._queued[src].discard(key)
-
-    def _await_reindex(self) -> bool:
-        """True once the first spreadsheet poll has landed. start() runs before it, so a
-        backfill that reads _key_meta has nothing to work with at boot."""
-        while not self._stop.is_set():
-            with self._lock:
-                if self._key_meta:
-                    return True
-            if self._stop.wait(20):
-                return False
-        return False
 
     def start(self):
         # Synchronously, and BEFORE anything is queued: reindex() calls request(), which
