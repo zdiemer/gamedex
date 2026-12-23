@@ -29,10 +29,12 @@ import json
 import logging
 import pathlib
 import random
+import re
 
 import requests
 from PIL import Image, ImageOps
 
+import textnorm
 from constants import HTTP_TIMEOUT
 
 log = logging.getLogger("gamedex.picross")
@@ -42,6 +44,23 @@ FILL_LO, FILL_HI = 0.36, 0.60    # how much of the grid is filled in
 MAX_RUNS_PER_LINE = 5            # a line of eight one-cell runs is noise, not a picture
 CANDIDATES = 60                  # covers to try before giving up on the day
 IGDB_IMG = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
+
+
+def candidates(rows: list[dict], light: dict) -> list[dict]:
+    """Games worth waking up to. A cover you'd RECOGNISE, so: something I own or finished,
+    with real box art — a 15x15 silhouette of a game I've never heard of is just a shape.
+
+    `rows` are the sheet's game rows; `light` is the enrichment map {matchKey: {cover, ...}}."""
+    out = []
+    for r in rows:
+        if not (r.get("owned") or r.get("completed")):
+            continue
+        cover = (light.get(r.get("_k")) or {}).get("cover")
+        if not cover:
+            continue
+        out.append({"key": r["_k"], "title": r.get("title"), "platform": r.get("platform"),
+                    "year": r.get("releaseYear"), "cover": cover})
+    return out
 
 
 # ---- clues ----------------------------------------------------------------
@@ -239,6 +258,26 @@ class Picross:
                 return out
         log.warning("picross %s: no cover produced a solvable grid", date)
         return None
+
+    def round_for(self, date: str | None, today: str, candidates) -> dict | None:
+        """The puzzle a request is about. The board on screen carries its own date: a grid
+        loaded before UTC midnight and finished after it is still yesterday's puzzle, and
+        checking it against today's answer rejects a correct solve. A past date is only ever
+        read from the cache, never generated, and a future one falls back to today."""
+        if date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and date < today:
+            return self.cached(date)
+        return self.daily(today, candidates)
+
+    @staticmethod
+    def solved(puz: dict, grid: list[list[int]]) -> bool:
+        """Marking your own homework is no fun, so the answer never left the building."""
+        return grid == puz["grid"]
+
+    @staticmethod
+    def guessed(puz: dict, title: str) -> bool:
+        """Compared on the normalised title, so punctuation and case don't decide whether
+        you were right."""
+        return textnorm.alnum(title) == textnorm.alnum(puz["game"]["title"])
 
     @staticmethod
     def public(puz: dict) -> dict:
