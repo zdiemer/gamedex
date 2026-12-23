@@ -33,9 +33,11 @@ import pathlib
 import re
 import sys
 import time
-import unicodedata
 import urllib.request
 from collections import Counter
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+import textnorm  # noqa: E402  (src/textnorm.py: the "folded" level)
 
 ROOT = pathlib.Path(os.environ.get("NAS_ROMS_ROOT", "/mnt/games/Roms"))
 LOCKFILE = ".romnas-download.json"
@@ -90,25 +92,12 @@ EXT = re.compile(
     r"cso|wud|wux|rpx|3ds|cia|cxi|nds|gcm|gcz|wbfs|cdi|gdi|dsk|adf|d64|tap|conf|exe|ipa|apk|"
     r"hdi|hdm|m3u|pkg|st|adz|dms|lha|tzx|tap|prg|crt|a26|a78|lnx|j64|vb|ws[c]?|ngp|ngc)$", re.I)
 
-# The sheet writes Japanese long vowels with macrons (Kōryū no Mimi); the ROM sets spell them out
-# (kouryuu no mimi). Expand BEFORE stripping diacritics — strip first and the macron collapses to a
-# bare vowel, so the two spellings never meet. This one rule moved the consoles from ~75-89% to
-# 86-94%, and nearly every remaining miss is a game that genuinely isn't there.
-MACRON = {"ō": "ou", "ū": "uu", "ā": "aa", "ē": "ee", "ī": "ii",
-          "Ō": "ou", "Ū": "uu", "Ā": "aa", "Ē": "ee", "Ī": "ii"}
-
-
-def norm(t: str, squash: bool = False) -> str:
-    for k, v in MACRON.items():
-        t = (t or "").replace(k, v)
-    t = unicodedata.normalize("NFKD", t)
-    t = "".join(c for c in t if not unicodedata.combining(c)).lower()
-    t = re.sub(r"^(.*?),\s*(the|a|an)\b", r"\2 \1", t)      # "Legend of Zelda, The" -> "the legend…"
-    t = re.sub(r"^(the|a|an)\s+", "", t)
-    t = t.replace("&", " and ")
-    t = re.sub(r"[^a-z0-9]+", " ", t).strip()
-    t = re.sub(r"\s+", " ", t)
-    return t.replace(" ", "") if squash else t              # squashed key catches "ninjawarriors"
+# Titles meet ROM names on textnorm's "folded" level. The sheet writes Japanese long vowels with
+# macrons (Kōryū no Mimi) and the ROM sets spell them out (kouryuu no mimi); expanding those
+# before stripping diacritics moved the consoles from ~75-89% to 86-94%, and nearly every
+# remaining miss is a game that genuinely isn't there. squash=True joins the words, which
+# catches "ninjawarriors".
+norm = textnorm.folded
 
 
 def rom_title(path: str) -> str | None:

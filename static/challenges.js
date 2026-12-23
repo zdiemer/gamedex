@@ -137,11 +137,10 @@ function platformCompletionId(r) {
   return p;
 }
 
-// ExcelGame.normal_title, far enough to get the first character right.
+// ExcelGame.normal_title, far enough to get the first character right. The article goes
+// BEFORE the accents are folded, as it always has: "À la carte" is not "A la carte".
 function chFirstLetter(r) {
-  const t = String(r.title).toLowerCase()
-    .replace(/^(the|a|an)\s+/, "")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  const t = foldAccents(String(r.title).toLowerCase().replace(/^(the|a|an)\s+/, ""))
     .replace(/[^0-9a-z\s]/g, "").trim();
   const c = t[0];
   if (!c) return "?";

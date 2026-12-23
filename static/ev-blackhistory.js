@@ -70,9 +70,7 @@ const BHM_STUDIO_NAMES = [
   "Weathered Sweater",
 ];
 
-const bhmNorm = (value) => String(value || "")
-  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-  .toLowerCase().replace(/[^a-z0-9]/g, "");
+const bhmNorm = (s) => normName(s);
 
 const BHM_STUDIOS = new Map(BHM_STUDIO_NAMES.map((name) => [bhmNorm(name), name]));
 

@@ -17,7 +17,7 @@ ctx.DATA = { sheets: {
   ] } } };
 vm.createContext(ctx);
 vm.runInContext(coreTables(), ctx);
-for (const f of ['relations', 'challenges', 'home']) vm.runInContext(readAppSource(`static/${f}.js`), ctx);
+for (const f of ['textnorm', 'relations', 'challenges', 'home']) vm.runInContext(readAppSource(`static/${f}.js`), ctx);
 ctx.alreadyPlayed = (r) => r._k === 'e' ? { how: 'version' } : null;
 const got = vm.runInContext('hRows().filter(homePlayedElsewhere).map(r => r.title)', ctx);
 assert.deepEqual(got, ['Persona 5 Royal', 'Chrono Trigger', 'Resident Evil 4']);

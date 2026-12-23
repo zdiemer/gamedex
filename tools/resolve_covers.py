@@ -47,6 +47,7 @@ from cp_wrap import (TEMPLATES, PLATFORM_TEMPLATE, TEMPLATE_ROT, _aspect,   # no
                      TOLERANCE, _saturation)
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'src'))
 from shelf import dominant_hue                            # noqa: E402
+import regions                                            # noqa: E402
 
 IGDB_IMG = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 
@@ -116,11 +117,10 @@ PLATFORM_DIR = {
     "Lynx": "atari_lynx",
 }
 
-# Region preference. An unlabelled legacy key is almost always the US scan, so it
-# outranks a labelled foreign one — that alone stops Super Mario World arriving as
-# a Super Famicom box whenever a US scan exists.
-REGION_RANK = {"US": 0, "NA": 0, "": 1, "CA": 2, "EU": 3, "UK": 3, "AU": 4, "BR": 5, "JP": 6}
-REGION_OF_SHEET = {"North America": "US", "Europe": "EU", "Japan": "JP", "Australia": "AU"}
+# Region preference is src/regions.py's: one table shared with GameTDB and the server.
+# Cover Project's labels (US, NA, CA, GB, EU, DE, JP, ...) are already its codes. An
+# unlabelled key is almost always the US scan, so it ranks straight after the copy's own
+# region and ahead of any labelled foreign one; regions.py says why at more length.
 
 MIN_SCORE = 0.05          # below this, the scan doesn't look like this game at all
 
@@ -132,6 +132,10 @@ MIN_SCORE = 0.05          # below this, the scan doesn't look like this game at 
 # that is the honest cost of a community archive.
 BLOCKED = {
     "nes.legendofzeldathe_US.1624582424465806971.jpg",   # fan ROM-hack cover, not the box
+    # The reverse of the Switch insert: legal text where the back should be, logo-less art
+    # where the front should be. It out-scores the real wrap (…16417709761199348971) only
+    # because its art is closer to IGDB's newer cover. Found re-running this on 2026-12-23.
+    "nintendo_switch.minecraft_US.16417710072140838155.jpg",
 }
 
 
@@ -259,13 +263,13 @@ def resolve(game, idx, cover_fp):
     # Colossus, Metroid Dread, all of them.
     #
     # So rotation was never the disease, it was the symptom. Refuse the wrong box and
-    # the sideways art goes with it. An unlabelled legacy key is a US scan.
-    want = REGION_OF_SHEET.get(game.get("releaseRegion") or "") or "US"
-    ok = {want, ""} | ({"US", "NA"} if want == "US" else set())
-    cands = [c for c in cands if c["region"] in ok]
+    # the sideways art goes with it. An unlabelled key is admitted too: it is usually
+    # the US scan, and the IGDB fingerprint below still has to agree that it is this game.
+    want = game.get("releaseRegion")
+    cands = [c for c in cands if regions.admissible(c["region"], want)]
     if not cands:
         return None
-    ranked = sorted(cands, key=lambda c: REGION_RANK.get(c["region"], 7))
+    ranked = sorted(cands, key=lambda c: regions.rank(c["region"], want))
 
     best = None
     for c in ranked[:4]:

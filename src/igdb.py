@@ -17,7 +17,6 @@ import logging
 import re
 import threading
 import time
-import unicodedata
 from datetime import datetime, timezone
 
 import requests
@@ -25,6 +24,7 @@ import requests
 from constants import HTTP_TIMEOUT
 from excel_game import ExcelGame, ExcelPlatform
 from match_validator import MatchValidator
+import textnorm
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.igdb")
@@ -159,23 +159,16 @@ def _escape(value: str) -> str:
 
 def _fold(title: str) -> str:
     """Drop combining marks: "Pokémon" -> "Pokemon", "Götzendiener" -> "Gotzendiener"."""
-    return "".join(
-        ch for ch in unicodedata.normalize("NFKD", title) if not unicodedata.combining(ch)
-    )
-
-
-# Macrons, with the two romanisations IGDB actually uses for a long vowel. It writes
-# "Chou Aniki" and "Oosouji" in the same breath, so neither spelling can be preferred;
-# both get tried. ū is always "uu", which is why only the o row is parameterised.
-_LONG_VOWELS = {"ā": "aa", "ē": "ee", "ī": "ii", "ū": "uu",
-                "Ā": "Aa", "Ē": "Ee", "Ī": "Ii", "Ū": "Uu"}
+    return textnorm.strip_marks(title)
 
 
 def _romanize(title: str, long_o: str) -> str:
-    """Spell Japanese long vowels out, with ō as "o" + `long_o` ("u" or "o")."""
-    for mark, spelled in _LONG_VOWELS.items():
-        title = title.replace(mark, spelled)
-    return title.replace("ō", "o" + long_o).replace("Ō", "O" + long_o)
+    """Spell Japanese long vowels out, with ō as "o" + `long_o` ("u" or "o").
+
+    IGDB writes "Chou Aniki" and "Oosouji" in the same breath, so neither spelling of ō
+    can be preferred; both get tried. The macron table is textnorm's.
+    """
+    return textnorm.expand_long_vowels(title, long_o)
 
 
 # A probe is a substring, so it has to survive every spelling IGDB might have used.

@@ -609,6 +609,9 @@ class Enricher:
                 if k not in key_meta:
                     key_meta[k] = {
                         "title": title, "platform": r.get("platform"), "year": r.get("releaseYear"),
+                        # Which regional pressing GameTDB hands back (regions.rank). The key
+                        # drops the region, so like every field here the first row's wins.
+                        "releaseRegion": r.get("releaseRegion"),
                         "developer": r.get("developer"), "publisher": r.get("publisher"),
                         "franchise": r.get("franchise"),
                         # For the per-source gates in _SOURCE_GATE, and for

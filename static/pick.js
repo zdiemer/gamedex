@@ -134,7 +134,7 @@ function pickCritCount(node) {
   return node.kids ? node.kids.reduce((n, k) => n + pickCritCount(k), 0) : (node.key ? 1 : 0);
 }
 
-const alphaOnly = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const alphaOnly = (s) => normAlnum(s);
 const isPalindrome = (t) => {
   const a = alphaOnly(t);
   return a.length >= 5 && a === [...a].reverse().join("");

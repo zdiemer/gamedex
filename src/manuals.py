@@ -33,6 +33,7 @@ from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
 from match_validator import MatchValidator
+import textnorm
 
 log = logging.getLogger("gamedex.manuals")
 
@@ -89,18 +90,16 @@ _ALL_ALIASES = sorted({a for v in PLATFORM_ALIASES.values() for a in v}, key=len
 _FURNITURE = re.compile(
     r"\b(manual|instruction[s]?|booklet|scan[s]?|pdf|complete|hq|high\s*quality|"
     r"official|game|guide|insert|box\s*art|cover)\b", re.I)
-_REGION_PAREN = re.compile(r"\((?:usa|us|u|eu|europe|jp|japan|j|pal|ntsc|world|en|fr|de)[^)]*\)", re.I)
-
-
-def _norm(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+# The shared region tags plus GoodTools/No-Intro's short codes: "(U)", "(J)", "(En,Fr,De)".
+# They match as PREFIXES, like every region code, which is right for Archive scan titles
+# ("(France)", "(English)") and why khinsider.py leaves them out: there "(De…)" would eat
+# "(Deluxe Edition)" off an album.
+_REGION_PAREN = textnorm.region_paren(*textnorm.REGION_CODES, "u", "j", "en", "fr", "de",
+                                      textnorm.DISC)
 
 
 def _strip_furniture(name: str) -> str:
-    s = _REGION_PAREN.sub(" ", name or "")
-    s = _FURNITURE.sub(" ", s)
-    s = re.sub(r"\(\s*\)", " ", s)
-    return re.sub(r"\s+", " ", s).strip(" -–—_")
+    return textnorm.strip_furniture(name, _FURNITURE, _REGION_PAREN)
 
 
 def _strip_platform(name: str) -> str:
@@ -235,7 +234,7 @@ class ManualClient:
             log.warning("manuals: search failed for %r: %s", title, exc)
             return None
 
-        want = _norm(title)
+        want = textnorm.alnum(title)
         aliases = PLATFORM_ALIASES.get(platform or "", ())
 
         # SCORE THEM ALL, THEN TAKE THE BEST — never the first that clears the bar.
@@ -258,7 +257,7 @@ class ManualClient:
                 years = [int(y)]
             info = self._v.validate(game, [cleaned, name], [], years, [], [], [])
             score = info.match_score or 0
-            if _norm(cleaned) == want:
+            if textnorm.alnum(cleaned) == want:
                 score += 4                       # the title is EXACTLY ours once the noise is off
             if plat_hit:
                 score += 3                       # and it says the right console on the tin

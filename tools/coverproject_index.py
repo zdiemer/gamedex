@@ -45,6 +45,9 @@ import sys
 import time
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+import regions  # noqa: E402  (src/regions.py: which regional printing to prefer)
+
 CDX = ("http://web.archive.org/cdx/search/cdx"
        "?url=coverproject.sfo2.cdn.digitaloceanspaces.com*"
        "&output=json&collapse=urlkey&fl=original&filter=statuscode:200&limit=200000")
@@ -112,8 +115,9 @@ LEGACY = re.compile(r"/([^/]+)/([a-z0-9]+)_(.+?)(_thumb)?\.(jpg|png)$", re.I)
 # of the title: snes_7thsaga_2.jpg, 3do_20thcenturyalmanac_au.jpg
 VARIANT = re.compile(r"^(us|na|eu|uk|au|jp|ca|fr|de|es|it|kr|br|\d{1,2})$", re.I)
 
-# Which region do we want on the shelf, in order of preference.
-REGION_RANK = {"US": 0, "NA": 1, "EU": 2, "UK": 3, "AU": 4, "JP": 5, "": 6}
+# The stored candidate lists are sorted best-first for a North American copy by
+# src/regions.py, the table resolve_covers.py also ranks by. That is only a convenience
+# for reading the index: resolve_covers.py ranks each list again for the copy's own region.
 
 
 def slugify(title: str) -> str:
@@ -197,7 +201,7 @@ def build(cache: pathlib.Path | None = None) -> dict:
 
     for plat in index:
         for slug, cands in index[plat].items():
-            cands.sort(key=lambda c: REGION_RANK.get(c["region"], 9))
+            cands.sort(key=lambda c: regions.rank(c["region"]))
 
     total = sum(len(v) for v in index.values())
     print(f"  {total} games across {len(index)} platforms "

@@ -28,7 +28,7 @@ const KEEP = new Set([SHELL, DATA, MEDIA.name, MANUALS.name]);
 const SHELL_URLS = [
   "./", "./index.html", "./style.css",
   "./manifest.webmanifest", "./icon.svg", "./vendor/web-vitals-5.1.0.iife.js",
-  "./performance.js", "./components/foundations/core.js", "./core.js",
+  "./performance.js", "./textnorm.js", "./components/foundations/core.js", "./core.js",
   "./components/controls/primitives.js", "./components/controls/pager.js", "./components/panels/panel.js", "./components/panels/sources.js",
   "./components/media/media-carousel.js", "./components/drawer/drawer-detail.js", "./components/drawer/age-badge.js",
   "./components/admin/mapping-controls.js", "./components/lists/poster-card.js", "./components/controls/dialog.js",
