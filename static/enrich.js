@@ -103,7 +103,7 @@ const ENRICH = {};                 // matchKey -> light enrichment
    platform copy.
 
    Carrying it on the row rather than in a second global map keeps ENRICH exactly what it
-   says it is: pick.js caches its entire field list against ENRICH_COMPLETE and several
+   says it is: criteria.js caches its entire field list against ENRICH_COMPLETE and several
    health checks count this map's contents, so quietly growing it by 25k entries would be
    a very confusing bug.
 

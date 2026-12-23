@@ -1170,7 +1170,7 @@ const chBlankDef = () => ({
   fb: "",
 });
 
-/* The editor drives the Pick builder (pick.js) over its own tree rather than pickState's.
+/* The editor drives the Pick builder (criteria.js) over its own tree rather than pickState's.
    repaint re-renders the whole tab, which is how every other structural edit in this file
    already works; there's no URL to sync, since an unsaved draft isn't a place. */
 let chEditTree = null;
@@ -1208,7 +1208,7 @@ function wireEditor(host) {
   const gt = $("#chbGroupT");
   if (gt) gt.onchange = (e) => { chSetGroupBy(String(d.groupBy).split("|")[0], e.target.value); chPreview(); };
 
-  // The Pick tab's builder, pointed at this draft's tree (pick.js).
+  // The Pick tab's builder, pointed at this draft's tree (criteria.js).
   pkbUse(CH_BUILDER);
   wirePickBuilder();
 

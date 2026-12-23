@@ -41,7 +41,7 @@ const SHELL_URLS = [
   "./table.js", "./components/lists/preview.js", "./preview.js",
   "./components/drawer/drawer.js", "./drawer.js", "./components/events/events.js",
   "./events.js", "./components/navigation/app.js", "./app.js",
-  "./components/statistics/stats.js", "./stats.js", "./components/discovery/pick.js",
+  "./components/statistics/stats.js", "./stats.js", "./criteria.js", "./components/discovery/pick.js",
   "./pick.js", "./rng.js",
   "./components/navigation/chrome.js", "./cmdk.js", "./auth.js", "./chrome.js", "./components/media/attract.js",
   "./attract.js", "./components/navigation/gamepad.js", "./gamepad.js",

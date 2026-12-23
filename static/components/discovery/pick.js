@@ -1,6 +1,7 @@
 "use strict";
 
-// UI components for pick.js. Feature state and orchestration remain in that module.
+// UI components for pick.js, and the criteria builder's markup (criteria.js wires it, and
+// challenges.js borrows it). Feature state and orchestration remain in those modules.
 
 function pickRollTile(row, win) {
   const rec = igdbRecOf(row);

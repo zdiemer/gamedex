@@ -908,7 +908,7 @@ const COMPONENT_SOURCES = [
     "name": "pickRollTile",
     "symbol": "pickRollTile",
     "file": "components/discovery/pick.js",
-    "line": 5,
+    "line": 6,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -918,7 +918,7 @@ const COMPONENT_SOURCES = [
     "name": "pickDieHtml",
     "symbol": "pickDieHtml",
     "file": "components/discovery/pick.js",
-    "line": 22,
+    "line": 23,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -928,7 +928,7 @@ const COMPONENT_SOURCES = [
     "name": "pickWireRollTiles",
     "symbol": "pickWireRollTiles",
     "file": "components/discovery/pick.js",
-    "line": 39,
+    "line": 40,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -938,7 +938,7 @@ const COMPONENT_SOURCES = [
     "name": "playPickRoll",
     "symbol": "playPickRoll",
     "file": "components/discovery/pick.js",
-    "line": 61,
+    "line": 62,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -948,7 +948,7 @@ const COMPONENT_SOURCES = [
     "name": "pickCard",
     "symbol": "pickCard",
     "file": "components/discovery/pick.js",
-    "line": 116,
+    "line": 117,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -958,7 +958,7 @@ const COMPONENT_SOURCES = [
     "name": "pickValueRowsHtml",
     "symbol": "pickValueRowsHtml",
     "file": "components/discovery/pick.js",
-    "line": 161,
+    "line": 162,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -968,7 +968,7 @@ const COMPONENT_SOURCES = [
     "name": "pickPopHtml",
     "symbol": "pickPopHtml",
     "file": "components/discovery/pick.js",
-    "line": 177,
+    "line": 178,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -978,7 +978,7 @@ const COMPONENT_SOURCES = [
     "name": "pickCondHtml",
     "symbol": "pickCondHtml",
     "file": "components/discovery/pick.js",
-    "line": 220,
+    "line": 221,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -988,7 +988,7 @@ const COMPONENT_SOURCES = [
     "name": "pickGroupHtml",
     "symbol": "pickGroupHtml",
     "file": "components/discovery/pick.js",
-    "line": 243,
+    "line": 244,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -998,7 +998,7 @@ const COMPONENT_SOURCES = [
     "name": "renderPicker",
     "symbol": "renderPicker",
     "file": "components/discovery/pick.js",
-    "line": 276,
+    "line": 277,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -1008,7 +1008,7 @@ const COMPONENT_SOURCES = [
     "name": "pickPopRepaint",
     "symbol": "pickPopRepaint",
     "file": "components/discovery/pick.js",
-    "line": 421,
+    "line": 422,
     "category": "Home & discovery",
     "tab": "home"
   },
