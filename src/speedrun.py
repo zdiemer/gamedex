@@ -14,6 +14,7 @@ import logging
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -22,7 +23,6 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.speedrun")
 
 _BASE = "https://www.speedrun.com/api/v1"
-_UA = "gamedex/1.0 (personal collection browser)"
 
 
 def _hms(seconds):
@@ -49,7 +49,7 @@ class SpeedrunClient:
     def _get(self, path, params=None):
         self._limiter.wait()
         r = requests.get(f"{_BASE}{path}", params=params,
-                         headers={"User-Agent": _UA, "Accept": "application/json"}, timeout=25)
+                         headers={"User-Agent": BOT_UA, "Accept": "application/json"}, timeout=HTTP_TIMEOUT)
         if r.status_code == 404:
             return None
         r.raise_for_status()

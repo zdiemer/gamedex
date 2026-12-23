@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -22,8 +23,6 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.gameye")
 
 _BASE = "https://www.gameye.app/api"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
 def _dollars(cents):
@@ -43,7 +42,7 @@ class GameEyeClient:
     def _platform_map(self):
         if self._platforms is None:
             self._limiter.wait()
-            d = requests.get(f"{_BASE}/platforms", headers={"User-Agent": _UA}, timeout=30).json()
+            d = requests.get(f"{_BASE}/platforms", headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
             self._platforms = {p["id"]: p["name"] for p in d.get("platforms", [])}
         return self._platforms
 
@@ -51,7 +50,7 @@ class GameEyeClient:
         self._limiter.wait()
         r = requests.get(f"{_BASE}/deep_search",
                          params={"offset": 0, "limit": 30, "title": title, "order": 0, "asc": 1, "cat": 0},
-                         headers={"User-Agent": _UA}, timeout=30)
+                         headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT)
         r.raise_for_status()
         return r.json().get("records") or []
 
@@ -62,7 +61,7 @@ class GameEyeClient:
             return None
         iid = m.group(1)
         self._limiter.wait()
-        it = requests.get(f"{_BASE}/items/{iid}", headers={"User-Agent": _UA}, timeout=30).json()
+        it = requests.get(f"{_BASE}/items/{iid}", headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
         price = it.get("price") or {}
         if not (price.get("Loose") or price.get("CIB") or price.get("New")):
             return None

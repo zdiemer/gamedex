@@ -18,6 +18,7 @@ import re
 
 import requests
 
+from constants import BROWSER_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -26,8 +27,6 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.vgchartz")
 
 _BASE = "https://www.vgchartz.com"
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 # Result rows are identified by their striped background — the same hook
 # GamesMaster's VgChartzClient uses.
@@ -83,7 +82,7 @@ class VgChartzClient:
             f"{_BASE}/games/games.php",
             params={"name": title, "results": 20, "showtotalsales": 1, "showshipped": 1,
                     "order": "Sales", "ownership": "Both", "page": 1},
-            headers={"User-Agent": _UA}, timeout=30,
+            headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
         return self._parse(r.text)

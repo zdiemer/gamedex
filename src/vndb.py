@@ -15,6 +15,7 @@ import re
 
 import requests
 
+from constants import HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -45,7 +46,7 @@ class VndbClient:
         r = requests.post(
             _URL,
             json={"filters": filters or ["search", "=", title], "fields": _FIELDS, "results": 10},
-            headers={"Content-Type": "application/json"}, timeout=30,
+            headers={"Content-Type": "application/json"}, timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
         return (r.json() or {}).get("results") or []

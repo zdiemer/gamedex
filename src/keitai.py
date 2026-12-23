@@ -21,6 +21,7 @@ import urllib.parse
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -30,7 +31,6 @@ log = logging.getLogger("gamedex.keitai")
 
 API = "https://keitaiwiki.com/w/api.php"
 WIKI = "https://keitaiwiki.com/wiki/"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 # The sheet's names for machines this wiki actually covers. Anything else is skipped
 # outright, so the wiki is never asked about a PlayStation game.
@@ -151,7 +151,7 @@ class KeitaiClient:
     def __init__(self, validator: MatchValidator = None):
         self._v = validator or MatchValidator()
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = _UA
+        self._s.headers["User-Agent"] = BOT_UA
         self._limiter = RateLimiter(3)             # gentle on a volunteer wiki
 
     @property
@@ -166,7 +166,7 @@ class KeitaiClient:
         params.setdefault("format", "json")
         params.setdefault("formatversion", "2")
         self._limiter.wait()
-        r = self._s.get(API, params=params, timeout=25)
+        r = self._s.get(API, params=params, timeout=HTTP_TIMEOUT)
         r.raise_for_status()
         return r.json()
 

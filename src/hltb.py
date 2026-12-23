@@ -34,6 +34,7 @@ import time
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from excel_game import ExcelGame
 from igdb import platform_from_str
 from ratelimiter import RateLimiter
@@ -42,7 +43,6 @@ from match_validator import MatchValidator
 log = logging.getLogger("gamedex.hltb")
 
 _BASE = "https://howlongtobeat.com"
-_UA = "gamedex (+https://github.com/zdiemer/gamedex)"
 
 
 class HltbUnexpectedResponse(RuntimeError):
@@ -80,7 +80,7 @@ class HltbClient:
         return True
 
     def _base_headers(self):
-        return {"User-Agent": _UA, "referer": _BASE + "/", "Origin": _BASE}
+        return {"User-Agent": BOT_UA, "referer": _BASE + "/", "Origin": _BASE}
 
     def _throttle(self, resp):
         """Turn a 429 into a shared pause; raise so this lookup is retried later."""
@@ -104,7 +104,7 @@ class HltbClient:
             self._wait_cooldown()
             self._limiter.wait()
             r = requests.get(f"{_BASE}/api/search/site/init?t={int(time.time() * 1000)}",
-                             headers=self._base_headers(), timeout=30)
+                             headers=self._base_headers(), timeout=HTTP_TIMEOUT)
             self._throttle(r)
             r.raise_for_status()
             j = _json(r, "init")
@@ -142,7 +142,7 @@ class HltbClient:
             headers.update({"x-hp-key": s["hpKey"], "x-hp-val": s["hpVal"]})
         self._wait_cooldown()
         self._limiter.wait()
-        resp = requests.post(f"{_BASE}/api/search/site", data=json.dumps(body), headers=headers, timeout=30)
+        resp = requests.post(f"{_BASE}/api/search/site", data=json.dumps(body), headers=headers, timeout=HTTP_TIMEOUT)
         self._throttle(resp)
         if resp.status_code == 403 and retry:   # token expired — refresh once
             self._init_session()

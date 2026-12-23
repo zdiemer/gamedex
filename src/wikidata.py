@@ -32,10 +32,11 @@ import time
 
 import requests
 
+from constants import BOT_UA
+
 log = logging.getLogger("gamedex.wikidata")
 
 SPARQL = "https://query.wikidata.org/sparql"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 MOBY = "https://www.mobygames.com/game/{}"
 
@@ -68,7 +69,7 @@ class WikidataClient:
         self._ttl = ttl_days * 86400
         self._map: dict[str, dict] = {}      # igdb slug -> record
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = _UA
+        self._s.headers["User-Agent"] = BOT_UA
         self._s.headers["Accept"] = "application/sparql-results+json"
         self._load()
 
@@ -97,6 +98,8 @@ class WikidataClient:
         threading.Thread(target=self.refresh, name="wikidata-dump", daemon=True).start()
 
     def _run(self, query: str) -> list[tuple[str, str]]:
+        # A whole-dump SPARQL query; the endpoint's own limit is 60s of compute,
+        # plus queueing and a large JSON body.
         r = self._s.get(SPARQL, params={"query": query}, timeout=120)
         r.raise_for_status()
         out = []

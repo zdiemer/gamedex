@@ -29,8 +29,9 @@ import time
 
 import requests
 
-from ratelimiter import RateLimiter
+from constants import HTTP_TIMEOUT
 from match_validator import MatchValidator
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.nintendo_user")
 
@@ -46,25 +47,29 @@ _APP_PKG = "com.nintendo.znma"
 _APP_VERSION = "2.4.0"
 _APP_BUILD = "660"
 _OS_VERSION = "34"
+# The Moon app's own UA, not constants.BOT_UA/BROWSER_UA: it is versioned with the
+# headers above. download() sends it too, as it always has.
 _UA = f"moon_ANDROID/{_APP_VERSION} ({_APP_PKG}; build:{_APP_BUILD}; ANDROID {_OS_VERSION})"
 
 
-class NintendoUserClient:
+class NintendoUserClient(BaseUserClient):
     name = "nintendo"
+    download_user_agent = _UA
     # Only a handful of Moon calls per pass (devices + a few monthly summaries),
     # and there are no per-title detail calls, so nothing to pace hard.
     ach_per_sync = 0
     hot_drain = False
 
     def __init__(self):
-        self._limiter = RateLimiter(2)
+        super().__init__(rate=2)
         self._validator = MatchValidator()
 
     # ---- auth ----------------------------------------------------------------
     def _access_token(self, creds: dict) -> str:
         """session_token -> access_token, cached until it nears expiry."""
-        if creds.get("_moonToken") and time.time() < (creds.get("_moonExp") or 0) - 60:
-            return creds["_moonToken"]
+        cached = self._cached_token(creds, "_moonToken", "_moonExp")
+        if cached:
+            return cached
         session = (creds.get("sessionToken") or "").strip()
         if not session:
             raise ValueError("no Nintendo session token")
@@ -76,7 +81,7 @@ class NintendoUserClient:
                                 "session_token": session},
                           headers={"User-Agent": "Dalvik/2.1.0 (Linux; U; Android 8.0.0)",
                                    "Content-Type": "application/json",
-                                   "Accept": "application/json"}, timeout=25)
+                                   "Accept": "application/json"}, timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
             raise ValueError("Nintendo rejected the session token — make sure it's a"
                              " Parental Controls token (nxapi pctl auth) and current")
@@ -89,22 +94,19 @@ class NintendoUserClient:
         return creds["_moonToken"]
 
     def _get(self, creds: dict, path: str):
-        self._limiter.wait()
-        r = requests.get(f"{MOON}{path}",
-                         headers={"Authorization": f"Bearer {self._access_token(creds)}",
-                                  "Content-Type": "application/json; charset=utf-8",
-                                  "X-Moon-App-Id": _APP_PKG,
-                                  "X-Moon-Os": "ANDROID", "X-Moon-Os-Version": _OS_VERSION,
-                                  "X-Moon-Model": "",
-                                  "X-Moon-App-Display-Version": _APP_VERSION,
-                                  "X-Moon-App-Internal-Version": _APP_BUILD,
-                                  "X-Moon-TimeZone": "America/Los_Angeles",
-                                  "X-Moon-Os-Language": "en-US",
-                                  "X-Moon-App-Language": "en-US",
-                                  "User-Agent": _UA, "Accept": "application/json"},
-                         timeout=25)
-        r.raise_for_status()
-        return r.json()
+        return self._request_json(
+            "GET", f"{MOON}{path}",
+            headers={"Authorization": f"Bearer {self._access_token(creds)}",
+                     "Content-Type": "application/json; charset=utf-8",
+                     "X-Moon-App-Id": _APP_PKG,
+                     "X-Moon-Os": "ANDROID", "X-Moon-Os-Version": _OS_VERSION,
+                     "X-Moon-Model": "",
+                     "X-Moon-App-Display-Version": _APP_VERSION,
+                     "X-Moon-App-Internal-Version": _APP_BUILD,
+                     "X-Moon-TimeZone": "America/Los_Angeles",
+                     "X-Moon-Os-Language": "en-US",
+                     "X-Moon-App-Language": "en-US",
+                     "User-Agent": _UA, "Accept": "application/json"})
 
     def _devices(self, creds: dict) -> list[dict]:
         try:
@@ -173,20 +175,4 @@ class NintendoUserClient:
                 for aid, r in totals.items() if r["name"]]
 
     # ---- everything else: the Switch simply has no API for it -----------------------
-    def fetch_achievements(self, creds, app_id):
-        return None
-
-    def fetch_screenshots(self, creds, cursor):
-        return [], cursor
-
-    def fetch_wishlist(self, creds):
-        return []
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Achievements, screenshots, wishlist, reviews: BaseUserClient's empty stages.

@@ -40,7 +40,7 @@ class Ntfy:
         auth = (self.username, self.password) if self.username else None
         try:
             r = requests.post(self.url, data=message.encode("utf-8"), headers=headers,
-                              auth=auth, timeout=10)
+                              auth=auth, timeout=10)   # short: send() is retried later
         except requests.RequestException as exc:
             log.warning("ntfy: publish failed: %s", type(exc).__name__)
             return False

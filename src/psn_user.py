@@ -33,12 +33,12 @@ import base64
 import json
 import logging
 import re
-import time
 
 import requests
 
-from ratelimiter import RateLimiter
+from constants import HTTP_TIMEOUT
 from match_validator import MatchValidator
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.psn_user")
 
@@ -62,11 +62,11 @@ def _duration_min(iso: str | None) -> int:
     return int(h * 60 + mi + s / 60)
 
 
-class PsnUserClient:
+class PsnUserClient(BaseUserClient):
     name = "psn"
 
     def __init__(self):
-        self._limiter = RateLimiter(2)
+        super().__init__(rate=2)
         self._validator = MatchValidator()
         self._trophy_sets = None      # [{npCommunicationId, name, service}] per pass
 
@@ -82,7 +82,7 @@ class PsnUserClient:
             params={"access_type": "offline", "client_id": _CLIENT_ID,
                     "response_type": "code", "scope": "psn:mobile.v2.core psn:clientapp",
                     "redirect_uri": _REDIRECT},
-            cookies={"npsso": npsso}, allow_redirects=False, timeout=20)
+            cookies={"npsso": npsso}, allow_redirects=False, timeout=HTTP_TIMEOUT)
         loc = r.headers.get("location") or ""
         m = re.search(r"[?&]code=([^&]+)", loc)
         if not m:
@@ -96,12 +96,9 @@ class PsnUserClient:
             f"{AUTH}/token", data=body,
             headers={"Authorization": f"Basic {_CLIENT_B64}",
                      "Content-Type": "application/x-www-form-urlencoded"},
-            timeout=20)
+            timeout=HTTP_TIMEOUT)
         r.raise_for_status()
-        j = r.json()
-        creds["accessToken"] = j["access_token"]
-        creds["refreshToken"] = j.get("refresh_token") or creds.get("refreshToken")
-        creds["accessExpires"] = time.time() + int(j.get("expires_in") or 3600)
+        self._store_token(creds, r.json())
 
     @staticmethod
     def _account_id(creds: dict) -> str | None:
@@ -118,8 +115,9 @@ class PsnUserClient:
 
     def _token(self, creds: dict) -> str:
         """A live access token, refreshing (or fully re-authing) as needed."""
-        if creds.get("accessToken") and time.time() < (creds.get("accessExpires") or 0) - 60:
-            return creds["accessToken"]
+        cached = self._cached_token(creds)
+        if cached:
+            return cached
         if creds.get("refreshToken"):
             try:
                 self._grant(creds, {"grant_type": "refresh_token",
@@ -133,12 +131,8 @@ class PsnUserClient:
         return creds["accessToken"]
 
     def _get(self, creds: dict, path: str, params: dict | None = None):
-        self._limiter.wait()
-        r = requests.get(f"{API}{path}", params=params,
-                         headers={"Authorization": f"Bearer {self._token(creds)}"},
-                         timeout=25)
-        r.raise_for_status()
-        return r.json()
+        return self._request_json("GET", f"{API}{path}", params=params,
+                                  headers={"Authorization": f"Bearer {self._token(creds)}"})
 
     def validate(self, creds: dict) -> dict:
         # The ONLY thing that decides a valid link is whether the NPSSO buys a
@@ -323,17 +317,5 @@ class PsnUserClient:
         return out or None
 
     # ---- the rest: PSN simply has no API for these -------------------------------------
-    def fetch_screenshots(self, creds, cursor):
-        return [], cursor                 # PS App cloud gallery: a later effort
-
-    def fetch_wishlist(self, creds):
-        return []
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Screenshots (the PS App cloud gallery is a later effort), wishlist and
+    # reviews: Sony exposes none of them, so BaseUserClient's empty stages stand.

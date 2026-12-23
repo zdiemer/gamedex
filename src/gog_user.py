@@ -23,11 +23,11 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 
 import requests
 
-from ratelimiter import RateLimiter
+from constants import HTTP_TIMEOUT
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.gog_user")
 
@@ -42,19 +42,20 @@ TOKEN = "https://auth.gog.com/token"
 EMBED = "https://embed.gog.com"
 
 
-class GogUserClient:
+class GogUserClient(BaseUserClient):
     name = "gog"
     # No achievements over the embed API, so nothing for the achievement loop.
     ach_per_sync = 0
     hot_drain = False
 
     def __init__(self):
-        self._limiter = RateLimiter(4)
+        super().__init__(rate=4)
 
     # ---- auth ----------------------------------------------------------------
     def _token(self, creds: dict) -> str:
-        if creds.get("accessToken") and time.time() < (creds.get("accessExpires") or 0) - 60:
-            return creds["accessToken"]
+        cached = self._cached_token(creds)
+        if cached:
+            return cached
         if creds.get("refreshToken"):
             params = {"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET,
                       "grant_type": "refresh_token", "refresh_token": creds["refreshToken"]}
@@ -70,26 +71,21 @@ class GogUserClient:
                       "grant_type": "authorization_code", "code": code,
                       "redirect_uri": REDIRECT}
         self._limiter.wait()
-        r = requests.get(TOKEN, params=params, timeout=25)
+        r = requests.get(TOKEN, params=params, timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
             raise ValueError("GOG rejected the login — grab a fresh code from the"
                              " login link")
         r.raise_for_status()
         j = r.json()
-        creds["accessToken"] = j["access_token"]
-        creds["refreshToken"] = j.get("refresh_token") or creds.get("refreshToken")
-        creds["accessExpires"] = time.time() + int(j.get("expires_in") or 3600)
+        self._store_token(creds, j)
         creds["userId"] = j.get("user_id") or creds.get("userId")
         creds.pop("code", None)          # spent; the refresh token carries on
         return creds["accessToken"]
 
-    def _get(self, creds, path, params=None, base=EMBED, timeout=25):
-        self._limiter.wait()
-        r = requests.get(f"{base}{path}", params=params,
-                         headers={"Authorization": f"Bearer {self._token(creds)}",
-                                  "Accept": "application/json"}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
+    def _get(self, creds, path, params=None, base=EMBED):
+        return self._request_json("GET", f"{base}{path}", params=params,
+                                  headers={"Authorization": f"Bearer {self._token(creds)}",
+                                           "Accept": "application/json"})
 
     def validate(self, creds: dict) -> dict:
         j = self._get(creds, "/userData.json")   # proves the token; carries the name
@@ -146,18 +142,5 @@ class GogUserClient:
                             "addedAt": None, "extra": {"url": url}})
         return out
 
-    # ---- GOG gives none of these over the embed API --------------------------------
-    def fetch_achievements(self, creds, app_id):
-        return None
-
-    def fetch_screenshots(self, creds, cursor):
-        return [], cursor
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Achievements, screenshots, reviews: GOG gives none of them over the embed
+    # API, so BaseUserClient's empty stages stand.

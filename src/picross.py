@@ -33,6 +33,8 @@ import random
 import requests
 from PIL import Image, ImageOps
 
+from constants import HTTP_TIMEOUT
+
 log = logging.getLogger("gamedex.picross")
 
 W, H = 15, 15                    # a few minutes' solve; bigger is a chore on a phone
@@ -178,7 +180,7 @@ class Picross:
 
     def _cover(self, image_id: str) -> Image.Image | None:
         try:
-            r = self._s.get(IGDB_IMG.format(image_id), timeout=20)
+            r = self._s.get(IGDB_IMG.format(image_id), timeout=HTTP_TIMEOUT)
             r.raise_for_status()
             return Image.open(io.BytesIO(r.content))
         except Exception as exc:

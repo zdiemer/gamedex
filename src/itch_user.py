@@ -16,28 +16,25 @@ import logging
 
 import requests
 
-from ratelimiter import RateLimiter
+from user_client import BaseUserClient
 
 log = logging.getLogger("gamedex.itch_user")
 
 API = "https://api.itch.io"
 
 
-class ItchUserClient:
+class ItchUserClient(BaseUserClient):
     name = "itch"
     ach_per_sync = 0
     hot_drain = False
 
     def __init__(self):
-        self._limiter = RateLimiter(4)
+        super().__init__(rate=4)
 
-    def _get(self, creds, path, params=None, timeout=25):
-        self._limiter.wait()
-        r = requests.get(f"{API}{path}", params=params,
-                         headers={"Authorization": creds.get("apiKey", ""),
-                                  "Accept": "application/json"}, timeout=timeout)
-        r.raise_for_status()
-        return r.json()
+    def _get(self, creds, path, params=None):
+        return self._request_json("GET", f"{API}{path}", params=params,
+                                  headers={"Authorization": creds.get("apiKey", ""),
+                                           "Accept": "application/json"})
 
     # ---- auth ----------------------------------------------------------------
     def validate(self, creds: dict) -> dict:
@@ -78,21 +75,5 @@ class ItchUserClient:
             page += 1
         return [g for g in out if g["appId"] and g["name"]]
 
-    # ---- itch exposes none of these --------------------------------------------
-    def fetch_achievements(self, creds, app_id):
-        return None
-
-    def fetch_screenshots(self, creds, cursor):
-        return [], cursor
-
-    def fetch_wishlist(self, creds):
-        return []
-
-    def fetch_reviews(self, creds):
-        return []
-
-    def download(self, url: str) -> bytes:
-        self._limiter.wait()
-        r = requests.get(url, timeout=60)
-        r.raise_for_status()
-        return r.content
+    # Achievements, screenshots, wishlist, reviews: itch exposes none of them, so
+    # BaseUserClient's empty stages stand.

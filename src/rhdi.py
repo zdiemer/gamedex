@@ -62,12 +62,12 @@ import re
 
 import requests
 
+from constants import BOT_UA, HTTP_TIMEOUT
 from ratelimiter import RateLimiter
 
 log = logging.getLogger("gamedex.rhdi")
 
 _BASE = "https://romhack.ing"
-_UA = "gamedex/1.0 (personal game collection; +https://github.com/zdiemer)"
 
 _NEXT_DATA = re.compile(
     r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
@@ -114,11 +114,11 @@ class RhdiClient:
 
     def _new_session(self):
         s = requests.Session()
-        s.headers.update({"User-Agent": _UA, "Accept": "text/html,application/xhtml+xml"})
+        s.headers.update({"User-Agent": BOT_UA, "Accept": "text/html,application/xhtml+xml"})
         self._limiter.wait()
         try:
             # Sets noScriptRoute=true. Redirects to /, which we don't care about.
-            s.get(f"{_BASE}/api/noScript/enable", timeout=25, allow_redirects=True)
+            s.get(f"{_BASE}/api/noScript/enable", timeout=HTTP_TIMEOUT, allow_redirects=True)
         except requests.RequestException as e:
             # A slow moment on the handshake must not cost the whole pass. Hand back the
             # session anyway: either the cookie is already there from a previous life, or
@@ -134,6 +134,9 @@ class RhdiClient:
 
     def _page_props(self, path, _retry=True, timeout=40):
         """Fetch a page and return its Next.js pageProps, or None.
+
+        Kept at 40s rather than HTTP_TIMEOUT: these are whole server-rendered pages,
+        not API calls.
 
         A missing __NEXT_DATA__ means we got the JS shell, i.e. the noScript cookie is
         gone — rebuild the session once and try again before giving up.
