@@ -345,7 +345,15 @@ class Enricher(EnricherStore, EnricherBackfills):
         # it's instant while nothing writes; and while a backfill IS writing (total_changes
         # ticks every match), serve the last build until it's _ALL_LIGHT_TTL seconds stale
         # rather than rebuilding on every request. The parse itself runs OUTSIDE the lock.
+        #
+        # And once it is stale, it is still SERVED: the rebuild runs behind the request, on its
+        # own thread, and the next request gets the new map. Rebuilding inline made whichever
+        # request came 20s after the last one pay the whole ~3s — every time, all through a
+        # backfill — and the shelf, which asks for the map on every load, paid it most: right
+        # after a deploy, with the startup jobs competing for the GIL, that was a minute. Only
+        # the very first build blocks, because there is nothing yet to serve.
         self._all_light_lock = threading.Lock()
+        self._light_thread = None
         self._all_light_cache = None
         self._all_light_ver = -1
         self._all_light_ts = 0.0
@@ -831,18 +839,42 @@ class Enricher(EnricherStore, EnricherBackfills):
         return out
 
     def get_all_light(self):
-        # Full-map readers share this build, even on concurrent misses.
-        with self._all_light_lock:
-            return self._build_all_light()
+        """The whole-library light map, stale-while-revalidate (see __init__)."""
+        cache = self._all_light_cache
+        if cache is None:
+            # Full-map readers share the first build, even on concurrent misses.
+            with self._all_light_lock:
+                if self._all_light_cache is None:
+                    self._build_all_light()
+                return self._all_light_cache
+        if self._light_stale() and self._all_light_lock.acquire(blocking=False):
+            self._light_thread = threading.Thread(
+                target=self._refresh_all_light, name="enrich-light-map", daemon=True)
+            self._light_thread.start()
+        return cache
+
+    def _light_stale(self):
+        with self._db_lock:
+            ver = self._db.total_changes
+        return (ver != self._all_light_ver
+                and time.monotonic() - self._all_light_ts >= _ALL_LIGHT_TTL)
+
+    def _refresh_all_light(self):
+        """The background rebuild. Holds _all_light_lock (taken by the caller) throughout, so
+        there is only ever one; a failure keeps the previous map and waits out a TTL before
+        trying again, rather than retrying on every request."""
+        try:
+            self._build_all_light()
+        except Exception:
+            log.exception("enrich: rebuilding the light map failed; serving the previous one")
+            self._all_light_ts = time.monotonic()
+        finally:
+            self._all_light_lock.release()
 
     def _build_all_light(self):
         now = time.monotonic()
         with self._db_lock:
             ver = self._db.total_changes
-            cache = self._all_light_cache
-            if cache is not None and (self._all_light_ver == ver
-                                      or now - self._all_light_ts < _ALL_LIGHT_TTL):
-                return cache
         bulk_facets = [f for f in _FACET_LIGHT if f not in _BULK_DROP]
         out = {}
         for mk, data, manual in self._light_rows("enrichment", "data,manual"):

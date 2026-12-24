@@ -194,10 +194,11 @@ function shObserveFit(root) {
    along and back, the way you'd show someone a shelf goes on. */
 const SH_NUDGED = "gamedex.shelfNudged";
 function shRowHint(row) {
-  const board = row.parentElement;
+  const board = row && row.parentElement;
   if (!board) return;
+  if (!SH_MOBILE()) { board.classList.remove("scrolls", "more-l", "more-r"); return; }
   const w = row.scrollWidth, c = row.clientWidth, x = row.scrollLeft;
-  const scrolls = SH_MOBILE() && w > c + 2;
+  const scrolls = w > c + 2;
   board.classList.toggle("scrolls", scrolls);
   board.classList.toggle("more-l", scrolls && x > 4);
   board.classList.toggle("more-r", scrolls && x + c < w - 4);
@@ -206,8 +207,23 @@ function shRowHint(row) {
     board.style.setProperty("--tx", (x / w).toFixed(4));
   }
 }
+/* Measured LAZILY, board by board as each nears the screen, and only on a phone. Reading a row's
+   scrollWidth lays it out, and the boards are `content-visibility: auto` precisely so that the
+   two thousand spines off screen are never laid out: measuring every row up front undid that,
+   and the shelf took most of a second longer to appear. */
+let shHintObs = null;
 function shRowHints(rows) {
-  rows.querySelectorAll(".sh-row").forEach(shRowHint);
+  if (shHintObs) { shHintObs.disconnect(); shHintObs = null; }
+  if (SH_MOBILE()) {
+    shHintObs = new IntersectionObserver((ents) => {
+      for (const e of ents) {
+        if (!e.isIntersecting) continue;
+        shRowHint(e.target.querySelector(".sh-row"));
+        shHintObs.unobserve(e.target);
+      }
+    }, { rootMargin: "300px" });
+    rows.querySelectorAll(".sh-board").forEach((b) => shHintObs.observe(b));
+  }
   if (!rows.dataset.hinted) {
     rows.dataset.hinted = "1";
     // `scroll` doesn't bubble, so catch every row's on the way down; one frame per burst.
