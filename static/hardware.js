@@ -7,7 +7,8 @@
    only the owner can search Gameye, since each lookup spends the 500/hour budget the
    game prices run on. Rendering is in components/shelf/hardware.js. */
 
-const HW = { items: null, builds: null, totals: null, gameye: false, failed: false, kind: "", loading: null };
+const HW = { items: null, builds: null, totals: null, gameye: false, market: false, failed: false, kind: "",
+             loading: null, marketModels: null };
 let hwDialog = null;
 
 function hardwareApply(body) {
@@ -15,7 +16,21 @@ function hardwareApply(body) {
   HW.builds = body.builds || [];
   HW.totals = body.totals || null;
   HW.gameye = !!body.gameye;
+  HW.market = !!body.market;
   HW.failed = false;
+}
+
+// pcprice.watch's tracked models for the part editor (#149): {models, kinds}, fetched
+// once per page. Owner-only on the server; a failure resolves to null and isn't cached.
+let hwMarketLoading = null;
+function loadMarketModels() {
+  if (HW.marketModels) return Promise.resolve(HW.marketModels);
+  if (!HW.market) return Promise.resolve(null);
+  hwMarketLoading ||= fetchJSON("api/hardware/market/models")
+    .then((body) => (HW.marketModels = { models: body.models || [], kinds: body.kinds || {} }))
+    .catch(() => null)
+    .finally(() => { hwMarketLoading = null; });
+  return hwMarketLoading;
 }
 
 function loadHardware(force = false) {

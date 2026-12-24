@@ -108,6 +108,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/hardware_tracking.py
+      - name: PC part market price tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/pc_market_prices.py
       - name: app.py name-collision check
         run: >-
           docker run --rm --entrypoint python

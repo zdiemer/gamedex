@@ -43,6 +43,12 @@ const hwMonth = (iso) => {
 // with the month it was set, so a stale number reads as one.
 function hardwareValueHtml(item) {
   if (item.valueSource === "gameye") return `<b>${escapeHtml(hwMoney(item.value))}</b>`;
+  if (item.valueSource === "market") {
+    // A PC part's pcprice.watch median (#149); the detail view carries the attribution.
+    const when = hwMonth((item.marketPrices && item.marketPrices.asOf) || item.marketAt);
+    return `<b>${escapeHtml(hwMoney(item.value))}</b> <span class="hw-manual">eBay sold median${
+      when ? ", " + escapeHtml(when) : ""}</span>`;
+  }
   if (item.valueSource === "manual") {
     const when = hwMonth(item.manualAt);
     return `<b>${escapeHtml(hwMoney(item.value))}</b> <span class="hw-manual">valued by hand${
@@ -72,8 +78,8 @@ function hwSummary(t) {
       parts.push(`${t.manualItems.toLocaleString()} valued by hand at ${escapeHtml(hwMoney(t.manualValue, false))}, not counted`);
     }
   }
-  if (t.pc && t.pc.parts) {
-    parts.push(`PC parts ≈${escapeHtml(hwMoney(t.pc.manualValue, false))} by hand, not counted`);
+  if (t.pc && t.pc.valued) {
+    parts.push(`PC parts ≈${escapeHtml(hwMoney(t.pc.value, false))}, not counted`);
   }
   return parts.join(" · ");
 }

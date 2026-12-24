@@ -4071,7 +4071,7 @@ const COMPONENT_SOURCES = [
     "name": "hwSubline",
     "symbol": "hwSubline",
     "file": "components/shelf/hardware.js",
-    "line": 54,
+    "line": 60,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4081,7 +4081,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareCardHtml",
     "symbol": "hardwareCardHtml",
     "file": "components/shelf/hardware.js",
-    "line": 59,
+    "line": 65,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4091,7 +4091,7 @@ const COMPONENT_SOURCES = [
     "name": "hwSummary",
     "symbol": "hwSummary",
     "file": "components/shelf/hardware.js",
-    "line": 66,
+    "line": 72,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4101,7 +4101,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwarePageHtml",
     "symbol": "hardwarePageHtml",
     "file": "components/shelf/hardware.js",
-    "line": 82,
+    "line": 88,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4111,7 +4111,7 @@ const COMPONENT_SOURCES = [
     "name": "hwPriceRows",
     "symbol": "hwPriceRows",
     "file": "components/shelf/hardware.js",
-    "line": 120,
+    "line": 126,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4121,7 +4121,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareDetailHtml",
     "symbol": "hardwareDetailHtml",
     "file": "components/shelf/hardware.js",
-    "line": 126,
+    "line": 132,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4131,7 +4131,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareCandidatesHtml",
     "symbol": "hardwareCandidatesHtml",
     "file": "components/shelf/hardware.js",
-    "line": 159,
+    "line": 165,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4141,7 +4141,7 @@ const COMPONENT_SOURCES = [
     "name": "gameyeThumb",
     "symbol": "gameyeThumb",
     "file": "components/shelf/hardware.js",
-    "line": 177,
+    "line": 183,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4151,7 +4151,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareFormHtml",
     "symbol": "hardwareFormHtml",
     "file": "components/shelf/hardware.js",
-    "line": 183,
+    "line": 189,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4161,7 +4161,7 @@ const COMPONENT_SOURCES = [
     "name": "openHardwareDetail",
     "symbol": "openHardwareDetail",
     "file": "components/shelf/hardware.js",
-    "line": 241,
+    "line": 247,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4171,7 +4171,7 @@ const COMPONENT_SOURCES = [
     "name": "hwPlatforms",
     "symbol": "hwPlatforms",
     "file": "components/shelf/hardware.js",
-    "line": 251,
+    "line": 257,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4181,7 +4181,7 @@ const COMPONENT_SOURCES = [
     "name": "openHardwareEditor",
     "symbol": "openHardwareEditor",
     "file": "components/shelf/hardware.js",
-    "line": 259,
+    "line": 265,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4241,7 +4241,7 @@ const COMPONENT_SOURCES = [
     "name": "PC_PART_LABEL",
     "symbol": "PC_PART_LABEL",
     "file": "components/shelf/pc-builds.js",
-    "line": 8,
+    "line": 10,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4251,7 +4251,7 @@ const COMPONENT_SOURCES = [
     "name": "PC_PART_ORDER",
     "symbol": "PC_PART_ORDER",
     "file": "components/shelf/pc-builds.js",
-    "line": 13,
+    "line": 15,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4261,7 +4261,27 @@ const COMPONENT_SOURCES = [
     "name": "PC_BUILD_LABEL",
     "symbol": "PC_BUILD_LABEL",
     "file": "components/shelf/pc-builds.js",
-    "line": 14,
+    "line": 16,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-PCW_SITE-623c358b04",
+    "legacyId": "pc-builds-PCW_SITE",
+    "name": "PCW_SITE",
+    "symbol": "PCW_SITE",
+    "file": "components/shelf/pc-builds.js",
+    "line": 18,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcwAttributionHtml-c6100b6b2d",
+    "legacyId": "pc-builds-pcwAttributionHtml",
+    "name": "pcwAttributionHtml",
+    "symbol": "pcwAttributionHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 22,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4271,7 +4291,7 @@ const COMPONENT_SOURCES = [
     "name": "pcPartTitle",
     "symbol": "pcPartTitle",
     "file": "components/shelf/pc-builds.js",
-    "line": 16,
+    "line": 27,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4281,7 +4301,17 @@ const COMPONENT_SOURCES = [
     "name": "pcSortParts",
     "symbol": "pcSortParts",
     "file": "components/shelf/pc-builds.js",
-    "line": 17,
+    "line": 28,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcEstimate-7222be282c",
+    "legacyId": "pc-builds-pcEstimate",
+    "name": "pcEstimate",
+    "symbol": "pcEstimate",
+    "file": "components/shelf/pc-builds.js",
+    "line": 34,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4291,7 +4321,7 @@ const COMPONENT_SOURCES = [
     "name": "pcEstimateHtml",
     "symbol": "pcEstimateHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 21,
+    "line": 49,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4301,7 +4331,7 @@ const COMPONENT_SOURCES = [
     "name": "pcPartRowHtml",
     "symbol": "pcPartRowHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 29,
+    "line": 54,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4311,7 +4341,7 @@ const COMPONENT_SOURCES = [
     "name": "pcPanelHtml",
     "symbol": "pcPanelHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 39,
+    "line": 65,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4321,7 +4351,27 @@ const COMPONENT_SOURCES = [
     "name": "hardwarePcHtml",
     "symbol": "hardwarePcHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 53,
+    "line": 79,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcMarketHtml-9db6ec3020",
+    "legacyId": "pc-builds-pcMarketHtml",
+    "name": "pcMarketHtml",
+    "symbol": "pcMarketHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 104,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcMarketOptionsHtml-13c8e12352",
+    "legacyId": "pc-builds-pcMarketOptionsHtml",
+    "name": "pcMarketOptionsHtml",
+    "symbol": "pcMarketOptionsHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 125,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4331,7 +4381,7 @@ const COMPONENT_SOURCES = [
     "name": "pcPartDetailHtml",
     "symbol": "pcPartDetailHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 79,
+    "line": 142,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4341,7 +4391,7 @@ const COMPONENT_SOURCES = [
     "name": "pcPartFormHtml",
     "symbol": "pcPartFormHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 108,
+    "line": 172,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4351,7 +4401,7 @@ const COMPONENT_SOURCES = [
     "name": "pcBuildFormHtml",
     "symbol": "pcBuildFormHtml",
     "file": "components/shelf/pc-builds.js",
-    "line": 137,
+    "line": 203,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4361,7 +4411,7 @@ const COMPONENT_SOURCES = [
     "name": "openPartDetail",
     "symbol": "openPartDetail",
     "file": "components/shelf/pc-builds.js",
-    "line": 156,
+    "line": 222,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4371,7 +4421,7 @@ const COMPONENT_SOURCES = [
     "name": "openPartEditor",
     "symbol": "openPartEditor",
     "file": "components/shelf/pc-builds.js",
-    "line": 173,
+    "line": 239,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4381,7 +4431,7 @@ const COMPONENT_SOURCES = [
     "name": "openBuildEditor",
     "symbol": "openBuildEditor",
     "file": "components/shelf/pc-builds.js",
-    "line": 206,
+    "line": 291,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4391,7 +4441,7 @@ const COMPONENT_SOURCES = [
     "name": "openBuildRemove",
     "symbol": "openBuildRemove",
     "file": "components/shelf/pc-builds.js",
-    "line": 237,
+    "line": 322,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },

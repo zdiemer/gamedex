@@ -248,7 +248,8 @@ class StorageTest(unittest.TestCase):
         t = self.hw.totals(self.hw.items())
         self.assertEqual(t, {"value": 341.52, "valued": 2, "manualValue": 400.0, "manualItems": 1,
                              "items": 4, "units": 6,
-                             "pc": {"builds": 0, "parts": 0, "spares": 0, "manualValue": 0, "valued": 0}})
+                             "pc": {"builds": 0, "parts": 0, "spares": 0, "value": 0, "valued": 0,
+                                     "marketValue": 0, "marketParts": 0, "manualValue": 0, "manualParts": 0}})
         self.assertEqual(self.hw.valued_total(), (341.52, 2))
 
     def test_refresh(self):
@@ -447,7 +448,8 @@ class PcStorageTest(unittest.TestCase):
         t = self.hw.totals(items, self.hw.builds(items))
         self.assertEqual((t["value"], t["valued"], t["manualValue"], t["manualItems"], t["items"]),
                          (85.38, 1, 100.0, 1, 2))
-        self.assertEqual(t["pc"], {"builds": 1, "parts": 3, "spares": 2, "manualValue": 270.0, "valued": 2})
+        self.assertEqual(t["pc"], {"builds": 1, "parts": 3, "spares": 2, "value": 270.0, "valued": 2,
+                                   "marketValue": 0, "marketParts": 0, "manualValue": 270.0, "manualParts": 2})
         self.assertEqual(self.hw.valued_total(), (85.38, 1))
 
     def test_tables_from_before_pc_parts_are_migrated(self):
@@ -510,7 +512,9 @@ class FakeGameye:
         return None
 
 
-def build(client):
+def build(client, market=None):
+    """The app's hardware block on a fresh app: `client` is the Gameye fake, `market`
+    the pcprice.watch one (None = turned off)."""
     src = APP_PY.read_text()
     start = src.index("# ---- consoles and accessories (#142)")
     end = src.index('@app.get("/api/uploads")', start)
@@ -533,10 +537,12 @@ def build(client):
               Annotated=Annotated, BaseModel=BaseModel, Field=Field, StringConstraints=StringConstraints,
               Depends=Depends, HTTPException=HTTPException, require_admin=require_admin,
               HARDWARE_CATEGORIES=gameye.HARDWARE_CATEGORIES, item_id_from_url=gameye.item_id_from_url,
+              pcprice_mod=__import__("pcprice"), _on=lambda name, default="true": False,
               log=__import__("logging").getLogger("test"))
     with mock.patch.dict(os.environ, {"HARDWARE_DB": os.path.join(tmp, "hw.sqlite")}):
         # app.py's own future import, so annotations resolve the way they do in the app.
         exec(compile("from __future__ import annotations\n" + src[start:end], "app.py", "exec"), ns)
+    ns["PCPRICE"] = market
     return Client(app), ns
 
 
@@ -586,10 +592,11 @@ class ApiTest(unittest.TestCase):
 
     def test_public_reads_owner_writes(self):
         self.assertEqual(self.c.request("GET", "/api/hardware").json(),
-                         {"items": [], "builds": [], "gameye": True,
+                         {"items": [], "builds": [], "gameye": True, "market": False,
                           "totals": {"value": 0, "valued": 0, "manualValue": 0, "manualItems": 0,
                                      "items": 0, "units": 0,
-                                     "pc": {"builds": 0, "parts": 0, "spares": 0, "manualValue": 0, "valued": 0}}})
+                                     "pc": {"builds": 0, "parts": 0, "spares": 0, "value": 0, "valued": 0,
+                                     "marketValue": 0, "marketParts": 0, "manualValue": 0, "manualParts": 0}}})
         body = {**N64, "manualValue": 70}
         self.assertEqual(self.c.request("POST", "/api/hardware", body).status_code, 401)
         r = self.c.request("POST", "/api/hardware", body, owner=True)

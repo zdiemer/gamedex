@@ -54,6 +54,9 @@ igdb:
   fallback: true
   # GameEye market values (Loose/CIB/New) for owned physical games only, 500/hr.
   gameye: true
+  # pcprice.watch eBay sold medians for PC parts the owner links (#149). Keyless,
+  # CC BY-NC 4.0 (attributed on the page); refreshed weekly with the Gameye prices.
+  pcprice: true
   # How often to RE-scrape those prices. A cached price is a stale price, so the
   # collection-value trend needs fresh ones — but at 500/hr a full pass over the
   # ~2k owned physical games takes ~4h, which is fine weekly and wasteful daily.
