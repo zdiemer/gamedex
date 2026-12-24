@@ -94,7 +94,11 @@ const mediaFor = (platform) => MEDIA[platform] || null;
 // The scan of the medium itself, keyed by BOX (per region, like the faces) — a Japanese copy's
 // cartridge is not the US one's. 404s until the warm crawl reaches that game; every use of it
 // below is written so that a missing image costs nothing but itself.
-const mediaUrl = (k) => `api/shelf/media?key=${encodeURIComponent(k)}`;
+/* `r` is the cut's revision. The scans are served immutable for a year, so a change to how they
+   are cut (shelf.py MEDIA_CLEAN_VERSION) reaches a browser that already holds one only under a new
+   URL. r=2: the alpha haze that boxed a disc in a grey square, cleaned. */
+const MEDIA_REV = 2;
+const mediaUrl = (k) => `api/shelf/media?key=${encodeURIComponent(k)}&r=${MEDIA_REV}`;
 
 /* Is there anything actually IN the box?
 
