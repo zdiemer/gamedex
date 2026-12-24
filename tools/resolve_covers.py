@@ -25,6 +25,11 @@ resolving 2,000 games costs a few hundred MB rather than ten gigabytes. The
 full-size scan is only ever fetched later, lazily, for a game you actually look at.
 
 Usage:  python3 tools/resolve_covers.py --api https://games.zachd.duckdns.org
+   then python3 tools/gametdb_covers.py --api https://games.zachd.duckdns.org
+
+The second step is not optional. This script rewrites covers-resolved.json from
+scratch, and the Wii/GameCube wraps that come from GameTDB are added by that tool
+afterwards; skip it and those boxes quietly lose their scans (17 of them, 2026-12-24).
 """
 
 from __future__ import annotations
@@ -46,7 +51,7 @@ from coverproject_index import slugify                      # noqa: E402
 from cp_wrap import (TEMPLATES, PLATFORM_TEMPLATE, TEMPLATE_ROT, _aspect,   # noqa: E402
                      TOLERANCE, _saturation)
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'src'))
-from shelf import dominant_hue                            # noqa: E402
+from shelf import dominant_hue, _front_url                # noqa: E402
 import regions                                            # noqa: E402
 
 IGDB_IMG = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
@@ -356,8 +361,13 @@ def main():
         key = row_key(r)
         e = enr.get(r["_k"]) or {}
         fp = hue = None
-        if e.get("cover"):
-            raw = get(IGDB_IMG.format(e["cover"]), 45)
+        # IGDB first; else the same fallback front the shelf itself shows (GameTDB, the
+        # primary fallback's coverUrl, VNDB, ...). A game IGDB never matched still has
+        # a box front, and without this it got no spine colour (a grey slab) and no
+        # chance at a scanned wrap. 16 of the physical games on 2026-12-24.
+        url = IGDB_IMG.format(e["cover"]) if e.get("cover") else _front_url(e)
+        if url:
+            raw = get(url, 45)
             if raw:
                 try:
                     im = Image.open(io.BytesIO(raw))
