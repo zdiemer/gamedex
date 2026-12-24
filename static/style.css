@@ -4043,9 +4043,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Horizontal padding + a centred max-width, like every other tab. Without it the
    whole view sat flush against the browser edge. */
 .shelfview { padding: 10px 26px 44px; max-width: 1500px; margin: 0 auto; width: 100%;
-  /* Fine grain, for cardboard and moulded plastic: dark speckle only (alpha-only noise), so it
-     needs no blend mode and costs one cached tile however many surfaces wear it. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.55 0.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   flex: 1; overflow-y: auto;
   /* The bookcase. Walnut in the dark, white laminate in the light. --bc-top-* is the top
      of each shelf seen from a little above (dark at the back where the boxes stand, light
@@ -4175,10 +4172,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     linear-gradient(90deg, rgba(0,0,0,.45) 0, rgba(0,0,0,.08) 11%, rgba(255,255,255,.17) 24%,
       rgba(255,255,255,.03) 42%, rgba(0,0,0,0) 70%, rgba(0,0,0,.16) 88%, rgba(0,0,0,.42) 100%),
     linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.26)); }
-/* A cardboard spine is matte: half the plastic's gloss, and the board's grain under it. */
+/* A cardboard spine is matte: half the plastic's gloss. */
 .sh-spine.mat-card::after {
   background:
-    var(--grain) 0 0 / 140px,
     linear-gradient(90deg, rgba(0,0,0,.38) 0, rgba(0,0,0,.06) 12%, rgba(255,255,255,.07) 26%,
       rgba(0,0,0,0) 60%, rgba(0,0,0,.14) 88%, rgba(0,0,0,.36) 100%),
     linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.22)); }
@@ -4318,22 +4314,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   box-shadow: inset 0 0 0 2px var(--plastic), inset 0 0 0 3px rgba(0,0,0,.28),
     inset 0 0 0 4px rgba(255,255,255,.07), inset 0 0 0 2.5px rgba(255,255,255,.10); }
 .sh-case[data-mat="keep"] .f-right {
-  background: var(--grain) 0 0 / 140px, linear-gradient(90deg, rgba(255,255,255,.14), rgba(0,0,0,.42)), var(--plastic); }
+  background: linear-gradient(90deg, rgba(255,255,255,.14), rgba(0,0,0,.42)), var(--plastic); }
 .sh-case[data-mat="keep"] .f-top {
-  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.30)), var(--plastic); }
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.30)), var(--plastic); }
 .sh-case[data-mat="keep"] .f-bottom {
-  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(0,0,0,.55), rgba(255,255,255,.04)), var(--plastic); }
+  background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(255,255,255,.04)), var(--plastic); }
 .sh-case[data-mat="keep"] .sh-edge {
   background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(0,0,0,.40)), var(--plastic); }
 
-/* CARDBOARD: printed and matte. No sleeve, so only a faint varnish sheen; a paper grain over the
-   print; corners worn a shade lighter. Its edges are the same printed board, in the box's colour
-   (their folds and wear are baked, below — grain on top of that read as felt). */
+/* CARDBOARD: printed and matte. No sleeve, so only a faint varnish sheen; its folds and worn
+   corners are baked (below). No noise texture: a speckle tile over the print, at any strength,
+   read as a television between channels, not as board. */
 .sh-case[data-mat="card"] .f-front::after { opacity:calc(var(--sheen, .3) * .35); }
 .sh-case[data-mat="card"] .f-front::before, .sh-case[data-mat="card"] .f-back::before {
-  inset:0; border-radius:1px; opacity:.3;                 /* print on board is nearly smooth */
-  background: var(--grain) 0 0 / 140px;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 7px rgba(0,0,0,.30); }
+  inset:0; border-radius:1px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 7px rgba(0,0,0,.10); }
 .sh-case[data-mat="card"] .f-right {
   background: linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.40)),
     color-mix(in srgb, var(--hue) 70%, #101010); }
