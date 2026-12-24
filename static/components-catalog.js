@@ -4348,7 +4348,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStats",
     "symbol": "renderStats",
     "file": "components/statistics/stats.js",
-    "line": 241,
+    "line": 245,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -4358,7 +4358,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsOverview",
     "symbol": "renderStatsOverview",
     "file": "components/statistics/stats.js",
-    "line": 275,
+    "line": 279,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -4368,7 +4368,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsCompleted",
     "symbol": "renderStatsCompleted",
     "file": "components/statistics/stats.js",
-    "line": 317,
+    "line": 321,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -4378,7 +4378,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsBacklog",
     "symbol": "renderStatsBacklog",
     "file": "components/statistics/stats.js",
-    "line": 499,
+    "line": 503,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -4388,7 +4388,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsPurchases",
     "symbol": "renderStatsPurchases",
     "file": "components/statistics/stats.js",
-    "line": 511,
+    "line": 515,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -4398,7 +4398,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsReviews",
     "symbol": "renderStatsReviews",
     "file": "components/statistics/stats.js",
-    "line": 593,
+    "line": 597,
     "category": "Charts & statistics",
     "tab": "stats"
   }

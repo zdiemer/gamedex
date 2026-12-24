@@ -203,15 +203,18 @@ function predictionPanel() {
   const e = m.eval;
   const pts = (v) => (v * 100).toFixed(1);
   const beatsCritics = e.liftVsCritic > 0;
+  const lean = Math.abs(e.bias) < 0.01 ? "within a point of your real average"
+    : `<b>${pts(Math.abs(e.bias))} points ${e.bias > 0 ? "too generous" : "too harsh"}</b> on average`;
   return `<h2 class="stat-sec">Predicted ratings</h2>
     <div class="stat-grid">
       <div class="stat-panel wide">
         <h3>How good is the guess?</h3>
         <p class="yr-note">
-          Trained on your <b>${m.n.toLocaleString()}</b> rated games and scored by
-          <b>${e.folds}-fold cross-validation</b>: every game gets predicted by a model
-          that never saw it, and the group averages are rebuilt from the training games
-          alone, so it can't mark its own homework. It is off by
+          Trained on your <b>${m.n.toLocaleString()}</b> rated games and scored
+          <b>forward in time</b>: each of the ${e.tested.toLocaleString()} games you rated
+          since ${e.from} was predicted by a model trained only on what you had rated before
+          that year, with the group averages rebuilt from those games alone. So it can't
+          peek at the future or mark its own homework. It is off by
           <b>${pts(e.mae)} points</b> on average, against <b>${pts(e.maeMean)}</b> if we
           just guessed your average every time, and <b>${pts(e.maeCritic)}</b> if we simply
           quoted the critics. So it is <b>${(e.liftVsMean * 100).toFixed(0)}%</b> better than
@@ -227,10 +230,11 @@ function predictionPanel() {
         <p class="yr-note">
           It also knows <b>when</b> you rated something, because your standard has moved:
           you averaged <b>${pts(m.baselineNow)}%</b> over the last few years against
-          <b>${pts(m.global)}%</b> across all ${m.n.toLocaleString()}. A game you haven't
-          played is scored on <b>today's</b> scale: what you'd make of it now, not what
-          you'd have said a decade ago. Ignoring that, the model came out
-          <b>four points too generous</b> on everything you finished since 2024.
+          <b>${pts(m.allTime)}%</b> across all ${m.n.toLocaleString()}. Recent ratings count
+          for more (a rating's say halves every ${RECENCY.halfLife} years), and a game you
+          haven't played is scored on <b>today's</b> scale: what you'd make of it now, not
+          what you'd have said a decade ago. On the games it was scored on, it came out
+          ${lean}.
         </p>
       </div>
     </div>`;
