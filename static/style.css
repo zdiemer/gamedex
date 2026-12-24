@@ -4043,7 +4043,24 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Horizontal padding + a centred max-width, like every other tab. Without it the
    whole view sat flush against the browser edge. */
 .shelfview { padding: 10px 26px 44px; max-width: 1500px; margin: 0 auto; width: 100%;
-  flex: 1; overflow-y: auto; }
+  flex: 1; overflow-y: auto;
+  /* The bookcase. Walnut in the dark, white laminate in the light. --bc-top-* is the top
+     of each shelf seen from a little above (dark at the back where the boxes stand, light
+     at the lip), --bc-edge-* its front edge, which the labels are stuck to. */
+  --bc-back:#18120e; --bc-grain:rgba(255,255,255,.018); --bc-edge-grain:rgba(0,0,0,.03);
+  --bc-frame:#4a3325; --bc-frame-edge:#5d412f;
+  --bc-top-back:#22170f; --bc-top-front:#6e4d36;
+  --bc-edge-hi:#5f4331; --bc-edge-lo:#3b281c; --bc-under:#120c08;
+  --bc-shade:rgba(0,0,0,.62); --bc-gap:rgba(0,0,0,.5);
+  --bc-tag:#eee6d1; --bc-tag-ink:#2b241b; --bc-tag-line:rgba(0,0,0,.35);
+  --bc-outline:rgba(0,0,0,.5); }
+:root[data-theme="light"] .shelfview {
+  --bc-back:#e4e1db; --bc-grain:rgba(0,0,0,0); --bc-edge-grain:rgba(0,0,0,0);
+  --bc-frame:#ece8e1; --bc-frame-edge:#ffffff; --bc-outline:rgba(60,45,30,.16);
+  --bc-top-back:#c4beb4; --bc-top-front:#f8f6f2;
+  --bc-edge-hi:#fbfaf7; --bc-edge-lo:#e2ded6; --bc-under:#b9b3a8;
+  --bc-shade:rgba(70,55,40,.30); --bc-gap:rgba(40,30,20,.22);
+  --bc-tag:#ffffff; --bc-tag-ink:#2b2b30; --bc-tag-line:rgba(0,0,0,.22); }
 .sh-head { display:flex; align-items:flex-end; justify-content:space-between;
   gap:16px 28px; flex-wrap:wrap; margin-bottom:22px;
   padding-bottom:20px; border-bottom:1px solid var(--border); }
@@ -4072,24 +4089,26 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* One platform's stretch of a board: its spines, with a highlighted label segment
    pinned under them. The segment is absolute so a run is exactly as wide as its
    spines — narrow runs clip the label (tooltip has the full name) instead of bulging. */
+/* The 26px under the boxes is the shelf: 6px of its top surface (in front of the boxes),
+   then its 20px front edge, drawn by .sh-row so it runs unbroken under every run. */
 .sh-run { position:relative; display:flex; flex-direction:column; justify-content:flex-end;
   padding-bottom:26px; flex:0 0 auto; }   /* never shrink — spines are fixed width */
 .sh-run + .sh-run { margin-left:7px; }
 .sh-spines { display:flex; align-items:flex-end; justify-content:center; gap:2px; flex:0 0 auto; }
-.sh-seg { position:absolute; left:0; right:0; bottom:0; height:22px; cursor:default;
-  display:flex; align-items:center; justify-content:center; gap:6px; padding:0 7px;
-  border-radius:3px; border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent),
-    color-mix(in srgb, var(--accent) 9%, transparent)); transition:border-color .15s ease; }
-.sh-seg.head { border-color:color-mix(in srgb, var(--accent) 50%, transparent);
-  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, transparent),
-    color-mix(in srgb, var(--accent) 12%, transparent)); }
+/* A platform's label: a printed strip stuck to the shelf's front edge under its run,
+   as wide as its text (never wider than the run; shRunMin keeps the run wide enough). */
+.sh-seg { position:absolute; left:50%; bottom:3px; height:14px; width:max-content; max-width:100%;
+  box-sizing:border-box; transform:translateX(-50%); cursor:default;
+  display:flex; align-items:center; justify-content:center; gap:5px; padding:0 6px;
+  border-radius:1.5px; background:var(--bc-tag); border:1px solid var(--bc-tag-line);
+  box-shadow:0 1px 1px rgba(0,0,0,.28), inset 0 -1px 0 rgba(0,0,0,.06); transition:box-shadow .15s ease; }
+.sh-seg:not(.head) { opacity:.82; }           /* the same platform, continued from the board above */
 .sh-seg span { min-width:0; font:700 9.5px/1 var(--font); letter-spacing:.1em; text-transform:uppercase;
-  color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  color:var(--bc-tag-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sh-seg em { flex:0 0 auto; font:700 9px/1 var(--font); font-style:normal; color:var(--accent);
   font-variant-numeric:tabular-nums; }
 /* The full platform name on hover — the segment clips its label, this doesn't. */
-.sh-seg:hover { border-color:var(--accent); z-index:6; }
+.sh-seg:hover { box-shadow:0 0 0 1px var(--accent), 0 1px 1px rgba(0,0,0,.28); z-index:6; }
 .sh-seg::after { content:attr(data-full); position:absolute; bottom:calc(100% + 8px); left:50%;
   transform:translateX(-50%) translateY(3px); white-space:nowrap; pointer-events:none;
   padding:5px 9px; border-radius:7px; background:var(--tooltip-bg, #14141a);
@@ -4104,9 +4123,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .sp-stripe { position:absolute; left:0; top:0; bottom:0; width:4px; z-index:1;
   box-shadow:inset -1px 0 2px rgba(0,0,0,.28); }
 
-.sh-stage { position:relative; border:1px solid var(--border); border-radius:16px;
-  background:radial-gradient(120% 30% at 50% 2%, rgba(124,92,255,.09), transparent 60%), var(--surface);
-  padding:20px 20px 22px; overflow:hidden; }
+/* The bookcase: a frame (top, uprights, plinth) around a back panel. The inset shadows are
+   the frame's depth falling on the panel; the boards span upright to upright. */
+.sh-stage { position:relative; border:14px solid var(--bc-frame); border-bottom-width:22px;
+  border-radius:3px; padding:0 0 4px; overflow:hidden;
+  background:repeating-linear-gradient(90deg, var(--bc-grain) 0 2px, transparent 2px 9px), var(--bc-back);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35), inset 14px 0 18px -12px var(--bc-shade),
+    inset -14px 0 18px -12px var(--bc-shade), inset 0 16px 22px -14px var(--bc-shade),
+    0 0 0 1px var(--bc-outline), 0 1px 0 1px var(--bc-frame-edge), 0 30px 50px -30px rgba(0,0,0,.55); }
 
 /* Boards are flat and tight. The case is NOT in the layout — see .sh-pull. */
 /* content-visibility skips rendering the boards that are off screen — a 2,000-spine shelf is
@@ -4115,41 +4139,57 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
    spine's hover LIFT at the board's top edge — so reserve room with padding-top, and trim the
    inter-board margin to keep the spacing. contain-intrinsic-size (auto = remember last real
    height) keeps the scrollbar steady while boards are skipped. */
-.sh-board { position:relative; content-visibility:auto; contain-intrinsic-size:auto 240px; padding-top:12px; }
-.sh-board + .sh-board { margin-top:6px; }
+.sh-board { position:relative; content-visibility:auto; contain-intrinsic-size:auto 240px; padding-top:22px;
+  /* the shelf above (or the top of the case) shades the back panel just under it */
+  background:linear-gradient(180deg, var(--bc-shade), transparent 46px); }
 
+/* The shelf itself is drawn here, under the runs, so it scrolls with them on a phone
+   (background-attachment:local spans the whole scroll width): the front edge, then the
+   top surface in front of the boxes, darkest right where they stand on it. */
 .sh-row { display:flex; align-items:flex-end; justify-content:flex-start; gap:0;
-  padding:0 10px; position:relative; }
-.sh-plank { height:14px; margin:0 4px; border-radius:2px;
-  background:linear-gradient(180deg, #54402E, #2E2118);
-  box-shadow:0 12px 26px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.12); }
+  padding:0 14px; position:relative; background-attachment:local;
+  background:
+    repeating-linear-gradient(90deg, var(--bc-edge-grain) 0 1px, transparent 1px 11px) left bottom / 100% 20px no-repeat local,
+    linear-gradient(180deg, var(--bc-edge-hi), var(--bc-edge-lo)) left bottom / 100% 20px no-repeat local,
+    linear-gradient(180deg, var(--bc-top-back), var(--bc-top-front)) left bottom 20px / 100% 6px no-repeat local; }
+/* Under the shelf's front edge: its underside, and the shadow it throws forward. */
+.sh-plank { height:4px; background:linear-gradient(180deg, var(--bc-under), transparent);
+  box-shadow:0 8px 14px -8px rgba(0,0,0,.45); }
 
 /* A spine is a div. Two thousand games is two thousand divs — no 3D, no layers. */
 .sh-spine { position:relative; flex:0 0 auto; border:0; padding:0;
   border-radius:2px 2px 0 0; display:flex; align-items:center; justify-content:center;
   cursor:pointer; color:#fff; transform-origin:bottom center; overflow:hidden;
   transition:transform .35s cubic-bezier(.2,.7,.25,1), filter .35s ease, opacity .2s linear;
-  /* Two INSET shadows for the moulded look; the old third shadow was an OUTER 10px-blur
-     (0 -2px 10px) that painted a soft halo above every one of ~2,000 spines — the single
-     most expensive thing on the shelf. The plank's own drop shadow already separates the
-     rows, so drop it. */
-  box-shadow:inset -3px 0 9px rgba(0,0,0,.5), inset 1px 0 0 rgba(255,255,255,.16); }
+  border-radius:2.5px 2.5px 1px 1px; }
+/* The case's plastic, over whatever is printed on it: its rounded edges falling into shadow,
+   a soft gloss down the left where the light catches the curve, lit from above and darker at
+   the foot. One painted gradient, no shadows (an outer blur on 2,000 spines was the single
+   most expensive thing on the shelf, and inset ones are not much cheaper). */
+.sh-spine::after { content:""; position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.45) 0, rgba(0,0,0,.08) 11%, rgba(255,255,255,.17) 24%,
+      rgba(255,255,255,.03) 42%, rgba(0,0,0,0) 70%, rgba(0,0,0,.16) 88%, rgba(0,0,0,.42) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.26)); }
 .sh-spine span { writing-mode:vertical-rl; font:700 9px/1 var(--font); letter-spacing:.02em;
   color:rgba(255,255,255,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   max-height:calc(100% - 20px); text-shadow:0 1px 2px rgba(0,0,0,.6); pointer-events:none; }
 .sh-spine:hover, .sh-spine:focus-visible { transform:translateY(-10px); filter:brightness(1.18); outline:none; }
-.sh-spine:focus-visible { box-shadow:0 0 0 2px var(--accent), inset -3px 0 9px rgba(0,0,0,.5); }
+.sh-spine:focus-visible { box-shadow:0 0 0 2px var(--accent); }
 .sh-spine.out { opacity:0; pointer-events:none; }            /* it's in your hand now */
 .sh-spine.lean { transform:rotate(-4deg) translateY(-1px); } /* neighbour tips into the gap */
 
 /* Beaten marker: a small green check pinned inside the top of the spine. box-sizing +
    an 11px width keeps it inside even the thinnest spine (a ~13px jewel case), so the
    spine's overflow:hidden never clips it oddly; z-index sits it over the scanned art. */
-.sh-check { position:absolute; top:3px; left:50%; transform:translateX(-50%); z-index:3;
-  box-sizing:border-box; width:11px; height:11px; border-radius:50%; pointer-events:none;
-  border:1.5px solid rgba(255,255,255,.92); box-shadow:0 1px 3px rgba(0,0,0,.55);
-  background:var(--good) center/7px 7px no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='white' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7'/%3E%3C/svg%3E"); }
+/* …as a small round sticker on the case, not a badge floating over it: a domed green dot
+   with a printed check, a hairline rim, and the faint shadow of something stuck on. */
+.sh-check { position:absolute; top:4px; left:50%; transform:translateX(-50%); z-index:3;
+  box-sizing:border-box; width:9px; height:9px; border-radius:50%; pointer-events:none;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.45), 0 1px 1px rgba(0,0,0,.4);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7'/%3E%3C/svg%3E") center/6px 6px no-repeat,
+    radial-gradient(circle at 35% 30%, #a6f5b8, #3fb950 48%, #1f7a35); }
 .sh-spine:hover .sh-check, .sh-spine:focus-visible .sh-check { top:2px; }   /* rides up with the spine */
 
 /* A standard system spine: brand band on top, title set automatically below. Shared
@@ -4160,6 +4200,16 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   text-orientation:mixed; font:800 8px/1 var(--font); letter-spacing:.08em;
   text-transform:uppercase; white-space:nowrap; text-shadow:none;
   box-shadow:inset 0 -1px 0 rgba(0,0,0,.22); }
+/* A learned spine (stdSpineHtml): the platform's printed spine as the background, with the
+   body between its printed bands painted over and the title set on it. */
+/* Both are layout boxes, not text: undo .sh-spine span's vertical writing and its
+   max-height (which left the hand-drawn colour showing in a strip along the bottom). */
+.std .sp-tpl { position:absolute; inset:0; background:center/100% 100% no-repeat;
+  writing-mode:horizontal-tb; max-height:none; text-shadow:none; }
+.std .sp-body { position:absolute; left:0; right:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; overflow:hidden;
+  writing-mode:horizontal-tb; max-height:none; }
+.std .sp-body .sp-name { flex:0 1 auto; padding:6px 0; letter-spacing:.02em; }
 .std .sp-name { flex:1 1 auto; display:flex; align-items:center; justify-content:center;
   writing-mode:vertical-rl; text-orientation:mixed; font:700 9px/1.05 var(--font);
   letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -4305,13 +4355,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
   /* A platform's row can be wider than the phone; let it scroll along the shelf,
      the way you'd slide the boxes to look through them. Was overflowing the screen. */
-  .sh-stage { padding:14px 0 16px; }
+  .sh-stage { border-width:8px 8px 14px; }
   .sh-row { justify-content:flex-start; overflow-x:auto; overflow-y:hidden;
-    padding:0 14px 4px; scroll-snap-type:x proximity;
+    padding:0 14px; scroll-snap-type:x proximity;   /* no bottom padding: the shelf is painted at the bottom */
     -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .sh-row::-webkit-scrollbar { display:none; }
   .sh-spine { scroll-snap-align:center; }
-  .sh-plank { margin:0 14px; }
+  .sh-plank { margin:0; }
 
   /* The detail card was hidden on mobile — which took the menu and Full Details with
      it, and left the pulled box with nothing to act on. Show it as a bottom sheet.

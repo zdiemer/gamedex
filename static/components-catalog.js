@@ -4451,7 +4451,7 @@ const COMPONENT_SOURCES = [
     "name": "stdSpineHtml",
     "symbol": "stdSpineHtml",
     "file": "components/shelf/shelf.js",
-    "line": 7,
+    "line": 13,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4461,7 +4461,7 @@ const COMPONENT_SOURCES = [
     "name": "renderShelf",
     "symbol": "renderShelf",
     "file": "components/shelf/shelf.js",
-    "line": 15,
+    "line": 29,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4471,7 +4471,7 @@ const COMPONENT_SOURCES = [
     "name": "_renderShelf",
     "symbol": "_renderShelf",
     "file": "components/shelf/shelf.js",
-    "line": 21,
+    "line": 35,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4481,7 +4481,7 @@ const COMPONENT_SOURCES = [
     "name": "shSpineHtml",
     "symbol": "shSpineHtml",
     "file": "components/shelf/shelf.js",
-    "line": 68,
+    "line": 82,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4491,7 +4491,7 @@ const COMPONENT_SOURCES = [
     "name": "SHELF_SHORT",
     "symbol": "SHELF_SHORT",
     "file": "components/shelf/shelf.js",
-    "line": 91,
+    "line": 105,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4501,7 +4501,7 @@ const COMPONENT_SOURCES = [
     "name": "shRunNames",
     "symbol": "shRunNames",
     "file": "components/shelf/shelf.js",
-    "line": 107,
+    "line": 121,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4511,7 +4511,7 @@ const COMPONENT_SOURCES = [
     "name": "shLabelCtx",
     "symbol": "shLabelCtx",
     "file": "components/shelf/shelf.js",
-    "line": 119,
+    "line": 133,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4521,7 +4521,7 @@ const COMPONENT_SOURCES = [
     "name": "shLabelPx",
     "symbol": "shLabelPx",
     "file": "components/shelf/shelf.js",
-    "line": 120,
+    "line": 134,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4531,7 +4531,7 @@ const COMPONENT_SOURCES = [
     "name": "shRunMin",
     "symbol": "shRunMin",
     "file": "components/shelf/shelf.js",
-    "line": 135,
+    "line": 149,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4541,7 +4541,7 @@ const COMPONENT_SOURCES = [
     "name": "shRunLabel",
     "symbol": "shRunLabel",
     "file": "components/shelf/shelf.js",
-    "line": 136,
+    "line": 150,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4551,7 +4551,7 @@ const COMPONENT_SOURCES = [
     "name": "shHandHtml",
     "symbol": "shHandHtml",
     "file": "components/shelf/shelf.js",
-    "line": 157,
+    "line": 171,
     "category": "Shelf & physical media",
     "tab": "shelf",
     "contract": {
@@ -4579,7 +4579,7 @@ const COMPONENT_SOURCES = [
     "name": "paintShelfRows",
     "symbol": "paintShelfRows",
     "file": "components/shelf/shelf.js",
-    "line": 166,
+    "line": 180,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4589,7 +4589,7 @@ const COMPONENT_SOURCES = [
     "name": "shelfCase",
     "symbol": "shelfCase",
     "file": "components/shelf/shelf.js",
-    "line": 248,
+    "line": 262,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4599,7 +4599,7 @@ const COMPONENT_SOURCES = [
     "name": "shBuild",
     "symbol": "shBuild",
     "file": "components/shelf/shelf.js",
-    "line": 259,
+    "line": 273,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4609,7 +4609,7 @@ const COMPONENT_SOURCES = [
     "name": "openCoverEditor",
     "symbol": "openCoverEditor",
     "file": "components/shelf/shelf.js",
-    "line": 491,
+    "line": 505,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },

@@ -21,7 +21,9 @@
  * re-solved through the lens every frame so the box stays centred while it comes closer.
  */
 
-const shelfState = { games: [], loaded: false, filter: "", plat: "" };
+// spines: each platform's printed spine, learned by the server from the real ones
+// (src/spine_templates.py), keyed by the sheet's platform name.
+const shelfState = { games: [], spines: {}, loaded: false, filter: "", plat: "" };
 
 const PX_MM = 1.28;                  // one scale, millimetres -> pixels, for everything
 const SHELF_REST_Y = 24;             // +y turns the LEFT wall (the spine) toward you
@@ -38,6 +40,9 @@ const shPx = (mm) => Math.round(mm * PX_MM);
 // re-splits the route — a 405 on upload, a 404 on the face.
 const faceUrl = (k, f, v) =>
   `api/shelf/face?key=${encodeURIComponent(k)}&face=${f}${v ? `&v=${v}` : ""}`;
+// For a CSS url(''): encodeURIComponent leaves ( ) and ' alone, which would end it early.
+const shCssUrl = (u) => u.replace(/[()']/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+const spineTplUrl = (p, v) => shCssUrl(`api/shelf/spine?p=${encodeURIComponent(p)}&v=${encodeURIComponent(v)}`);
 
 /* Does this box have REAL art on its faces — i.e. is /api/shelf/face going to answer?
  * Three sources say yes: the owner's own upload, a Cover Project wrap, and a
@@ -118,10 +123,10 @@ const spineStyle = (p) =>
 // A starting title size that lands close, so nothing paints hugely-clipped: the title
 // runs down the spine, so it's the case HEIGHT the text has to fit in. shFitName then
 // trims the last pixel of overflow once the element is measured for real.
-function shTitlePx(t, hmm) {
-  const avail = shPx(hmm) * 0.6;                 // the track left for the title after the band
+function shTitlePx(t, hmm, track = 0.6, max = 10.5) {
+  const avail = shPx(hmm) * track;               // the track left for the title after the band
   const px = avail / (Math.max((t || "").length, 1) * 0.52);  // ~0.52em per rotated latin glyph
-  return Math.max(6, Math.min(10.5, Math.round(px * 2) / 2));
+  return Math.max(6, Math.min(max, Math.round(px * 2) / 2));
 }
 
 // Shrink a rendered title until it no longer overflows its spine. Titles run vertically,
@@ -161,6 +166,7 @@ async function loadShelf() {
   if (!r.ok) return;
   const d = await r.json();
   shelfState.games = d.games || [];
+  shelfState.spines = d.spines || {};
   shelfState.loaded = true;
 }
 
