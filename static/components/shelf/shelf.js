@@ -5,12 +5,38 @@
 // The inner markup for a standard spine — shared by the flat shelf spine and the 3D
 // case's left wall, so a pulled game's spine matches the one it came from.
 //
-// Where the server has learned the platform's printed spine from the real ones on the
+// An Evercade cartridge's spine is printed rather than drawn: its line's colour, its number
+// in an outlined box at the top over the EVERCADE wordmark, and the title in capitals. Where
+// the server has learned the platform's printed spine from the real ones on the
 // shelf, that IS the spine: its printed top and bottom exactly as scanned, the body
 // between them painted over (the platform's own colour, or its typical colour tinted by
 // this game's hue where every box differs) and this game's title set on it, small, the
 // way a spine is printed. Otherwise the hand-drawn design below.
+/**
+ * @component The printed spine of a box with no scanned spine, as the inner markup of a
+ *   `.std` spine: an Evercade cartridge's numbered spine, the platform's learned template
+ *   with the title set on it, or the hand-drawn brand band and title.
+ * @param {object} g - A shelf payload row: `t` title, `p` platform, `case` {w,h,d} in mm,
+ *   `hue` the spine colour, and `cart` {line, n} on an Evercade cartridge.
+ * @returns {string} Spans for a `.sh-spine.std` button or a `.f-left.std` case wall; one
+ *   `.sp-name` holds the title in every variant, for shFitName to fit.
+ * @requires shelfState.spines (learned templates), spineStyle, EVERCADE_LINES, shTitlePx,
+ *   shPx and spineTplUrl from static/shelf.js; escapeHtml.
+ * @events None; the shelf delegates clicks on the spine that holds it.
+ * @cleanup Markup only, replaced whenever the shelf repaints.
+ * @escaping The title goes through escapeHtml; the cartridge number is formatted from an
+ *   integer and the colours come from tables in code or the server's learned meta.
+ * @example `<button class="sh-spine std" style="background:${spineStyle(g.p).base}">${stdSpineHtml(g)}</button>`
+ */
 function stdSpineHtml(g) {
+  if (g.cart) {
+    const w = shPx(g.case.d);
+    const no = String(Math.trunc(Number(g.cart.n)) || 0).padStart(2, "0");
+    return `<span class="sp-cart" style="background:${EVERCADE_LINES[g.cart.line] || EVERCADE_LINES.console}">` +
+      `<span class="sp-cart-no" style="font-size:${(w * 0.42).toFixed(1)}px">${no}</span>` +
+      `<span class="sp-cart-mark" style="font-size:${Math.max(2.5, w * 0.15).toFixed(1)}px">EVERCADE</span>` +
+      `<span class="sp-name" style="font-size:${shTitlePx(g.t, g.case.h, 0.68, 8)}px">${escapeHtml(g.t)}</span></span>`;
+  }
   const t = shelfState.spines?.[g.p];
   if (t) {
     const body = t.body || `color-mix(in srgb, ${t.base} 62%, ${g.hue || t.base})`;

@@ -27,6 +27,18 @@ full-size scan is only ever fetched later, lazily, for a game you actually look 
 Usage:  python3 tools/resolve_covers.py --api https://games.zachd.duckdns.org
    then python3 tools/gametdb_covers.py --api https://games.zachd.duckdns.org
 
+Or, when only one platform's index changed (a Cover Project directory newly indexed):
+
+        python3 tools/resolve_covers.py --only "Xbox Series X|S"
+
+which re-resolves that platform's games and keeps every other entry in --out exactly
+as it was, GameTDB's included, so the second step isn't needed. And
+
+        python3 tools/resolve_covers.py --donors-only
+
+re-picks only the donor wraps the spine templates borrow (see donors()), for every
+platform, leaving every game's own wrap and hue alone.
+
 The second step is not optional. This script rewrites covers-resolved.json from
 scratch, and the Wii/GameCube wraps that come from GameTDB are added by that tool
 afterwards; skip it and those boxes quietly lose their scans (17 of them, 2026-12-24).
@@ -53,6 +65,7 @@ from cp_wrap import (TEMPLATES, PLATFORM_TEMPLATE, TEMPLATE_ROT, _aspect,   # no
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'src'))
 from shelf import dominant_hue, _front_url                # noqa: E402
 import regions                                            # noqa: E402
+from platforms import platform_key                        # noqa: E402
 
 IGDB_IMG = "https://images.igdb.com/igdb/image/upload/t_cover_big/{}.jpg"
 
@@ -89,6 +102,7 @@ PLATFORM_DIR = {
     "Xbox": "xbox",
     "Xbox 360": "xbox_360",
     "Xbox One": "xbox_one",
+    "Xbox Series X|S": "xbox_series_x",
     "Atari 2600": "atari_2600",
     "Atari 5200": "atari_5200",
     "Atari 7800": "atari_7800",
@@ -247,6 +261,72 @@ def text_lines(im: Image.Image) -> float:
     return var(rows) / (var(cols) + 1e-6)
 
 
+# How many wraps of games you DON'T own to offer the server per platform. It learns each
+# platform's printed spine from the real spines on the shelf (src/spine_templates.py) and
+# needs eight to learn anything; with fewer of your own it borrows these, fetched once.
+# Only fills a thin platform: the server takes as many as it needs to reach its target.
+DONORS = 16
+# A donor's thumbnail may sit this far from its template's aspect. Wider than TOLERANCE:
+# that one decides which template a game is cut to; this one only asks whether a box was
+# scanned whole. A Series X scan trimmed of its bleed is 1.8 wide to the template's 1.66
+# and its spine still lands in the middle, where the cut looks for it; a scan of half a
+# box (Rainbow Six Siege, 1.0) does not.
+DONOR_TOLERANCE = 0.12
+
+
+def donors(phys, idx, used) -> dict[str, list[dict]]:
+    """Per sheet platform, up to DONORS Cover Project wraps the shelf can learn a spine from.
+
+    A donor is only ever a SPINE sample — its art never appears on the shelf — so all that
+    matters is that it is a whole box printed the way your copies are: US scans first, then
+    unlabelled legacy keys, then any other region (only a platform with a tiny archive, like
+    the Series X's, ever gets that far), and the shape of the platform's template once
+    turned flat by the server's own rule (shelf._strip). A platform whose scans are cut as
+    if their art were on its side (SNES, N64) is skipped: without a cover to match there is
+    no telling which way is up. Sorted, so a rerun offers the same boxes."""
+    plats = {}
+    for r in phys:
+        p = platform_key(r.get("platform"))
+        d = PLATFORM_DIR.get(r.get("platform")) or PLATFORM_DIR.get(p)
+        if p and d:
+            plats[p] = d
+    out = {}
+    for p, d in sorted(plats.items()):
+        tpl = PLATFORM_TEMPLATE.get(d)
+        if not tpl or TEMPLATE_ROT.get(tpl):
+            continue
+        # Nor a box you own under another scan: that is your spine counted twice.
+        taken = {slug for slug, cs in idx.get(d, {}).items() if any(c["url"] in used for c in cs)}
+        rank = {"US": 0, "": 1}
+        pool = [(rank.get(c["region"], 2), slug, c["url"]) for slug, cs in idx.get(d, {}).items()
+                for c in cs]
+        want = _aspect(TEMPLATES[tpl])
+        got, games = [], set()
+        for _, slug, url in sorted(pool):
+            if len(got) >= DONORS:
+                break
+            # One box per game: a second scan of the same spine would count it twice.
+            if slug in games or slug in taken or url in used or url.rsplit("/", 1)[-1] in BLOCKED:
+                continue
+            raw = get(thumb_of(url), 45)
+            try:
+                im = Image.open(io.BytesIO(raw)) if raw else None
+            except Exception:
+                im = None
+            if im is None:
+                continue
+            im = landscape_strip(im.convert("RGB"))
+            if abs(im.width / im.height / want - 1) > DONOR_TOLERANCE:
+                continue
+            got.append({"url": url, "template": tpl})
+            games.add(slug)
+            used.add(url)
+        if got:
+            out[p] = got
+        print(f"  {p}: {len(got)} donor wraps", file=sys.stderr)
+    return out
+
+
 def resolve(game, idx, cover_fp):
     """Pick the scan, and pick which way is up.
 
@@ -342,6 +422,10 @@ def main():
     ap.add_argument("--index", default="data/coverproject.json")
     ap.add_argument("--out", default="data/covers-resolved.json")
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--only", action="append", metavar="PLATFORM",
+                    help="re-resolve only this sheet platform (repeatable) and keep the rest of --out")
+    ap.add_argument("--donors-only", action="store_true",
+                    help="re-pick only the donor wraps for the spine templates and keep the rest of --out")
     a = ap.parse_args()
 
     idx = json.loads(pathlib.Path(a.index).read_text())["covers"]
@@ -353,6 +437,17 @@ def main():
     phys = [r for r in rows if r.get("owned")
             and (r.get("format") or "").strip().lower() in ("physical", "both")]
     print(f"  {len(phys)} physical games owned", file=sys.stderr)
+    if a.donors_only:
+        p = pathlib.Path(a.out)
+        prev = json.loads(p.read_text())
+        print("choosing donor wraps for the spine templates ...", file=sys.stderr)
+        prev["donors"] = donors(phys, idx, {w["url"] for w in prev.get("wraps", {}).values()})
+        p.write_text(json.dumps(prev, separators=(",", ":")))
+        print(f"\nwrote {p}: donors for {len(prev['donors'])} platforms", file=sys.stderr)
+        return
+    if a.only:
+        phys = [r for r in phys if r.get("platform") in a.only]
+        print(f"  {len(phys)} of them on {', '.join(a.only)}", file=sys.stderr)
 
     def one(r):
         # The BOX is keyed per region; ENRICHMENT is still keyed per game. Mixing the
@@ -393,8 +488,21 @@ def main():
             if i % 200 == 0:
                 print(f"  {i}/{len(phys)} · {len(wraps)} wraps", file=sys.stderr)
 
+    print("choosing donor wraps for the spine templates ...", file=sys.stderr)
+    lent = donors(phys, idx, {w["url"] for w in wraps.values()})
+
     p = pathlib.Path(a.out)
-    p.write_text(json.dumps({"wraps": wraps, "hues": hues}, separators=(",", ":")))
+    if a.only:
+        # Keep everything else as it was. This platform's games are replaced: a wrap
+        # found now is theirs, and one that no longer resolves is dropped. A hue that
+        # couldn't be read this time (a network blip) keeps the one it had.
+        prev = json.loads(p.read_text())
+        done = {row_key(r) for r in phys}
+        wraps = {**{k: v for k, v in prev.get("wraps", {}).items() if k not in done}, **wraps}
+        hues = {**prev.get("hues", {}), **hues}
+        done_p = {platform_key(r.get("platform")) for r in phys}
+        lent = {**{k: v for k, v in prev.get("donors", {}).items() if k not in done_p}, **lent}
+    p.write_text(json.dumps({"wraps": wraps, "hues": hues, "donors": lent}, separators=(",", ":")))
     rot = sum(1 for v in wraps.values() if v["rot"])
     print(f"\nwrote {p}: {len(wraps)}/{len(phys)} real box wraps ({rot} rotated), "
           f"{len(hues)} spine colours, {no_cover} games with no cover at all "

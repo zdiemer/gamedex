@@ -39,6 +39,7 @@ import time
 import requests
 from PIL import Image, ImageFilter, ImageOps
 
+import evercade
 import spine_templates
 
 from constants import BOT_UA
@@ -119,6 +120,8 @@ FACES = ("front", "spine", "back")
 # box that was cut wrong the first time. (v3: on rotated templates the back turns the
 # opposite way from the front, to cancel the 3D mirror on the back face.)
 CUT_VERSION = "3"
+# How many spines a platform with too few of its own is brought up to by borrowing (_lend).
+LEND_TO = 16
 
 # Bump when the UPLOAD slicing changes, to re-cut stored uploads from originals.
 # (v2: honour EXIF orientation.)
@@ -180,6 +183,27 @@ def _strip(im: Image.Image) -> Image.Image:
     left = _saturation(cw.crop((0, 0, third, cw.height)))
     right = _saturation(cw.crop((cw.width - third, 0, cw.width, cw.height)))
     return cw if right >= left else im.rotate(90, expand=True)
+
+
+def _fetch_scan(url: str) -> Image.Image:
+    """A full-resolution box wrap scan from a slow CDN, as a flat back|spine|front strip."""
+    r = requests.get(url, timeout=120, headers={"User-Agent": BOT_UA})
+    r.raise_for_status()
+    im = Image.open(io.BytesIO(r.content))
+    # These scans are 300-600 dpi. A 3366x2100 JPEG is 6 MB on the wire and TWENTY
+    # ONE MEGABYTES decoded — and every crop and rotate copies it again. That OOM-
+    # killed the pod at a 512Mi limit. draft() tells libjpeg to decode at a reduced
+    # scale in the first place, which is free: we throw the detail away regardless,
+    # since no face is ever shown above 600px.
+    im.draft("RGB", (1700, 1700))
+    return _strip(im.convert("RGB"))
+
+
+def _spine_cols(im: Image.Image, template: str) -> tuple[int, int]:
+    """Where the spine panel starts and ends across a flat wrap printed to `template`."""
+    back_mm, spine_mm, front_mm, _ = TEMPLATES[template]
+    total = back_mm + spine_mm + front_mm
+    return round(im.width * back_mm / total), round(im.width * (back_mm + spine_mm) / total)
 
 
 def dominant_hue(im: Image.Image) -> str:
@@ -360,6 +384,10 @@ class Shelf:
                  screenscraper: dict | None = None, ss_client=None):
         self._wraps = resolved.get("wraps", {})
         self._hues = resolved.get("hues", {})
+        # Wraps of games you don't own, per platform, for a platform with too few real
+        # spines of its own to learn its printed one from. See _lend() and
+        # tools/resolve_covers.py donors().
+        self._donors = resolved.get("donors", {})
         self._dir = cache_dir
         self._dir.mkdir(parents=True, exist_ok=True)
         # User uploads live in their OWN directory, so a CUT_VERSION cache-clear (which
@@ -623,13 +651,23 @@ class Shelf:
                                   "x1": up.get("x1"), "x2": up.get("x2"),
                                   "d": up.get("case", {}).get("d")},
             })
+            # An Evercade box's spine is printed in its line's colour with its cartridge
+            # number on it, and nothing scans it; the browser prints it from this.
+            if out[-1]["p"] == "Evercade" and (c := evercade.cart(out[-1]["t"])):
+                out[-1]["cart"] = c
         # Teach the shelf what each platform's printed spine looks like, from the boxes
         # whose spine is a real scan. In the background, and only where it's stale.
         real: dict[str, list[str]] = collections.defaultdict(list)
+        bare: set[str] = set()                  # platforms with a box waiting for a template
         for r in out:
-            if r["spineReal"] and r["p"]:
-                real[r["p"]].append(r["k"])
-        self._learn_spines(real)
+            if r["p"]:
+                # every platform, even one with none of its own: it may borrow (_lend)
+                ks = real[r["p"]]
+                if r["spineReal"]:
+                    ks.append(r["k"])
+                else:
+                    bare.add(r["p"])
+        self._learn_spines(real, bare)
         # Sort titles the way a person alphabetises a shelf: ignore a leading article.
         def alpha(t):
             t = (t or "").lower()
@@ -659,23 +697,42 @@ class Shelf:
                 return path
         return None
 
-    def _stale(self, platform: str, count: int) -> bool:
+    def _lend(self, platform: str, own: int, bare: bool = True) -> list[dict]:
+        """The donor wraps a platform borrows: none once its own real spines can teach it
+        (MIN_SCANS), and otherwise enough to bring it to LEND_TO. Only that thin case: a
+        platform that already learns from your boxes keeps a spine made of your boxes, and
+        some archives print a platform differently from the box you own (Cover Project
+        prints PS1 games onto DVD keepcases; your PS1 spines are jewel cases). And only
+        when some box of yours would wear the template (`bare`): every Xbox and PS2 box on
+        the shelf is already a real scan, and a template for them is downloads for nothing."""
+        if own >= spine_templates.MIN_SCANS or not bare:
+            return []
+        return self._donors.get(platform, [])[:max(0, LEND_TO - own)]
+
+    def _stale(self, platform: str, count: int, lent: int = 0) -> bool:
         m = self._tmeta.get(platform)
         if not m or m.get("v") != spine_templates.VERSION:
+            return True
+        if m.get("lent", 0) != lent:                 # borrowing more, fewer, or no longer
             return True
         # Relearn once a platform has gained a quarter more real spines than it was taught.
         return count >= max(m.get("seen", 0) * 1.25, m.get("seen", 0) + 5)
 
-    def _learn_spines(self, real: dict[str, list[str]]) -> None:
-        todo = {p: ks for p, ks in real.items()
-                if len(ks) >= spine_templates.MIN_SCANS and self._stale(p, len(ks))}
+    def _learn_spines(self, real: dict[str, list[str]], bare: set[str] | None = None) -> None:
+        todo = {}
+        for p, ks in real.items():
+            lend = self._lend(p, len(ks), bare is None or p in bare)
+            if len(ks) + len(lend) >= spine_templates.MIN_SCANS and self._stale(p, len(ks), len(lend)):
+                todo[p] = (ks, lend)
         if not todo or not self._tbusy.acquire(blocking=False):
             return
 
         def run():
             try:
-                for p, keys in sorted(todo.items()):
+                for p, (keys, lend) in sorted(todo.items()):
                     files = [f for f in map(self._real_spine_file, keys) if f][:spine_templates.MAX_SCANS * 2]
+                    lent = [f for f in map(self._donor_spine, lend) if f]
+                    files += lent
                     ims = []
                     for f in files:
                         try:
@@ -685,12 +742,18 @@ class Shelf:
                         except Exception:
                             continue
                     try:
-                        got = spine_templates.learn(ims)
+                        got = spine_templates.learn(ims, register=bool(lend))
                     except Exception as e:
                         log.warning("spine template %s: %s", p, e)
                         continue
+                    if not got and len(lent) < len(lend):
+                        # The CDN didn't answer: that is not "no common printing". Leave it
+                        # unlearned, and the next load asks again (what was cut is kept).
+                        log.warning("shelf: spine template %s: %d of %d borrowed scans unreachable",
+                                    p, len(lend) - len(lent), len(lend))
+                        continue
                     name = self._tname(p)
-                    meta = {"p": p, "v": spine_templates.VERSION, "seen": len(keys)}
+                    meta = {"p": p, "v": spine_templates.VERSION, "seen": len(keys), "lent": len(lend)}
                     if got:
                         im, learned = got
                         _save(im, self._tdir / f"{name}.jpg", 90)
@@ -701,12 +764,28 @@ class Shelf:
                     tmp.write_text(json.dumps(meta))
                     tmp.replace(self._tdir / f"{name}.json")
                     self._tmeta[p] = meta
-                    log.info("shelf: spine template %s from %d scans%s", p, len(ims),
+                    log.info("shelf: spine template %s from %d scans%s%s", p, len(ims),
+                             f" ({len(lend)} borrowed)" if lend else "",
                              "" if got else " (no common printing)")
             finally:
                 self._tbusy.release()
 
         threading.Thread(target=run, name="shelf-spines", daemon=True).start()
+
+    def _donor_spine(self, d: dict) -> pathlib.Path | None:
+        """A donor wrap's spine, cut once and kept; the scan itself is thrown away."""
+        f = self._tdir / "lent" / f"{hashlib.sha1(d['url'].encode()).hexdigest()[:16]}.jpg"
+        if f.exists():
+            return f
+        try:
+            im = _fetch_scan(d["url"])
+            x1, x2 = _spine_cols(im, d["template"])
+            f.parent.mkdir(exist_ok=True)
+            _save(im.crop((x1, 0, x2, im.height)), f, 88)
+            return f
+        except Exception as e:
+            log.warning("shelf: donor spine %s: %s", d.get("url"), e)
+            return None
 
     def spine_templates(self) -> dict[str, dict]:
         """Every learned template, for the shelf payload: where its printed bands end and
@@ -1283,23 +1362,8 @@ class Shelf:
     def _cut(self, key: str, safe: str) -> None:
         w = self._wraps[key]
         # We cache OUR OWN slices and never hotlink their CDN. One fetch per game, ever.
-        # A full-resolution box wrap scan from a slow CDN, fetched once per game.
-        r = requests.get(w["url"], timeout=120, headers={"User-Agent": BOT_UA})
-        r.raise_for_status()
-
-        im = Image.open(io.BytesIO(r.content))
-        # These scans are 300-600 dpi. A 3366x2100 JPEG is 6 MB on the wire and TWENTY
-        # ONE MEGABYTES decoded — and every crop and rotate copies it again. That OOM-
-        # killed the pod at a 512Mi limit. draft() tells libjpeg to decode at a reduced
-        # scale in the first place, which is free: we throw the detail away regardless,
-        # since no face is ever shown above 600px.
-        im.draft("RGB", (1700, 1700))
-        im = _strip(im.convert("RGB"))
-
-        back_mm, spine_mm, front_mm, _ = TEMPLATES[w["template"]]
-        total = back_mm + spine_mm + front_mm
-        x1 = round(im.width * back_mm / total)
-        x2 = round(im.width * (back_mm + spine_mm) / total)
+        im = _fetch_scan(w["url"])
+        x1, x2 = _spine_cols(im, w["template"])
         cuts = {
             "back": im.crop((0, 0, x1, im.height)),
             "spine": im.crop((x1, 0, x2, im.height)),

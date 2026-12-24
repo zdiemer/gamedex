@@ -86,6 +86,7 @@ PLATFORMS = {
     "xbox": "Xbox",
     "xbox_360": "Xbox 360",
     "xbox_one": "Xbox One",
+    "xbox_series_x": "Xbox Series X|S",
     "atari_2600": "Atari 2600",
     "atari_5200": "Atari 5200",
     "atari_7800": "Atari 7800",
