@@ -13,6 +13,12 @@
  * So pulling a game off the shelf is animating that angle from 90 to 24 while the case
  * rises toward you. No swap, no cross-fade, no second element: the spine you clicked is
  * the case, turned.
+ *
+ * Once it is in your hand you can step to the next box along without putting this one
+ * back (the next one arrives turning in from that side), turn it over to read the back,
+ * and bring it closer. All three are the same few numbers: the yaw settles to a goal
+ * (shSettle), and the depth springs to a nearer one (shState.pz), with the resting point
+ * re-solved through the lens every frame so the box stays centred while it comes closer.
  */
 
 const shelfState = { games: [], loaded: false, filter: "", plat: "" };
@@ -41,6 +47,11 @@ const faceUrl = (k, f, v) =>
  * behind that endpoint (see shelf.py face()), which is why the browser doesn't have to
  * know that a ScreenScraper box may be wearing a Cover Project spine. */
 const shHasFaces = (g) => g.src === "wrap" || g.src === "upload" || g.src === "ss";
+/* …and is its SPINE one of those faces, or a strip of colour the server made up from the
+   front (a front-only upload, a ScreenScraper box with only its front scanned)? A made-up
+   spine is a slab with no title, so those wear the system's standard spine instead. A
+   payload from before `spineReal` existed omits it, which reads as real, as it used to. */
+const shSpineReal = (g) => shHasFaces(g) && g.spineReal !== false;
 
 /* A game with no scanned wrap doesn't get a flat coloured slab — it gets that
  * system's STANDARD spine: the console's brand band up top, the game's title set
@@ -189,9 +200,19 @@ function shSpineAt(i) {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-const shState = { p: 0, vp: 0, rx: 0, ry: 0, vx: 0, vy: 0 };
+// pz: how near the box is held (the pull's z), springing to SHELF_PULL_Z or, looking
+// closer, to shZoomZ; vz its velocity.
+const shState = { p: 0, vp: 0, rx: 0, ry: 0, vx: 0, vy: 0, pz: SHELF_PULL_Z, vz: 0 };
 let shEl = null, shCur = -1, shTarget = 0, shPending = -1, shRaf = 0, shDrag = null;
 let shW = 0, shH = 0, shFrom = { x: 0, y: 0 }, shTo = { x: 0, y: 0 };
+// Where the box should be SEEN, held normally and held close; shTo is solved from these.
+let shWant = { x: 0, y: 0 }, shWantNear = { x: 0, y: 0 };
+// The yaw the box is settling to (stepping in, turning over), or null to glide freely.
+let shSettle = null;
+let shZoomed = false, shZoomZ = SHELF_PULL_Z;
+const SH_ZOOM_MAX = 2.3;             // the most a box is magnified, looking closer
+const SH_CARD_X = 120;               // the desktop card's left edge, from centre (.sh-pull.open .sh-info)
+const shScale = (z) => SHELF_PERSP / (SHELF_PERSP - z);
 const shReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* THE BOX TAKES THE SHAPE OF THE ART.
@@ -269,18 +290,42 @@ function shPeek() {
    solve for the centre that LANDS where we want it. On a phone "where we want it" is the middle
    of the room left above the resting sheet; on desktop, the middle of the view. */
 function shPlaceTarget() {
-  const s = SHELF_PERSP / (SHELF_PERSP - SHELF_PULL_Z);
-  const po = innerHeight * SHELF_PERSP_Y;       // must match .sh-pull perspective-origin
+  const s = shScale(SHELF_PULL_Z);
+  const mobile = SH_MOBILE();
   const free = innerHeight - shPeek();          // the whole viewport on desktop
   const half = (shH * s) / 2;                   // half the case, as it will be SEEN
   // A tall case on a short phone can't both clear the top and clear the sheet. Clearing the top
   // wins: the box tucks a little behind the sheet, which you can drag away, rather than losing
   // its head off the top of the screen, which you can't.
-  const wantY = SH_MOBILE()
+  const wantY = mobile
     ? Math.max(SHELF_TOP_GAP + half, Math.min(free / 2, free - half - 8))
     : innerHeight * 0.46;
-  shTo = { x: innerWidth / 2 - (innerWidth > 900 ? 130 : 0),   // leave room for the card
-           y: po + (wantY - po) / s };
+  shWant = { x: innerWidth / 2 - (innerWidth > 900 ? 130 : 0), y: wantY };   // leave room for the card
+
+  /* Held close: as big as the room allows, and no bigger than SH_ZOOM_MAX. On a phone that's the
+     space above the resting sheet; on desktop the space left of the card, so the box never covers
+     the buttons you'd use to put it down again. 0.92 is the turned box's near edge, which the lens
+     magnifies a little more than its centre. */
+  shWantNear = mobile ? { x: innerWidth / 2, y: free / 2 } : { x: shWant.x, y: innerHeight / 2 };
+  const roomW = mobile ? innerWidth - 28
+    : 2 * Math.max(0, Math.min(shWantNear.x - 16, innerWidth / 2 + SH_CARD_X - 24 - shWantNear.x));
+  const roomH = mobile ? free - 32 : innerHeight - 96;
+  const near = Math.min(SH_ZOOM_MAX, (roomH / shH) * 0.92, (roomW / shW) * 0.92);
+  // Not worth a button unless it's a real step closer.
+  shZoomZ = near > s * 1.15 ? SHELF_PERSP * (1 - 1 / near) : SHELF_PULL_Z;
+  shAim();
+}
+
+/* Solve for the centre that LANDS on shWant at the box's current depth, blending to shWantNear
+   as it comes closer. Magnification pushes away from the perspective origin, so the centre is
+   pulled back toward it by the same factor. Cheap: run every frame while the depth moves. */
+function shAim() {
+  const s = shScale(shState.pz);
+  const t = shZoomZ > SHELF_PULL_Z + 1
+    ? shClamp((shState.pz - SHELF_PULL_Z) / (shZoomZ - SHELF_PULL_Z), 0, 1) : 0;
+  const cx = innerWidth / 2, po = innerHeight * SHELF_PERSP_Y;   // must match .sh-pull perspective-origin
+  const wx = shLerp(shWant.x, shWantNear.x, t), wy = shLerp(shWant.y, shWantNear.y, t);
+  shTo = { x: cx + (wx - cx) / s, y: po + (wy - po) / s };
 }
 
 /* Drag the sheet by its handle (or its title): it follows your finger and snaps to whichever
@@ -317,8 +362,8 @@ function shBindSheet(card) {
   card.addEventListener("pointerdown", (e) => {
     if (!SH_MOBILE()) return;
     if (!e.target.closest(".sh-handle, h3, .sh-plat")) return;   // never steal a button's tap
-    d = { y: e.clientY, t: e.timeStamp, from: card.classList.contains("up") ? 0 : down(),
-          moved: 0, v: 0 };
+    d = { x: e.clientX, y: e.clientY, t: e.timeStamp, from: card.classList.contains("up") ? 0 : down(),
+          moved: 0, v: 0, axis: "" };
     handled = false;
     card.classList.add("drag");
     try { card.setPointerCapture(e.pointerId); } catch {}
@@ -326,7 +371,11 @@ function shBindSheet(card) {
 
   card.addEventListener("pointermove", (e) => {
     if (!d) return;
-    const dy = e.clientY - d.y;
+    const dy = e.clientY - d.y, dx = e.clientX - d.x;
+    /* Sideways is a swipe along the shelf, the way you'd flick to the next card; up and down is
+       the sheet. The first few pixels decide which, and it doesn't change mid-gesture. */
+    if (!d.axis && Math.hypot(dx, dy) > 10) d.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
+    if (d.axis === "x") { e.preventDefault(); return; }
     d.moved = Math.max(d.moved, Math.abs(dy));
     const dt = Math.max(8, e.timeStamp - d.t);
     d.v = dy / dt;                              // px/ms, signed: + is downward
@@ -345,6 +394,12 @@ function shBindSheet(card) {
     const drag = d; d = null;
     handled = true;
     try { card.releasePointerCapture(e.pointerId); } catch {}
+    if (drag.axis === "x") {
+      settle(card.classList.contains("up"));
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 48) shelfStep(dx < 0 ? 1 : -1);   // swipe left: the next box along
+      return;
+    }
     if (drag.moved < SH_TAP) return settle(!card.classList.contains("up"));      // a tap: toggle
     if (Math.abs(drag.v) > SH_FLING) return settle(drag.v < 0);                  // a throw: obey it
     const y = shClamp(drag.from + (e.clientY - drag.y), 0, down());
@@ -377,7 +432,7 @@ function shPaint() {
   const e = shState.p;
   const x = shLerp(shFrom.x, shTo.x, e) - shW / 2;
   const y = shLerp(shFrom.y, shTo.y, e) - shH / 2;
-  const z = shLerp(-shW / 2, SHELF_PULL_Z, e);
+  const z = shLerp(-shW / 2, shState.pz, e);
   const yaw = shLerp(90, SHELF_REST_Y, e) + shState.ry * e;   // 90deg = edge-on = a spine
   shEl.style.transform =
     `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) ` +
@@ -398,19 +453,32 @@ function shTick() {
     if (home) {                                 // going home: unwind the turn too
       shState.vx = (shState.vx + (0 - shState.rx) * 0.20) * 0.70;
       shState.vy = (shState.vy + (0 - shState.ry) * 0.20) * 0.70;
+    } else if (shSettle) {                      // in hand, turning to a face: the same spring
+      shState.vx = (shState.vx + (0 - shState.rx) * 0.20) * 0.70;
+      shState.vy = (shState.vy + (shSettle.ry - shState.ry) * 0.16) * 0.72;
     } else {
       shState.vx *= 0.93; shState.vy *= 0.93;   // in hand: momentum, bleeding off
     }
     shState.rx = shClamp(shState.rx + shState.vx, -SHELF_TILT_MAX, SHELF_TILT_MAX);
     shState.ry += shState.vy;
   }
+  // Nearer or back to arm's length; always arm's length on the way home.
+  const goalZ = shZoomed && shTarget === 1 ? shZoomZ : SHELF_PULL_Z;
+  shState.vz = (shState.vz + (goalZ - shState.pz) * 0.14) * 0.72;
+  shState.pz += shState.vz;
+  shAim();
   shPaint();
 
+  const settled = !shSettle || (Math.abs(shSettle.ry - shState.ry) < 0.15 && Math.abs(shState.rx) < 0.15);
   const still = Math.abs(shState.vp) < 0.002 && Math.abs(shTarget - shState.p) < 0.003
     && Math.abs(shState.vx) < 0.03 && Math.abs(shState.vy) < 0.03
+    // Depth is scaled by p (shPaint), so once the box is home it no longer shows: don't wait on it.
+    && (shTarget === 0 || (Math.abs(shState.vz) < 0.05 && Math.abs(goalZ - shState.pz) < 0.5)) && settled
     && (shTarget === 1 || (Math.abs(shState.rx) < 0.1 && Math.abs(shState.ry) < 0.1));
   if (still && !shDrag) {
     shState.p = shTarget; shState.vp = 0;
+    shState.pz = goalZ; shState.vz = 0;
+    if (shSettle) { shState.ry = shSettle.ry; shState.rx = 0; shSettle = null; shSyncHand(); }
     if (shTarget === 0) {                       // fully back in the row
       shState.rx = shState.ry = shState.vx = shState.vy = 0;
       shEl?.classList.remove("live");
@@ -433,6 +501,8 @@ function shelfOpen(i) {
   if (shCur === i) return;
   if (shCur >= 0) { shPending = i; shelfClose(); return; }   // put the current one back first
   shCur = i;
+  shZoomed = false; shSettle = null;
+  shState.pz = SHELF_PULL_Z; shState.vz = 0;
   shBuild(i);
   shState.p = 0; shState.vp = 0; shState.rx = shState.ry = shState.vx = shState.vy = 0;
   shEl.classList.add("live");
@@ -450,6 +520,7 @@ function shelfOpen(i) {
 
 function shelfClose() {
   if (shCur < 0) return;
+  shZoomed = false; shSettle = null;               // it goes home at arm's length, unwinding
   // Shut the lid before putting the box back — a box goes home closed, not gaping open.
   // Drop .open (the hinge swings shut on its CSS transition); if it WAS open, let it finish
   // most of the way, then re-enter to do the slide-back.
@@ -462,7 +533,7 @@ function shelfClose() {
   shFrom = shSpineAt(shCur);      // it goes back where the spine IS now, not where it was
   shTarget = 0;
   if (shReduced()) {
-    shState.p = 0; shState.rx = shState.ry = 0; shPaint();
+    shState.p = 0; shState.rx = shState.ry = 0; shState.pz = SHELF_PULL_Z; shAim(); shPaint();
     shEl?.classList.remove("live");
     const s = document.querySelector(`.sh-spine[data-i="${shCur}"]`);
     s?.classList.remove("out");
@@ -474,6 +545,104 @@ function shelfClose() {
     return;
   }
   shKick();
+}
+
+/* ---------- the box in your hand: the next one along, the back, a closer look ---------- */
+
+// The spine `dir` places along from the one in your hand, in shelf order (the DOM's), or null
+// at either end. Filters apply: you step through what the shelf is showing.
+function shNeighbour(dir) {
+  const cur = document.querySelector(`#shRows .sh-spine[data-i="${shCur}"]`);
+  if (!cur) return null;
+  const all = [...document.querySelectorAll("#shRows .sh-spine")];
+  return all[all.indexOf(cur) + dir] || null;
+}
+
+/* Bring a spine into view behind the veil, so the box you step to goes home to a slot you can
+   see. On a phone the board slides along first. Then the shelf scrolls: on desktop it is its
+   own scroller; on a phone the page scrolls, frozen under the overlay's scroll lock, so the
+   lock is moved instead (drawer.js shiftScrollLock). */
+function shRevealSpine(sp) {
+  const row = sp.closest(".sh-row");
+  if (row && row.scrollWidth > row.clientWidth + 1) {
+    const r = sp.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    if (r.left < rr.left + 8 || r.right > rr.right - 8) row.scrollLeft += r.left + r.width / 2 - (rr.left + rr.width / 2);
+  }
+  const r = sp.getBoundingClientRect();
+  if (r.top >= 70 && r.bottom <= innerHeight - 20) return;
+  const dy = r.top + r.height / 2 - innerHeight / 2;
+  const view = document.getElementById("shelfview");
+  if (view && view.scrollHeight > view.clientHeight + 1) view.scrollTop += dy;
+  else shiftScrollLock(dy);
+}
+
+/* The next box along without putting this one back: this one returns to its slot at once,
+   behind the veil, and the next arrives in your hand turning in from the side it came from. */
+function shelfStep(dir) {
+  if (shCur < 0 || shTarget !== 1 || shState.p < 0.5 || shDrag) return;
+  const next = shNeighbour(dir);
+  if (!next) return;
+  const old = document.querySelector(`.sh-spine[data-i="${shCur}"]`);
+  old?.classList.remove("out");
+  old?.nextElementSibling?.classList.remove("lean");
+  shRevealSpine(next);
+  shCur = +next.dataset.i;
+  shBuild(shCur);                                // new faces, new card, lid shut, sheet down
+  next.classList.add("out");
+  next.nextElementSibling?.classList.add("lean");
+  shState.p = 1; shState.vp = 0; shState.rx = 0; shState.vx = shState.vy = 0;
+  if (shReduced()) { shState.ry = 0; shSettle = null; shState.pz = shZoomed ? shZoomZ : SHELF_PULL_Z; }
+  else { shState.ry = 100 * dir; shSettle = { ry: 0 }; }
+  shAim(); shPaint(); shSyncHand(false);         // it is turning in to show its front
+  shKick();
+}
+
+// Which side is facing you. The front faces the camera at yaw 0 (it rests a little turned, at
+// SHELF_REST_Y, to show the spine), so the back is showing whenever the yaw is past a quarter turn.
+function shBackShowing() {
+  const yaw = (((SHELF_REST_Y + shState.ry) % 360) + 360) % 360;
+  return yaw > 90 && yaw < 270;
+}
+
+// Turn it over: to the back, or back to the front, the short way round from wherever it is.
+function shelfTurn() {
+  if (shCur < 0 || shTarget !== 1) return;
+  const base = shBackShowing() ? 0 : 180;
+  const goal = base + 360 * Math.round((shState.ry - base) / 360);
+  shState.vx = shState.vy = 0;
+  if (shReduced()) { shState.ry = goal; shState.rx = 0; shPaint(); shSyncHand(); return; }
+  shSettle = { ry: goal };
+  shSyncHand(base === 180);
+  shKick();
+}
+
+// Look closer, or hold it at arm's length again.
+function shelfZoom(on = !shZoomed) {
+  if (shCur < 0 || shTarget !== 1) return;
+  if (on && shZoomZ <= SHELF_PULL_Z + 1) return;
+  shZoomed = on;
+  if (shReduced()) { shState.pz = on ? shZoomZ : SHELF_PULL_Z; shAim(); shPaint(); }
+  else shKick();
+  shSyncHand();
+}
+
+// The card's in-hand controls say what they'd do now. `back` is the side being turned to,
+// when a turn is under way and the yaw hasn't got there yet.
+function shSyncHand(back = shBackShowing()) {
+  const turn = document.getElementById("shTurn");
+  if (turn) {
+    turn.textContent = back ? "Turn to the front" : "Turn it over";
+    turn.setAttribute("aria-pressed", String(back));
+  }
+  const zoom = document.getElementById("shZoom");
+  if (zoom) {
+    zoom.hidden = shZoomZ <= SHELF_PULL_Z + 1;
+    zoom.textContent = shZoomed ? "Step back" : "Look closer";
+    zoom.setAttribute("aria-pressed", String(shZoomed));
+  }
+  const prev = document.getElementById("shPrev"), next = document.getElementById("shNext");
+  if (prev) prev.disabled = !shNeighbour(-1);
+  if (next) next.disabled = !shNeighbour(1);
 }
 
 /* Leaving the tab entirely. shelfClose() is the animated path and needs the shelf on
@@ -489,6 +658,7 @@ function shelfTeardown() {
   if (shCur < 0 && !shRaf) return;
   if (shRaf) { cancelAnimationFrame(shRaf); shRaf = 0; }
   shCur = -1; shPending = -1; shTarget = 0; shDrag = null; shEl = null;
+  shZoomed = false; shSettle = null; shState.pz = SHELF_PULL_Z; shState.vz = 0;
   document.getElementById("shPull")?.classList.remove("open");
   syncScrollLock?.();
 }
@@ -505,8 +675,9 @@ function shBindCase(el) {
     // Set the drag state BEFORE capturing. On iOS setPointerCapture can throw for a
     // touch pointer on a thin, edge-on element; if it did (and it wasn't guarded), the
     // drag never started and the box wouldn't turn at all on iPhone.
-    shDrag = { px: e.clientX, py: e.clientY, t: e.timeStamp };
+    shDrag = { px: e.clientX, py: e.clientY, t: e.timeStamp, x0: e.clientX, y0: e.clientY };
     shState.vx = shState.vy = 0;
+    shSettle = null;                            // your hand overrides a turn under way
     try { el.setPointerCapture(e.pointerId); } catch {}
     e.preventDefault();                         // no text selection, no native image drag
   }, { passive: false });
@@ -519,15 +690,23 @@ function shBindCase(el) {
     shState.rx = shClamp(shState.rx + dx, -SHELF_TILT_MAX, SHELF_TILT_MAX);
     shState.vy = shClamp(dy / dt * 16, -13, 13);   // deg/frame, so the glide picks up
     shState.vx = shClamp(dx / dt * 16, -13, 13);   // where your hand left off
-    shDrag = { px: e.clientX, py: e.clientY, t: e.timeStamp };
+    shDrag = { ...shDrag, px: e.clientX, py: e.clientY, t: e.timeStamp };
     shPaint();
   });
+  // A double tap (or double click) looks closer: two releases that never moved, close together.
+  let lastTap = 0;
   const release = (e) => {
     if (!shDrag) return;
+    const tap = Math.hypot(e.clientX - shDrag.x0, e.clientY - shDrag.y0) < 6;
     shDrag = null;
     try { el.releasePointerCapture(e.pointerId); } catch {}
-    if (shReduced()) { shState.vx = shState.vy = 0; return; }
+    if (tap && e.type === "pointerup") {
+      if (e.timeStamp - lastTap < 320) { lastTap = 0; shelfZoom(); }
+      else lastTap = e.timeStamp;
+    }
+    if (shReduced()) { shState.vx = shState.vy = 0; shSyncHand(); return; }
     shKick();                                   // glide to a stop, stay where it lands
+    setTimeout(() => shSyncHand(), 600);        // which side it came to rest on
   };
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
@@ -545,7 +724,14 @@ function shBindCase(el) {
 }
 
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && activeTab === "shelf" && shCur >= 0 && !document.querySelector(".drawer.open")) {
-    shelfClose();
-  }
+  if (activeTab !== "shelf" || shCur < 0 || document.querySelector(".drawer.open")) return;
+  if (e.key === "Escape") { shelfClose(); return; }
+  // [ and ] (or Page Up / Page Down) step along the shelf. Not over another dialog, and not
+  // while typing; the arrows stay the box's own, for turning it.
+  if (uiDialogStack.length || document.querySelector(".ce-scrim") || e.target.closest?.("input, textarea, select")) return;
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const dir = { "]": 1, PageDown: 1, "[": -1, PageUp: -1 }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  shelfStep(dir);
 });

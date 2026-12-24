@@ -194,6 +194,17 @@ function syncScrollLock() {
   }
 }
 
+/* Scroll the page by `dy` while it is locked under an overlay. The lock pins the body with a
+   negative top, so window.scrollTo does nothing until it lifts; move the pin instead, and the
+   page lands there when the overlay closes. The shelf uses it to bring the next box's slot
+   into view behind its veil. Unlocked, it is an ordinary scroll. */
+function shiftScrollLock(dy) {
+  if (!document.documentElement.classList.contains("modal-open")) { window.scrollBy(0, dy); return; }
+  const max = Math.max(0, document.body.scrollHeight - innerHeight);
+  _scrollLockY = Math.min(max, Math.max(0, _scrollLockY + dy));
+  document.body.style.top = `-${_scrollLockY}px`;
+}
+
 // Clicking a facet-link (in the drawer) filters that field on its sheet's tab.
 function applyDrawerFacet(key, val) {
   const tab = drawerSheet;

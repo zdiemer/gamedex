@@ -35,6 +35,7 @@ function table(file, name) {
 
 const tables = [
   ['static/shelf.js', 'SPINE_OF'],
+  ['static/components/shelf/shelf.js', 'SHELF_SHORT'],
   ['static/media.js', 'MEDIA'],
   ['static/launch.js', 'PLATFORM_STORE'],
   ['static/launch.js', 'ROMM_PLATFORM'],
