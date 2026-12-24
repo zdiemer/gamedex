@@ -68,6 +68,7 @@ const SHELL_URLS = [
   "./swipe.js", "./components/recommendations/translations.js", "./translations.js",
   "./components/recommendations/wishlist.js", "./wishlist.js", "./components/drawer/extras.js",
   "./extras.js", "./components/shelf/shelf.js", "./shelf.js",
+  "./components/shelf/hardware.js", "./hardware.js",
   "./components/collections/collections.js", "./collections.js", "./components/collections/challenges.js",
   "./challenges.js", "./components/collections/subplatform.js", "./subplatform.js",
   "./components/discovery/plan.js", "./plan.js",

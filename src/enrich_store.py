@@ -38,6 +38,13 @@ class EnricherStore:
             "CREATE TABLE IF NOT EXISTS value_history("
             " day TEXT PRIMARY KEY, total REAL, games INTEGER, priced INTEGER)"
         )
+        # Hardware (#142) is its own figure beside `total`, so the game total stays
+        # comparable with every row recorded before consoles were tracked.
+        vh = {r[1] for r in self._db.execute("PRAGMA table_info(value_history)")}
+        if "hardware" not in vh:
+            self._db.execute("ALTER TABLE value_history ADD COLUMN hardware REAL")
+        if "hw_priced" not in vh:
+            self._db.execute("ALTER TABLE value_history ADD COLUMN hw_priced INTEGER")
         self._db.execute("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)")
         self._db.commit()
 

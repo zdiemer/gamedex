@@ -102,6 +102,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/upc_barcodes.py
+      - name: Hardware tracking tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/hardware_tracking.py
       - name: app.py name-collision check
         run: >-
           docker run --rm --entrypoint python

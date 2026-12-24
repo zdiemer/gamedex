@@ -97,6 +97,10 @@ spec:
             # rather than only in the code's default.
             - name: EDITS_DB
               value: /data/edits.sqlite
+            # Consoles and accessories (hardware.py, #142). Site-only and typed in by the
+            # owner, so like the edits it is data to keep, not a cache to rebuild.
+            - name: HARDWARE_DB
+              value: /data/hardware.sqlite
             - name: IGDB_CLIENT_ID
               valueFrom:
                 secretKeyRef:
