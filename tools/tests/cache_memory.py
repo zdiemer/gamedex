@@ -45,17 +45,36 @@ class LightCacheTest(unittest.TestCase):
                            (json.dumps({"cover": "new-cover"}),))
         self.e._db.commit()
         self.e._all_light_ts = 0
+        # Stale: served at once, rebuilt behind the request.
+        self.assertIs(self.e.get_all_light(), old)
+        self.e._light_thread.join(5)
         new = self.e.get_all_light()
         self.assertEqual(old["game-0000"]["cover"], "cover-0")
         self.assertEqual(new["game-0000"]["cover"], "new-cover")
         self.e._db.execute("UPDATE enrichment SET data='invalid' WHERE match_key='game-0000'")
         self.e._db.commit()
         self.e._all_light_ts = 0
-        with self.assertRaises(json.JSONDecodeError):
-            self.e.get_all_light()
+        with self.assertLogs("gamedex.enrich", "ERROR"):
+            self.assertIs(self.e.get_all_light(), new)
+            self.e._light_thread.join(5)
         self.assertIs(self.e._all_light_cache, new)
         self.assertTrue(self.e._all_light_lock.acquire(blocking=False))
         self.e._all_light_lock.release()
+        # …and a failed rebuild waits out a TTL rather than retrying on every request.
+        before = self.e._light_thread
+        self.e.get_all_light()
+        self.assertIs(self.e._light_thread, before)
+
+    def test_stale_read_never_waits_for_a_rebuild(self):
+        old = self.e.get_all_light()
+        self.e._db.execute("UPDATE enrichment SET data=? WHERE match_key='game-0001'",
+                           (json.dumps({"cover": "x"}),))
+        self.e._db.commit()
+        self.e._all_light_ts = 0
+        with self.e._all_light_lock:                # a rebuild already running elsewhere
+            with patch.object(self.e, "_build_all_light",
+                              side_effect=AssertionError("rebuilt inline")):
+                self.assertIs(self.e.get_all_light(), old)
 
 
 class CoverProjectionTest(unittest.TestCase):

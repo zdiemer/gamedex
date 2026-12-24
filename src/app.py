@@ -316,6 +316,11 @@ async def lifespan(_: FastAPI):
     if enricher:
         enricher.start()
         log.info("IGDB enrichment enabled (backfill=%s)", ENRICH_BACKFILL)
+        # Build the light map now, off the request path: it is the one build every later
+        # read waits for (see Enricher.get_all_light), and the first shelf or library load
+        # after a deploy should not be the request that pays for it.
+        threading.Thread(target=enricher.get_all_light, name="enrich-light-warm",
+                         daemon=True).start()
         if SCRAPER_HEALTH_ENABLED:
             enricher.health.notifier = Ntfy()
             enricher.health.interval = SCRAPER_PROBE_INTERVAL
@@ -2059,12 +2064,17 @@ def enrichment_all(request: Request):
         now = time.monotonic()
         ver = enricher.change_count()
         c = _enrich_all_cache
-        if c["body"] is not None and (c["ver"] == ver or now - c["ts"] < _ENRICH_ALL_TTL):
+        # The light map is served stale while it rebuilds in the background, so the version
+        # alone can't vouch for a cached body: one built from the old map under the new
+        # version would stick until the next write. Past the TTL it must be the same map, too.
+        items = enricher.get_all_light()
+        if c["body"] is not None and ((c["ver"] == ver and c.get("items") is items)
+                                      or now - c["ts"] < _ENRICH_ALL_TTL):
             body, etag = c["body"], c["etag"]
         else:
             payload = {
                 "enabled": True,
-                "items": enricher.get_all_light(),
+                "items": items,
                 # Games we looked up and found nothing for. Without this the UI cannot
                 # distinguish "still resolving" from "resolved, no metadata", and shows a
                 # loading skeleton forever on anything unmatchable.
@@ -2074,7 +2084,7 @@ def enrichment_all(request: Request):
             body = gzip.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), 6, mtime=0)
             # Content-based, so process restarts cannot reuse a version for different data.
             etag = '"e-%s"' % hashlib.sha256(body).hexdigest()
-            c.update(ver=ver, ts=now, body=body, etag=etag)
+            c.update(ver=ver, ts=now, body=body, etag=etag, items=items)
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
         # Pre-gzipped: declare it so the gzip middleware leaves it alone and the browser inflates

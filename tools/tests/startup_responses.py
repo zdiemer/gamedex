@@ -57,6 +57,16 @@ class StartupResponseTest(unittest.TestCase):
         self.assertEqual(changed.status_code, 200)
         self.assertNotEqual(changed.headers['etag'], etag)
         self.assertEqual(json.loads(gzip.decompress(changed.body))['items'], self.items)
+        # The light map is refreshed in the background, so it can change under an unchanged
+        # version: past the TTL, a new map must not be hidden behind the old body.
+        etag = changed.headers['etag']
+        self.items = {'game': {'cover': 'rebuilt-behind'}}
+        self.ns['_enrich_all_cache']['ts'] = 0
+        rebuilt = self.request('enrichment_all', etag)
+        self.assertEqual(rebuilt.status_code, 200)
+        self.assertEqual(json.loads(gzip.decompress(rebuilt.body))['items'], self.items)
+        self.assertEqual(self.request('enrichment_all', rebuilt.headers['etag']).status_code, 304)
+        changed = rebuilt
         # A fresh process has no cache even if its DB change count happens to match.
         self.ns['_enrich_all_cache'].update(body=None)
         self.items = {'game': {'cover': 'after-restart'}}
