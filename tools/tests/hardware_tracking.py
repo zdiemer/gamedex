@@ -16,7 +16,11 @@ Consoles and accessories (#142, src/hardware.py). Pins:
   exactly as it was, including on a value_history table from before hardware existed;
 - the value loop re-prices hardware only after the game scrape has drained;
 - the API: anyone reads, only the owner writes or searches Gameye, links are fetched
-  server-side, and validation holds.
+  server-side, and validation holds;
+- PC hardware (#143): builds and parts round-trip, a part moves between builds and
+  spares with each move logged, a build is deleted either way (parts to spares, or
+  with it), parts are never on Gameye and never in a total or the value snapshot, and
+  tables from before PC parts are migrated.
 
 The API block is cut out of app.py by its markers and run against a fresh FastAPI app,
 with requests sent straight through ASGI (no httpx in the image, so no TestClient).
@@ -243,7 +247,8 @@ class StorageTest(unittest.TestCase):
         self.hw.create({**N64, "name": "Mystery pad", "kind": "accessory"})   # no value at all
         t = self.hw.totals(self.hw.items())
         self.assertEqual(t, {"value": 341.52, "valued": 2, "manualValue": 400.0, "manualItems": 1,
-                             "items": 4, "units": 6})
+                             "items": 4, "units": 6,
+                             "pc": {"builds": 0, "parts": 0, "spares": 0, "manualValue": 0, "valued": 0}})
         self.assertEqual(self.hw.valued_total(), (341.52, 2))
 
     def test_refresh(self):
@@ -350,6 +355,141 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(order, ["games queued", "games drained", "hardware", "snapshot"])
 
 
+CPU = {"kind": "part", "partKind": "cpu", "make": "AMD", "name": "Ryzen 7 5800X3D",
+       "specs": "8 cores, 96 MB L3", "quantity": 1, "paid": 330.0, "bought": "2022-05-01"}
+
+
+class PcStorageTest(unittest.TestCase):
+    def setUp(self):
+        self.hw = hardware.Hardware(":memory:")
+
+    def test_builds_and_parts_round_trip(self):
+        rig = self.hw.create_build({"name": "Living room PC", "type": "desktop", "built": "2022-05-03",
+                                    "notes": "Under the TV"})
+        self.assertEqual({k: rig[k] for k in ("name", "type", "built", "notes", "parts", "value")},
+                         {"name": "Living room PC", "type": "desktop", "built": "2022-05-03",
+                          "notes": "Under the TV", "parts": 0, "value": 0})
+        with mock.patch.object(hardware, "_today", lambda: "2026-01-10"):
+            cpu = self.hw.create({**CPU, "buildId": rig["id"]}, manual_value=250)
+        for k, v in CPU.items():
+            self.assertEqual(cpu[k], v, k)
+        self.assertEqual((cpu["buildId"], cpu["value"], cpu["valueSource"], cpu["manualAt"]),
+                         (rig["id"], 250.0, "manual", "2026-01-10"))
+        self.assertEqual(cpu["moves"], [])
+        ram = self.hw.create({"kind": "part", "partKind": "ram", "make": "Corsair", "name": "Vengeance LPX",
+                              "specs": "16 GB DDR4-3600", "quantity": 2, "buildId": rig["id"]}, manual_value=30)
+        self.hw.create({"kind": "part", "partKind": "gpu", "name": "Mystery GPU", "buildId": rig["id"]})
+        b = self.hw.get_build(rig["id"])
+        self.assertEqual((b["parts"], b["valued"], b["value"]), (3, 2, 310.0))      # 250 + 2 x 30
+        self.assertEqual(ram["value"], 60.0)
+        renamed = self.hw.update_build(rig["id"], {"name": "Den PC", "type": "server"})
+        self.assertEqual((renamed["name"], renamed["type"], renamed["built"]), ("Den PC", "server", None))
+        self.assertIsNone(self.hw.update_build(999, {"name": "x"}))
+
+    def test_moving_keeps_the_part_and_logs_where_it_went(self):
+        a = self.hw.create_build({"name": "Old rig"})
+        b = self.hw.create_build({"name": "New rig"})
+        with mock.patch.object(hardware, "_today", lambda: "2026-01-10"):
+            gpu = self.hw.create({"kind": "part", "partKind": "gpu", "name": "RTX 3080", "buildId": a["id"]},
+                                 manual_value=400)
+        with mock.patch.object(hardware, "_today", lambda: "2026-02-01"):
+            moved = self.hw.move(gpu["id"], b["id"])
+        with mock.patch.object(hardware, "_today", lambda: "2026-03-01"):
+            spare = self.hw.move(gpu["id"], None)
+        self.assertEqual((moved["buildId"], spare["buildId"]), (b["id"], None))
+        self.assertEqual(spare["moves"], [
+            {"from": {"id": a["id"], "name": "Old rig"}, "to": {"id": b["id"], "name": "New rig"}, "at": "2026-02-01"},
+            {"from": {"id": b["id"], "name": "New rig"}, "to": None, "at": "2026-03-01"},
+        ])
+        # Same id, same value and its date: the part is the same row throughout.
+        self.assertEqual((spare["id"], spare["value"], spare["manualAt"]), (gpu["id"], 400.0, "2026-01-10"))
+        self.assertEqual(len(self.hw.move(gpu["id"], None)["moves"]), 2)            # no-op isn't logged
+        # A full edit that changes the build is a move too.
+        back = self.hw.update(gpu["id"], {"kind": "part", "partKind": "gpu", "name": "RTX 3080",
+                                          "buildId": a["id"]})
+        self.assertEqual((back["buildId"], len(back["moves"]), back["moves"][-1]["from"]), (a["id"], 3, None))
+        self.assertIsNone(self.hw.move(999, None))
+
+    def test_deleting_a_build_moves_its_parts_to_spares(self):
+        rig = self.hw.create_build({"name": "Laptop", "type": "laptop"})
+        other = self.hw.create_build({"name": "Keep me"})
+        p1 = self.hw.create({**CPU, "buildId": rig["id"]})
+        p2 = self.hw.create({**CPU, "name": "SSD", "partKind": "storage", "buildId": rig["id"]})
+        keep = self.hw.create({**CPU, "buildId": other["id"]})
+        self.assertTrue(self.hw.delete_build(rig["id"], "spare"))
+        self.assertIsNone(self.hw.get_build(rig["id"]))
+        for p in (p1, p2):
+            got = self.hw.get(p["id"])
+            self.assertIsNone(got["buildId"])
+            self.assertEqual(got["moves"][-1]["from"], {"id": rig["id"], "name": "Laptop"})
+        self.assertEqual(self.hw.get(keep["id"])["buildId"], other["id"])
+        self.assertFalse(self.hw.delete_build(rig["id"], "spare"))
+
+    def test_deleting_a_build_with_its_parts(self):
+        rig = self.hw.create_build({"name": "Scrapped"})
+        p = self.hw.create({**CPU, "buildId": rig["id"]})
+        spare = self.hw.create(CPU)
+        console = self.hw.create(N64)
+        with self.assertRaises(ValueError):
+            self.hw.delete_build(rig["id"], "keep")
+        self.assertTrue(self.hw.delete_build(rig["id"], "delete"))
+        self.assertIsNone(self.hw.get(p["id"]))
+        self.assertEqual({i["id"] for i in self.hw.items()}, {spare["id"], console["id"]})
+
+    def test_parts_are_never_in_a_total(self):
+        self.hw.create(N64, link=record("systems", 2))                        # 85.38, counted
+        self.hw.create({**N64, "name": "Modded"}, manual_value=100)           # manual console
+        rig = self.hw.create_build({"name": "Rig"})
+        self.hw.create({**CPU, "buildId": rig["id"]}, manual_value=250)
+        self.hw.create({**CPU, "name": "Spare HDD", "partKind": "storage"}, manual_value=20)
+        self.hw.create({**CPU, "name": "Unvalued fan", "partKind": "cooling"})
+        items = self.hw.items()
+        t = self.hw.totals(items, self.hw.builds(items))
+        self.assertEqual((t["value"], t["valued"], t["manualValue"], t["manualItems"], t["items"]),
+                         (85.38, 1, 100.0, 1, 2))
+        self.assertEqual(t["pc"], {"builds": 1, "parts": 3, "spares": 2, "manualValue": 270.0, "valued": 2})
+        self.assertEqual(self.hw.valued_total(), (85.38, 1))
+
+    def test_tables_from_before_pc_parts_are_migrated(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "hw.sqlite")
+            db = sqlite3.connect(path)
+            db.execute(
+                "CREATE TABLE hardware(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,"
+                " name TEXT NOT NULL, platform TEXT, variant TEXT, region TEXT,"
+                " condition TEXT NOT NULL DEFAULT 'loose', has_box INTEGER NOT NULL DEFAULT 0,"
+                " has_manual INTEGER NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1,"
+                " paid REAL, bought TEXT, notes TEXT, gameye_id INTEGER, gameye TEXT, prices TEXT,"
+                " priced_at TEXT, manual_value REAL, manual_at TEXT, manual_log TEXT,"
+                " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+            db.execute("INSERT INTO hardware(kind,name,created_at,updated_at) VALUES('console','N64','x','x')")
+            db.commit()
+            db.close()
+            hw = hardware.Hardware(path)
+            old = hw.items()[0]
+            self.assertEqual((old["name"], old["partKind"], old["buildId"], old["moves"]), ("N64", None, None, []))
+            rig = hw.create_build({"name": "Rig"})
+            self.assertEqual(hw.create({**CPU, "buildId": rig["id"]})["buildId"], rig["id"])
+
+
+class PcSnapshotTest(unittest.TestCase):
+    make = SnapshotTest.make
+
+    def test_pc_parts_leave_the_snapshot_unchanged(self):
+        e = self.make()
+        hw = hardware.Hardware(":memory:")
+        hw.create(N64, link=record("systems", 2))
+        e.hardware = hw
+        e.snapshot_value()
+        before = e.value_history()[-1]
+        rig = hw.create_build({"name": "Rig"})
+        hw.create({**CPU, "buildId": rig["id"]}, manual_value=2500)
+        hw.create({**CPU, "name": "Spare"}, manual_value=900)
+        e.snapshot_value()
+        self.assertEqual(e.value_history()[-1], before)
+        self.assertEqual((before["total"], before["hardware"]), (55.0, 85.38))
+
+
 # ---- the API ---------------------------------------------------------------------
 
 class FakeGameye:
@@ -446,8 +586,10 @@ class ApiTest(unittest.TestCase):
 
     def test_public_reads_owner_writes(self):
         self.assertEqual(self.c.request("GET", "/api/hardware").json(),
-                         {"items": [], "totals": {"value": 0, "valued": 0, "manualValue": 0, "manualItems": 0,
-                                                  "items": 0, "units": 0}, "gameye": True})
+                         {"items": [], "builds": [], "gameye": True,
+                          "totals": {"value": 0, "valued": 0, "manualValue": 0, "manualItems": 0,
+                                     "items": 0, "units": 0,
+                                     "pc": {"builds": 0, "parts": 0, "spares": 0, "manualValue": 0, "valued": 0}}})
         body = {**N64, "manualValue": 70}
         self.assertEqual(self.c.request("POST", "/api/hardware", body).status_code, 401)
         r = self.c.request("POST", "/api/hardware", body, owner=True)
@@ -505,6 +647,60 @@ class ApiTest(unittest.TestCase):
         r = self.c.request("POST", "/api/hardware", {"kind": "accessory", "name": " Pad ", "variant": ""},
                            owner=True).json()["item"]
         self.assertEqual((r["name"], r["variant"], r["quantity"], r["condition"]), ("Pad", None, 1, "loose"))
+
+    def test_pc_builds_and_parts(self):
+        r = self.c.request("POST", "/api/hardware/builds", {"name": "Rig"})
+        self.assertEqual(r.status_code, 401)
+        r = self.c.request("POST", "/api/hardware/builds", {"name": " Rig ", "type": "desktop"}, owner=True).json()
+        rig = r["build"]
+        self.assertEqual((rig["name"], r["totals"]["pc"]["builds"]), ("Rig", 1))
+        lap = self.c.request("POST", "/api/hardware/builds", {"name": "Laptop", "type": "laptop"}, owner=True).json()["build"]
+        part = self.c.request("POST", "/api/hardware", {**CPU, "buildId": rig["id"], "manualValue": 250},
+                              owner=True).json()
+        cpu = part["item"]
+        self.assertEqual((cpu["buildId"], cpu["value"]), (rig["id"], 250.0))
+        self.assertEqual(part["totals"]["value"], 0)                          # never counted
+        self.assertEqual(part["totals"]["pc"]["manualValue"], 250.0)
+        self.assertEqual(self.ge.fetched, [])
+        # Move: owner only, parts only, to a build that exists.
+        path = f"/api/hardware/{cpu['id']}/move"
+        self.assertEqual(self.c.request("POST", path, {"buildId": lap["id"]}).status_code, 401)
+        self.assertEqual(self.c.request("POST", path, {"buildId": 999}, owner=True).status_code, 404)
+        moved = self.c.request("POST", path, {"buildId": lap["id"]}, owner=True).json()
+        self.assertEqual((moved["item"]["buildId"], [b["parts"] for b in moved["builds"]]), (lap["id"], [1, 0]))
+        spare = self.c.request("POST", path, {"buildId": None}, owner=True).json()["item"]
+        self.assertEqual((spare["buildId"], len(spare["moves"])), (None, 2))
+        console = self.c.request("POST", "/api/hardware", N64, owner=True).json()["item"]
+        self.assertEqual(self.c.request("POST", f"/api/hardware/{console['id']}/move", {"buildId": rig["id"]},
+                                        owner=True).status_code, 400)
+        # Rename, then delete one build each way.
+        r = self.c.request("PUT", f"/api/hardware/builds/{rig['id']}", {"name": "Den PC"}, owner=True)
+        self.assertEqual(r.json()["build"]["name"], "Den PC")
+        self.assertEqual(self.c.request("PUT", "/api/hardware/builds/999", {"name": "x"}, owner=True).status_code, 404)
+        self.c.request("POST", path, {"buildId": rig["id"]}, owner=True)
+        self.assertEqual(self.c.request("DELETE", f"/api/hardware/builds/{rig['id']}", owner=True).status_code, 422)
+        self.assertEqual(self.c.request("DELETE", f"/api/hardware/builds/{rig['id']}?parts=spare").status_code, 401)
+        r = self.c.request("DELETE", f"/api/hardware/builds/{rig['id']}?parts=spare", owner=True).json()
+        self.assertEqual(([b["name"] for b in r["builds"]], r["totals"]["pc"]["spares"]), (["Laptop"], 1))
+        self.c.request("POST", path, {"buildId": lap["id"]}, owner=True)
+        r = self.c.request("DELETE", f"/api/hardware/builds/{lap['id']}?parts=delete", owner=True).json()
+        self.assertEqual((r["builds"], [i["kind"] for i in r["items"]]), ([], ["console"]))
+        self.assertEqual(self.c.request("DELETE", f"/api/hardware/builds/{lap['id']}?parts=spare",
+                                        owner=True).status_code, 404)
+
+    def test_pc_validation(self):
+        post = lambda body: self.c.request("POST", "/api/hardware", body, owner=True)
+        self.assertEqual(post({**CPU, "gameyeId": 82487}).status_code, 400)
+        self.assertEqual(self.ge.fetched, [])                                 # refused before any lookup
+        self.assertEqual(post({**CPU, "partKind": None}).status_code, 400)
+        self.assertEqual(post({**CPU, "partKind": "toaster"}).status_code, 422)
+        self.assertEqual(post({**CPU, "buildId": 999}).status_code, 404)
+        self.assertEqual(post({**CPU, "specs": "x" * 501}).status_code, 422)
+        for bad in ({"name": ""}, {"name": "x", "type": "phone"}, {"name": "x", "built": "2020"}):
+            self.assertEqual(self.c.request("POST", "/api/hardware/builds", bad, owner=True).status_code, 422, bad)
+        # A console never carries part fields, whatever was sent.
+        r = post({**N64, "partKind": "gpu", "make": "Nintendo", "specs": "x", "buildId": None}).json()["item"]
+        self.assertEqual((r["partKind"], r["make"], r["specs"], r["buildId"]), (None, None, None, None))
 
     def test_gameye_off(self):
         c, _ = build(None)

@@ -17,6 +17,14 @@ never added in: a number typed in once in 2026 is not a market value in 2029.
 Linking an item later replaces its manual value; the manual history stays in the row
 (`manual_log`), and unlinking brings the manual value back.
 
+PC hardware (#143) sits in the same table: a part is an item of kind "part", with a part
+kind (CPU, GPU, …), a make, free-form specs and the build it is installed in, or none
+for a loose spare. Builds are their own small table; a build's value is the sum of its
+parts' values, so it has no number of its own. Gameye doesn't cover PC parts, so every
+part is valued by hand, and none of it is counted in the totals or the value history.
+Moving a part between builds or out to spares is one write, logged on the part
+(`build_log`), so its history goes where it goes.
+
 Built for one owner. Every read and write goes through this class, so the owner column
 per-user libraries will need (#52) is one ALTER TABLE and a WHERE clause here.
 """
@@ -33,8 +41,12 @@ from gameye import image_url
 
 log = logging.getLogger("gamedex.hardware")
 
-KINDS = ("console", "accessory")
+KINDS = ("console", "accessory", "part")
 CONDITIONS = ("loose", "cib", "new")
+# In the order a build lists them.
+PART_KINDS = ("cpu", "gpu", "motherboard", "ram", "storage", "psu", "case", "cooling",
+              "monitor", "peripheral", "other")
+BUILD_TYPES = ("desktop", "laptop", "handheld", "server")
 
 _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 _today = lambda: datetime.now(timezone.utc).date().isoformat()
@@ -45,7 +57,11 @@ _FIELDS = (
     ("region", "region"), ("condition", "condition"), ("hasBox", "has_box"),
     ("hasManual", "has_manual"), ("quantity", "quantity"), ("paid", "paid"),
     ("bought", "bought"), ("notes", "notes"),
+    ("make", "make"), ("specs", "specs"), ("partKind", "part_kind"),
 )
+# Added for PC parts (#143), migrated onto tables made before it.
+_PART_COLUMNS = {"make": "TEXT", "specs": "TEXT", "part_kind": "TEXT",
+                 "build_id": "INTEGER", "build_log": "TEXT"}
 
 
 def gameye_value(condition, has_box, has_manual, quantity, prices) -> float | None:
@@ -90,6 +106,16 @@ class Hardware:
             " manual_value REAL, manual_at TEXT, manual_log TEXT,"
             " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
         )
+        have = {r[1] for r in self._db.execute("PRAGMA table_info(hardware)")}
+        for col, kind in _PART_COLUMNS.items():
+            if col not in have:
+                self._db.execute(f"ALTER TABLE hardware ADD COLUMN {col} {kind}")
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS hardware_builds("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
+            " type TEXT NOT NULL DEFAULT 'desktop', built TEXT, notes TEXT,"
+            " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
         self._db.commit()
 
     # -- reads -------------------------------------------------------------------
@@ -113,6 +139,8 @@ class Hardware:
             "variant": r["variant"], "region": r["region"], "condition": r["condition"],
             "hasBox": bool(r["has_box"]), "hasManual": bool(r["has_manual"]),
             "quantity": r["quantity"], "paid": r["paid"], "bought": r["bought"], "notes": r["notes"],
+            "partKind": r["part_kind"], "make": r["make"], "specs": r["specs"], "buildId": r["build_id"],
+            "moves": json.loads(r["build_log"]) if r["build_log"] else [],
             "gameye": link, "image": image_url((link or {}).get("image")),
             "prices": prices, "pricedAt": r["priced_at"],
             "manualValue": manual, "manualAt": r["manual_at"],
@@ -133,17 +161,28 @@ class Hardware:
         return self._item(r) if r else None
 
     @staticmethod
-    def totals(items: list[dict]) -> dict:
-        """The hardware figure (Gameye-valued items only) and, beside it, the manual one."""
-        priced = [i for i in items if i["valueSource"] == "gameye"]
-        manual = [i for i in items if i["valueSource"] == "manual"]
+    def totals(items: list[dict], builds: list[dict] | None = None) -> dict:
+        """The hardware figure (Gameye-valued items only), the manual one beside it, and
+        PC hardware's own manual estimate, which is counted in neither."""
+        kit = [i for i in items if i["kind"] != "part"]
+        parts = [i for i in items if i["kind"] == "part"]
+        priced = [i for i in kit if i["valueSource"] == "gameye"]
+        manual = [i for i in kit if i["valueSource"] == "manual"]
+        valued_parts = [i for i in parts if i["value"] is not None]
         return {
             "value": round(sum(i["value"] for i in priced), 2),
             "valued": len(priced),
             "manualValue": round(sum(i["value"] for i in manual), 2),
             "manualItems": len(manual),
-            "items": len(items),
-            "units": sum(i["quantity"] for i in items),
+            "items": len(kit),
+            "units": sum(i["quantity"] for i in kit),
+            "pc": {
+                "builds": len(builds or []),
+                "parts": len(parts),
+                "spares": sum(1 for i in parts if i["buildId"] is None),
+                "manualValue": round(sum(i["value"] for i in valued_parts), 2),
+                "valued": len(valued_parts),
+            },
         }
 
     def valued_total(self) -> tuple[float, int]:
@@ -194,6 +233,8 @@ class Hardware:
     def create(self, fields: dict, link: dict | None = None, manual_value=None) -> dict:
         cols = {**self._plain_cols(fields), **self._link_cols(link),
                 **self._manual_cols(None, manual_value)}
+        if fields.get("buildId") is not None:
+            cols["build_id"] = fields["buildId"]
         cols["created_at"] = cols["updated_at"] = _now()
         names = ",".join(cols)
         with self._lock:
@@ -217,10 +258,110 @@ class Hardware:
                 cols.update(self._link_cols(link))
             if manual_value is not self._UNCHANGED:
                 cols.update(self._manual_cols(current, manual_value))
+            if "buildId" in fields:
+                cols.update(self._move_cols(current, fields["buildId"]))
             cols["updated_at"] = _now()
             sets = ",".join(f"{c}=?" for c in cols)
             self._db.execute(f"UPDATE hardware SET {sets} WHERE id=?", [*cols.values(), item_id])
             self._db.commit()
+        return self.get(item_id)
+
+    # -- PC builds (#143) ---------------------------------------------------------
+    def _build_ref(self, build_id):
+        """{id, name} for a move log entry, or None for spares. Caller holds the lock."""
+        if build_id is None:
+            return None
+        r = self._db.execute("SELECT name FROM hardware_builds WHERE id=?", (build_id,)).fetchone()
+        return {"id": build_id, "name": r[0] if r else None}
+
+    def _move_cols(self, current: sqlite3.Row, build_id) -> dict:
+        """The columns for installing a part in `build_id` (None = spares), logging the
+        move with both builds' names as they were, so it reads right after a rename or
+        a deleted build. Caller holds the lock."""
+        if current["build_id"] == build_id:
+            return {}
+        log_ = json.loads(current["build_log"]) if current["build_log"] else []
+        log_.append({"from": self._build_ref(current["build_id"]), "to": self._build_ref(build_id),
+                     "at": _today()})
+        return {"build_id": build_id, "build_log": json.dumps(log_)}
+
+    def has_build(self, build_id: int) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM hardware_builds WHERE id=?", (build_id,)).fetchone() is not None
+
+    def builds(self, items: list[dict] | None = None) -> list[dict]:
+        """Every build with its parts' manual-estimate sum."""
+        items = self.items() if items is None else items
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM hardware_builds ORDER BY name COLLATE NOCASE, id").fetchall()
+        out = []
+        for r in rows:
+            parts = [i for i in items if i["kind"] == "part" and i["buildId"] == r["id"]]
+            valued = [i for i in parts if i["value"] is not None]
+            out.append({
+                "id": r["id"], "name": r["name"], "type": r["type"], "built": r["built"],
+                "notes": r["notes"], "parts": len(parts), "valued": len(valued),
+                "value": round(sum(i["value"] for i in valued), 2),
+                "createdAt": r["created_at"], "updatedAt": r["updated_at"],
+            })
+        return out
+
+    def get_build(self, build_id: int) -> dict | None:
+        return next((b for b in self.builds() if b["id"] == build_id), None)
+
+    def create_build(self, fields: dict) -> dict:
+        now = _now()
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO hardware_builds(name,type,built,notes,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                (fields["name"], fields.get("type") or "desktop", fields.get("built"), fields.get("notes"), now, now))
+            self._db.commit()
+            build_id = cur.lastrowid
+        return self.get_build(build_id)
+
+    def update_build(self, build_id: int, fields: dict) -> dict | None:
+        with self._lock:
+            n = self._db.execute(
+                "UPDATE hardware_builds SET name=?, type=?, built=?, notes=?, updated_at=? WHERE id=?",
+                (fields["name"], fields.get("type") or "desktop", fields.get("built"), fields.get("notes"),
+                 _now(), build_id)).rowcount
+            self._db.commit()
+        return self.get_build(build_id) if n else None
+
+    def delete_build(self, build_id: int, parts: str) -> bool:
+        """Remove a build. Its parts go to spares (`parts="spare"`, each move logged)
+        or are deleted with it (`parts="delete"`)."""
+        if parts not in ("spare", "delete"):
+            raise ValueError("parts is 'spare' or 'delete'")
+        with self._lock:
+            if not self._db.execute("SELECT 1 FROM hardware_builds WHERE id=?", (build_id,)).fetchone():
+                return False
+            rows = self._db.execute("SELECT * FROM hardware WHERE build_id=?", (build_id,)).fetchall()
+            if parts == "delete":
+                self._db.execute("DELETE FROM hardware WHERE build_id=?", (build_id,))
+            else:
+                now = _now()
+                for r in rows:
+                    cols = self._move_cols(r, None)
+                    self._db.execute("UPDATE hardware SET build_id=?, build_log=?, updated_at=? WHERE id=?",
+                                     (None, cols["build_log"], now, r["id"]))
+            self._db.execute("DELETE FROM hardware_builds WHERE id=?", (build_id,))
+            self._db.commit()
+        return True
+
+    def move(self, item_id: int, build_id) -> dict | None:
+        """Install a part in a build, or (None) take it out to spares."""
+        with self._lock:
+            current = self._db.execute("SELECT * FROM hardware WHERE id=?", (item_id,)).fetchone()
+            if not current:
+                return None
+            cols = self._move_cols(current, build_id)
+            if cols:
+                cols["updated_at"] = _now()
+                sets = ",".join(f"{c}=?" for c in cols)
+                self._db.execute(f"UPDATE hardware SET {sets} WHERE id=?", [*cols.values(), item_id])
+                self._db.commit()
         return self.get(item_id)
 
     def delete(self, item_id: int) -> bool:

@@ -230,7 +230,7 @@ Endpoints (all admin-only): `POST/DELETE /api/edits`, `GET /api/edits`,
 `tools/tests/edits.py` exercises the retirement rules — run it after touching
 `edits.py`.
 
-## Hardware: consoles and accessories
+## Hardware: consoles, accessories and PCs
 
 The **Hardware** tab tracks the collection that isn't games. It is site-only: items
 live in `/data/hardware.sqlite` (`HARDWARE_DB`, `src/hardware.py`) and never touch the
@@ -250,8 +250,27 @@ Gameye client and its 500/hour limiter, so hardware can't hold up a game's price
 daily value snapshot records hardware in its own `hardware` column beside `total`, so
 the game figure stays comparable with every row recorded before hardware existed.
 
-Endpoints: `GET /api/hardware` (public), `GET /api/hardware/gameye?q=&kind=`,
-`POST /api/hardware`, `PUT/DELETE /api/hardware/{id}` (admin). Tests:
+### PC builds and parts
+
+PCs are modelled as **builds** (named machines: desktop, laptop, handheld PC or
+server, with notes and a built date) made of **parts**. A part is a hardware item of
+kind `part` with a part kind (CPU, GPU, motherboard, RAM, storage, PSU, case, cooling,
+monitor, peripheral, other), make, model, free-form specs and a quantity, installed in
+one build or in none (a spare). Moving a part is one edit, and every move is appended
+to the part's own log (`build_log`), so its history goes with it.
+
+Parts are never on Gameye and are valued by hand only, with the date the value was
+set. They are excluded from every total and from the value history: the snapshot's
+`hardware` column is consoles and accessories alone. A build's value is the sum of its
+parts' manual values, shown as a manual estimate with how many parts are unvalued.
+Removing a build asks whether its parts move to spares (each move logged) or are
+removed with it.
+
+Endpoints: `GET /api/hardware` (public; returns `items`, `builds` and `totals`, with
+the PC figures under `totals.pc`), `GET /api/hardware/gameye?q=&kind=`,
+`POST /api/hardware`, `PUT/DELETE /api/hardware/{id}`, `POST /api/hardware/{id}/move`,
+`POST /api/hardware/builds`, `PUT /api/hardware/builds/{id}` and
+`DELETE /api/hardware/builds/{id}?parts=spare|delete` (admin). Tests:
 `tools/tests/hardware_tracking.py`.
 
 ## The IGDB catalogue

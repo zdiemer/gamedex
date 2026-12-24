@@ -1,6 +1,7 @@
 "use strict";
 
-// UI components for hardware.js (#142): consoles and accessories. Feature state,
+// UI components for hardware.js (#142): consoles and accessories. PC builds and parts
+// (#143) have their own renderers in pc-builds.js, which this page composes. Feature state,
 // fetching and the editor's behaviour stay in that module; these only build HTML.
 // Item text comes from the owner and Gameye, so every value is escaped here.
 
@@ -9,7 +10,7 @@ function renderHardware() {
   const host = $("#hardware");
   if (!host) return;
   if (!HW.items && !HW.failed) loadHardware();
-  host.innerHTML = hardwarePageHtml({ items: HW.items, totals: HW.totals, kind: HW.kind,
+  host.innerHTML = hardwarePageHtml({ items: HW.items, builds: HW.builds, totals: HW.totals, kind: HW.kind,
                                       admin: IS_ADMIN, failed: HW.failed });
   settleCachedCovers(host);
 }
@@ -63,32 +64,40 @@ function hardwareCardHtml(item) {
 }
 
 function hwSummary(t) {
-  if (!t || !t.items) return "";
-  const parts = [`${escapeHtml(hwMoney(t.value, false))} across ${t.valued.toLocaleString()} Gameye-valued item${t.valued === 1 ? "" : "s"}`];
-  if (t.manualItems) {
-    parts.push(`${t.manualItems.toLocaleString()} valued by hand at ${escapeHtml(hwMoney(t.manualValue, false))}, not counted`);
+  if (!t) return "";
+  const parts = [];
+  if (t.items) {
+    parts.push(`${escapeHtml(hwMoney(t.value, false))} across ${t.valued.toLocaleString()} Gameye-valued item${t.valued === 1 ? "" : "s"}`);
+    if (t.manualItems) {
+      parts.push(`${t.manualItems.toLocaleString()} valued by hand at ${escapeHtml(hwMoney(t.manualValue, false))}, not counted`);
+    }
+  }
+  if (t.pc && t.pc.parts) {
+    parts.push(`PC parts ≈${escapeHtml(hwMoney(t.pc.manualValue, false))} by hand, not counted`);
   }
   return parts.join(" · ");
 }
 
-// The Hardware tab: totals, the kind filter, and the items grouped by platform.
-function hardwarePageHtml({ items, totals, kind = "", admin = false, failed = false }) {
+// The Hardware tab: totals, the kind filter, the items grouped by platform, then the PCs.
+function hardwarePageHtml({ items, builds = [], totals, kind = "", admin = false, failed = false }) {
+  builds = builds || [];
   const addBtn = admin ? buttonHtml("Add hardware", { id: "hwAdd" }) : "";
   const head = (sum) => `<div class="hw-head">
       <div><h2 class="hw-title">${icon("i-pad", 20)} Hardware</h2>${sum ? `<p class="hw-sum">${sum}</p>` : ""}</div>
-      <div class="hw-acts">${items && items.length ? `<div class="ce-seg hw-kinds" role="group" aria-label="Show">${
-        [["", "All"], ["console", "Consoles"], ["accessory", "Accessories"]].map(([k, l]) =>
+      <div class="hw-acts">${items && (items.length || builds.length) ? `<div class="ce-seg hw-kinds" role="group" aria-label="Show">${
+        [["", "All"], ["console", "Consoles"], ["accessory", "Accessories"], ["pc", "PC"]].map(([k, l]) =>
           `<button type="button" class="ce-opt${kind === k ? " on" : ""}" data-hw-kind="${k}" aria-pressed="${kind === k}">${l}</button>`).join("")
       }</div>` : ""}${addBtn}</div></div>`;
   if (failed) return head("") + emptyState("Couldn't load the hardware", "Try again in a minute.");
   if (!items) return head("") + `<div class="hw-grid grid">${'<div class="card hw-card"><div class="card-cover ph skel"></div></div>'.repeat(6)}</div>`;
-  if (!items.length) {
+  if (!items.length && !builds.length) {
     return head("") + emptyState("No hardware yet", admin
       ? "Add a console or accessory. Pick it from Gameye to have it valued, or add it by hand."
       : "No consoles or accessories are tracked yet.",
-    admin ? "Add hardware" : undefined, { actionId: "hwAddEmpty" });
+    admin ? "Add hardware" : undefined, { actionId: "hwAddEmpty" }) + (admin ? hardwarePcHtml({ items, builds, admin }) : "");
   }
-  const shown = kind ? items.filter((i) => i.kind === kind) : items;
+  const kit = items.filter((i) => i.kind !== "part");
+  const shown = kind === "pc" ? [] : kind ? kit.filter((i) => i.kind === kind) : kit;
   const groups = new Map();
   for (const it of shown) {
     const p = it.platform || "Other";
@@ -104,7 +113,8 @@ function hardwarePageHtml({ items, totals, kind = "", admin = false, failed = fa
         <em>${list.length} item${list.length === 1 ? "" : "s"}${sub ? " · " + escapeHtml(hwMoney(sub, false)) : ""}</em></h3>
       <div class="hw-grid grid">${list.map(hardwareCardHtml).join("")}</div></section>`;
   }).join("");
-  return head(hwSummary(totals)) + (body || emptyState("Nothing here", "No items of that kind yet."));
+  const pc = !kind || kind === "pc" ? hardwarePcHtml({ items, builds, admin }) : "";
+  return head(hwSummary(totals)) + ((body + pc) || emptyState("Nothing here", "No items of that kind yet."));
 }
 
 const hwPriceRows = (prices) => !prices ? "" : [
@@ -229,6 +239,7 @@ function hardwareFormHtml(item, { link = null, platforms = [], isNew = !item } =
 // ---- dialogs ---------------------------------------------------------------------
 // The item in full, for everyone; Edit and Remove for the owner.
 function openHardwareDetail(item) {
+  if (item.kind === "part") { openPartDetail(item); return; }
   const d = hwOpen(item.name, hardwareDetailHtml(item, { admin: IS_ADMIN }), "hw-detail");
   const edit = d.body.querySelector("#hwEdit");
   if (edit) edit.onclick = () => openHardwareEditor(item);
