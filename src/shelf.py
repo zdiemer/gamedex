@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import collections
 import colorsys
+import hashlib
 import io
 import json
 import logging
@@ -37,6 +38,8 @@ import time
 
 import requests
 from PIL import Image, ImageFilter, ImageOps
+
+import spine_templates
 
 from constants import BOT_UA
 from platforms import platform_key, platform_of_match_key
@@ -385,6 +388,19 @@ class Shelf:
         self._ss_demand = threading.BoundedSemaphore(2)
         self._sdir = cache_dir / "screenscraper"
         self._sdir.mkdir(parents=True, exist_ok=True)
+        # What each platform's spine looks like, learned from the real ones (see
+        # spine_templates.py). Its own directory: it is derived from every other one, and
+        # a sweep of the wrap cuts should not take it along.
+        self._tdir = cache_dir / "spine-templates"
+        self._tdir.mkdir(parents=True, exist_ok=True)
+        self._tmeta: dict[str, dict] = {}
+        for f in self._tdir.glob("*.json"):
+            try:
+                m = json.loads(f.read_text())
+                self._tmeta[m["p"]] = m
+            except Exception:
+                pass
+        self._tbusy = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
         self._invalidate_stale_cache()
@@ -607,6 +623,13 @@ class Shelf:
                                   "x1": up.get("x1"), "x2": up.get("x2"),
                                   "d": up.get("case", {}).get("d")},
             })
+        # Teach the shelf what each platform's printed spine looks like, from the boxes
+        # whose spine is a real scan. In the background, and only where it's stale.
+        real: dict[str, list[str]] = collections.defaultdict(list)
+        for r in out:
+            if r["spineReal"] and r["p"]:
+                real[r["p"]].append(r["k"])
+        self._learn_spines(real)
         # Sort titles the way a person alphabetises a shelf: ignore a leading article.
         def alpha(t):
             t = (t or "").lower()
@@ -616,6 +639,92 @@ class Shelf:
             return t
         out.sort(key=lambda r: (r["p"] or "", alpha(r["t"])))
         return out
+
+    # ---------- what a platform's printed spine looks like ----------
+
+    @staticmethod
+    def _tname(platform: str) -> str:
+        # Platform names carry "|" and "/" ("Xbox Series X|S"); name the files by a hash.
+        return hashlib.sha1(platform.encode()).hexdigest()[:16]
+
+    def _real_spine_file(self, key: str) -> pathlib.Path | None:
+        """The real spine scan of one box if it is already on the volume, in face()'s
+        order. Never fetches: learning a template must not spend ScreenScraper's quota."""
+        safe = key.replace("/", "_")
+        up = self._uploads.get(key)
+        for path in ((self._udir / f"{safe}.spine.jpg") if up and up.get("kind") == "wrap" else None,
+                     (self._sdir / f"{safe}.spine.jpg") if key in self._ss else None,
+                     (self._dir / f"{safe}.spine.jpg") if key in self._wraps else None):
+            if path is not None and path.exists():
+                return path
+        return None
+
+    def _stale(self, platform: str, count: int) -> bool:
+        m = self._tmeta.get(platform)
+        if not m or m.get("v") != spine_templates.VERSION:
+            return True
+        # Relearn once a platform has gained a quarter more real spines than it was taught.
+        return count >= max(m.get("seen", 0) * 1.25, m.get("seen", 0) + 5)
+
+    def _learn_spines(self, real: dict[str, list[str]]) -> None:
+        todo = {p: ks for p, ks in real.items()
+                if len(ks) >= spine_templates.MIN_SCANS and self._stale(p, len(ks))}
+        if not todo or not self._tbusy.acquire(blocking=False):
+            return
+
+        def run():
+            try:
+                for p, keys in sorted(todo.items()):
+                    files = [f for f in map(self._real_spine_file, keys) if f][:spine_templates.MAX_SCANS * 2]
+                    ims = []
+                    for f in files:
+                        try:
+                            im = Image.open(f)
+                            im.load()
+                            ims.append(im)
+                        except Exception:
+                            continue
+                    try:
+                        got = spine_templates.learn(ims)
+                    except Exception as e:
+                        log.warning("spine template %s: %s", p, e)
+                        continue
+                    name = self._tname(p)
+                    meta = {"p": p, "v": spine_templates.VERSION, "seen": len(keys)}
+                    if got:
+                        im, learned = got
+                        _save(im, self._tdir / f"{name}.jpg", 90)
+                        meta.update(learned)
+                    else:
+                        meta["none"] = True             # no common printing: don't retry each load
+                    tmp = self._tdir / f"{name}.json.tmp"
+                    tmp.write_text(json.dumps(meta))
+                    tmp.replace(self._tdir / f"{name}.json")
+                    self._tmeta[p] = meta
+                    log.info("shelf: spine template %s from %d scans%s", p, len(ims),
+                             "" if got else " (no common printing)")
+            finally:
+                self._tbusy.release()
+
+        threading.Thread(target=run, name="shelf-spines", daemon=True).start()
+
+    def spine_templates(self) -> dict[str, dict]:
+        """Every learned template, for the shelf payload: where its printed bands end and
+        what its body is. `v` changes whenever it is relearned, for the image's URL."""
+        out = {}
+        for p, m in self._tmeta.items():
+            if m.get("none") or "top" not in m:
+                continue
+            out[p] = {"v": f'{m["v"]}.{m.get("n", 0)}.{m.get("seen", 0)}',
+                      **{k: m[k] for k in ("top", "bottom", "body", "base", "ink")}}
+        return out
+
+    def spine_template(self, platform: str) -> bytes | None:
+        m = self._tmeta.get(platform)
+        if not m or m.get("none"):
+            return None
+        f = self._tdir / f"{self._tname(platform)}.jpg"
+        return f.read_bytes() if f.exists() else None
 
     # ---------- the faces ----------
 

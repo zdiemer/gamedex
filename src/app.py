@@ -1183,7 +1183,19 @@ def api_shelf():
     snap = store.snapshot()
     enr = enricher.get_all_light() if enricher else {}
     rows = SHELF.rows(snap["data"]["games"]["rows"], enr)
-    return {"games": rows, "wraps": sum(1 for r in rows if r["src"] == "wrap")}
+    return {"games": rows, "wraps": sum(1 for r in rows if r["src"] == "wrap"),
+            "spines": SHELF.spine_templates()}
+
+
+@app.get("/api/shelf/spine")
+def api_shelf_spine(p: str, v: str = ""):
+    """One platform's printed spine, learned from the real ones on the shelf (see
+    spine_templates.py). `v` is only there to bust the cache when it is relearned."""
+    img = SHELF.spine_template(p)
+    if img is None:
+        raise HTTPException(status_code=404, detail="no template")
+    return Response(content=img, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.get("/api/shelf/face")

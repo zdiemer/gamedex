@@ -4,7 +4,21 @@
 
 // The inner markup for a standard spine — shared by the flat shelf spine and the 3D
 // case's left wall, so a pulled game's spine matches the one it came from.
+//
+// Where the server has learned the platform's printed spine from the real ones on the
+// shelf, that IS the spine: its printed top and bottom exactly as scanned, the body
+// between them painted over (the platform's own colour, or its typical colour tinted by
+// this game's hue where every box differs) and this game's title set on it, small, the
+// way a spine is printed. Otherwise the hand-drawn design below.
 function stdSpineHtml(g) {
+  const t = shelfState.spines?.[g.p];
+  if (t) {
+    const body = t.body || `color-mix(in srgb, ${t.base} 62%, ${g.hue || t.base})`;
+    const track = Math.max(0.2, 1 - t.top - t.bottom) * 0.9;
+    return `<span class="sp-tpl" style="background-image:url('${spineTplUrl(g.p, t.v)}')">` +
+      `<span class="sp-body" style="top:${(t.top * 100).toFixed(1)}%;bottom:${(t.bottom * 100).toFixed(1)}%;background:${body};color:${t.ink}">` +
+      `<span class="sp-name" style="font-size:${shTitlePx(g.t, g.case.h, track, 8.5)}px">${escapeHtml(g.t)}</span></span></span>`;
+  }
   const s = spineStyle(g.p);
   const stripe = s.stripe ? `<i class="sp-stripe" style="background:${s.stripe}"></i>` : "";
   return stripe +
