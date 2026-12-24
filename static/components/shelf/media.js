@@ -3,19 +3,33 @@
 // UI components for media.js. Feature state and orchestration remain in that module.
 
 function objHtml(m, src, kase) {
-  const kind = m.kind === "umd" ? "umd" : m.kind === "disc" ? "disc" : "cart";
+  // A game card is its own kind: folded into "cart" it wore a cartridge's 13px of edge, so a 3.8mm
+  // DS card came out of its box as thick as a Game Boy Advance cartridge.
+  const kind = m.kind === "umd" ? "umd" : m.kind === "disc" ? "disc" : m.kind === "card" ? "card" : "cart";
   const seat = mediaSizing(m, kase).seat;
   const cdepth = objDepth(m, seat);
   // One count for both places the object is drawn, taken from whichever is thicker there — the
   // panel keeps OBJ_DEPTH (it is tuned, and it is the view that looks right), the case gets the
   // real millimetres.
-  const n = objSlices(Math.max(OBJ_DEPTH[kind], cdepth));
+  const n = objSlices(Math.max(OBJ_DEPTH[kind], cdepth), kind === "cart" || kind === "card");
   const slices = Array.from({ length: n }, (_, i) =>
     `<i class="md-slice" style="--i:${i + 1}"></i>`).join("");
+  // The SIDES of a cartridge or card are four real walls standing at right angles to it. The
+  // slices alone are planes parallel to the face, so edge-on — exactly where you look for an
+  // object's thickness — every one of them is seen side-on and the object vanished. The walls
+  // run round the scan's own rectangle (the scans are cut to the object; media.js measures the
+  // aspect once it loads) and the slices only have to fill out the corners and notches.
+  const hull = kind === "cart" || kind === "card"
+    ? `<span class="md-hull"><b class="md-wall w-t"></b><b class="md-wall w-b"></b><b class="md-wall w-l"></b><b class="md-wall w-r"></b></span>`
+    : "";
   // The scan is an <img>, not a background: it decides the object's size (object-fit: contain),
   // and the slices' masks are contain-fitted to the same box, so every layer lines up exactly.
-  return `<div class="md-obj ${kind}" style="--scan:url('${escapeHtml(src)}');--depth:${OBJ_DEPTH[kind]}px;--cdepth:${cdepth.toFixed(2)}px;--n:${n};--base:${OBJ_BASE}px;--seat:${seat.toFixed(3)}">
-    <i class="md-plate"></i>${slices}
+  // --pdepth is the panel's tuned thickness; inside a case CSS swaps in the real one, --cdepth.
+  // (It used to be --depth itself, set inline, which no stylesheet rule can override — so the
+  // case's "real thickness" rule never applied and every medium wore the panel's depth.)
+  // `gcard`, not `card`: .card is the site's poster card, and it framed the game card in a border.
+  return `<div class="md-obj ${kind === "card" ? "gcard" : kind}" style="--scan:url('${escapeHtml(src)}');--pdepth:${OBJ_DEPTH[kind]}px;--cdepth:${cdepth.toFixed(2)}px;--n:${n};--base:${OBJ_BASE}px;--seat:${seat.toFixed(3)}">
+    <i class="md-plate"></i>${slices}${hull}
     <img class="md-face" src="${escapeHtml(src)}" alt="" draggable="false">
   </div>`;
 }

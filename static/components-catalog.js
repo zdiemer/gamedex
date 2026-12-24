@@ -4201,7 +4201,7 @@ const COMPONENT_SOURCES = [
     "name": "discHtml",
     "symbol": "discHtml",
     "file": "components/shelf/media.js",
-    "line": 26,
+    "line": 40,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4211,7 +4211,7 @@ const COMPONENT_SOURCES = [
     "name": "mediaModelHtml",
     "symbol": "mediaModelHtml",
     "file": "components/shelf/media.js",
-    "line": 43,
+    "line": 57,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4221,7 +4221,7 @@ const COMPONENT_SOURCES = [
     "name": "mediaPanelHtml",
     "symbol": "mediaPanelHtml",
     "file": "components/shelf/media.js",
-    "line": 53,
+    "line": 67,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4231,7 +4231,7 @@ const COMPONENT_SOURCES = [
     "name": "openManual",
     "symbol": "openManual",
     "file": "components/shelf/media.js",
-    "line": 90,
+    "line": 104,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4607,7 +4607,7 @@ const COMPONENT_SOURCES = [
     "name": "shelfCase",
     "symbol": "shelfCase",
     "file": "components/shelf/shelf.js",
-    "line": 288,
+    "line": 290,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4617,7 +4617,7 @@ const COMPONENT_SOURCES = [
     "name": "shBuild",
     "symbol": "shBuild",
     "file": "components/shelf/shelf.js",
-    "line": 299,
+    "line": 301,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4627,7 +4627,7 @@ const COMPONENT_SOURCES = [
     "name": "openCoverEditor",
     "symbol": "openCoverEditor",
     "file": "components/shelf/shelf.js",
-    "line": 531,
+    "line": 538,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },

@@ -4043,6 +4043,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Horizontal padding + a centred max-width, like every other tab. Without it the
    whole view sat flush against the browser edge. */
 .shelfview { padding: 10px 26px 44px; max-width: 1500px; margin: 0 auto; width: 100%;
+  /* Fine grain, for cardboard and moulded plastic: dark speckle only (alpha-only noise), so it
+     needs no blend mode and costs one cached tile however many surfaces wear it. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.55 0.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   flex: 1; overflow-y: auto;
   /* The bookcase. Walnut in the dark, white laminate in the light. --bc-top-* is the top
      of each shelf seen from a little above (dark at the back where the boxes stand, light
@@ -4053,14 +4056,15 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   --bc-edge-hi:#5f4331; --bc-edge-lo:#3b281c; --bc-under:#120c08;
   --bc-shade:rgba(0,0,0,.62); --bc-gap:rgba(0,0,0,.5);
   --bc-tag:#eee6d1; --bc-tag-ink:#2b241b; --bc-tag-line:rgba(0,0,0,.35);
-  --bc-outline:rgba(0,0,0,.5); }
+  --bc-outline:rgba(0,0,0,.5); --bc-track:rgba(255,255,255,.10); --bc-thumb:rgba(255,255,255,.50); }
 :root[data-theme="light"] .shelfview {
   --bc-back:#e4e1db; --bc-grain:rgba(0,0,0,0); --bc-edge-grain:rgba(0,0,0,0);
   --bc-frame:#ece8e1; --bc-frame-edge:#ffffff; --bc-outline:rgba(60,45,30,.16);
   --bc-top-back:#c4beb4; --bc-top-front:#f8f6f2;
   --bc-edge-hi:#fbfaf7; --bc-edge-lo:#e2ded6; --bc-under:#b9b3a8;
   --bc-shade:rgba(70,55,40,.30); --bc-gap:rgba(40,30,20,.22);
-  --bc-tag:#ffffff; --bc-tag-ink:#2b2b30; --bc-tag-line:rgba(0,0,0,.22); }
+  --bc-tag:#ffffff; --bc-tag-ink:#2b2b30; --bc-tag-line:rgba(0,0,0,.22);
+  --bc-track:rgba(0,0,0,.08); --bc-thumb:rgba(0,0,0,.38); }
 .sh-head { display:flex; align-items:flex-end; justify-content:space-between;
   gap:16px 28px; flex-wrap:wrap; margin-bottom:22px;
   padding-bottom:20px; border-bottom:1px solid var(--border); }
@@ -4171,6 +4175,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     linear-gradient(90deg, rgba(0,0,0,.45) 0, rgba(0,0,0,.08) 11%, rgba(255,255,255,.17) 24%,
       rgba(255,255,255,.03) 42%, rgba(0,0,0,0) 70%, rgba(0,0,0,.16) 88%, rgba(0,0,0,.42) 100%),
     linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.26)); }
+/* A cardboard spine is matte: half the plastic's gloss, and the board's grain under it. */
+.sh-spine.mat-card::after {
+  background:
+    var(--grain) 0 0 / 140px,
+    linear-gradient(90deg, rgba(0,0,0,.38) 0, rgba(0,0,0,.06) 12%, rgba(255,255,255,.07) 26%,
+      rgba(0,0,0,0) 60%, rgba(0,0,0,.14) 88%, rgba(0,0,0,.36) 100%),
+    linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.22)); }
 .sh-spine span { writing-mode:vertical-rl; font:700 9px/1 var(--font); letter-spacing:.02em;
   color:rgba(255,255,255,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   max-height:calc(100% - 20px); text-shadow:0 1px 2px rgba(0,0,0,.6); pointer-events:none; }
@@ -4290,9 +4301,59 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   background:linear-gradient(180deg, rgba(0,0,0,.55), rgba(255,255,255,.04)), #1c1c22; }
 
 .sh-case .f-front::after { content:""; position:absolute; inset:0; pointer-events:none;
-  background:linear-gradient(105deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.05) 26%,
-    transparent 46%, transparent 62%, rgba(255,255,255,.10) 92%);
+  background:
+    /* the room's light on the clear sleeve: a narrow glint that travels as the box turns (--gx) */
+    linear-gradient(105deg, transparent calc(var(--gx, 40%) - 14%), rgba(255,255,255,.28) var(--gx, 40%),
+      transparent calc(var(--gx, 40%) + 9%)),
+    linear-gradient(105deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.05) 26%,
+      transparent 46%, transparent 62%, rgba(255,255,255,.10) 92%);
   opacity:var(--sheen, .3); }
+
+/* ---- what the box is made of (CASE_MAT in shelf.js) -------------------------------------
+   KEEPCASE: moulded plastic a little bigger than the printed insert, so a rim of the case's own
+   colour shows round the cover, with rounded corners; and its edges are that plastic too. */
+.sh-case[data-mat="keep"] .f-front, .sh-case[data-mat="keep"] .f-back { border-radius:5px; }
+.sh-case[data-mat="keep"] .f-front::before, .sh-case[data-mat="keep"] .f-back::before {
+  inset:0; border-radius:5px;
+  box-shadow: inset 0 0 0 2px var(--plastic), inset 0 0 0 3px rgba(0,0,0,.28),
+    inset 0 0 0 4px rgba(255,255,255,.07), inset 0 0 0 2.5px rgba(255,255,255,.10); }
+.sh-case[data-mat="keep"] .f-right {
+  background: var(--grain) 0 0 / 140px, linear-gradient(90deg, rgba(255,255,255,.14), rgba(0,0,0,.42)), var(--plastic); }
+.sh-case[data-mat="keep"] .f-top {
+  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(255,255,255,.22), rgba(0,0,0,.30)), var(--plastic); }
+.sh-case[data-mat="keep"] .f-bottom {
+  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(0,0,0,.55), rgba(255,255,255,.04)), var(--plastic); }
+.sh-case[data-mat="keep"] .sh-edge {
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(0,0,0,.40)), var(--plastic); }
+
+/* CARDBOARD: printed and matte. No sleeve, so only a faint varnish sheen; a paper grain over the
+   print; corners worn a shade lighter. Its edges are the same printed board, in the box's colour. */
+.sh-case[data-mat="card"] .f-front::after { opacity:calc(var(--sheen, .3) * .35); }
+.sh-case[data-mat="card"] .f-front::before, .sh-case[data-mat="card"] .f-back::before {
+  inset:0; border-radius:1px; opacity:.5;                 /* print on board is nearly smooth */
+  background: var(--grain) 0 0 / 140px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 7px rgba(0,0,0,.30); }
+.sh-case[data-mat="card"] .f-right {
+  background: var(--grain) 0 0 / 140px, linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.40)),
+    color-mix(in srgb, var(--hue) 70%, #101010); }
+.sh-case[data-mat="card"] .f-top {
+  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(255,255,255,.18), rgba(0,0,0,.25)),
+    color-mix(in srgb, var(--hue) 70%, #101010); }
+.sh-case[data-mat="card"] .f-bottom {
+  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.1)),
+    color-mix(in srgb, var(--hue) 70%, #101010); }
+
+/* JEWEL CASE: clear, square-cornered, the light caught hard on its lid; the edges are clear
+   plastic over the tray, ridged along the top and bottom where your fingers grip it. */
+.sh-case[data-mat="jewel"] .f-front::after { opacity:calc(var(--sheen, .3) * 1.5); }
+.sh-case[data-mat="jewel"] .f-front::before {
+  inset:0; border-radius:1px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.38), inset 0 0 0 2px rgba(0,0,0,.25); }
+.sh-case[data-mat="jewel"] .f-right {
+  background: linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,.05) 40%, rgba(0,0,0,.35)), #59606a; }
+.sh-case[data-mat="jewel"] .f-top, .sh-case[data-mat="jewel"] .f-bottom {
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(255,255,255,.28), rgba(0,0,0,.30)), #5d646e; }
 /* the blur belongs to the FAKE back, not to backs — never blur a real scan */
 .sh-case .f-back:not(.wrapped) img { filter:blur(9px) saturate(.5) brightness(.4); transform:scale(1.15); }
 .sh-blurb { position:absolute; inset:0; padding:14px 12px; display:flex; flex-direction:column;
@@ -4377,6 +4438,28 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .sh-row::-webkit-scrollbar { display:none; }
   .sh-spine { scroll-snap-align:center; }
   .sh-plank { margin:0; }
+
+  /* More shelf past the edge of the glass (shRowHints): a fade over the boxes at that end, with a
+     chevron on it, and a bar under the shelf showing where along it you are. */
+  .sh-board.scrolls::before, .sh-board.scrolls::after {
+    position:absolute; top:22px; bottom:30px; width:34px; z-index:3; pointer-events:none;
+    display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .25s ease;
+    font:800 17px/1 var(--font); color:var(--bc-tag-ink); padding-bottom:2px; box-sizing:border-box; }
+  /* the chevron sits on a small round tag, the same card as the run labels under the boxes */
+  .sh-board.scrolls::before { content:"‹"; left:0;
+    background:radial-gradient(circle at 15px 50%, var(--bc-tag) 0 10px, var(--bc-tag-line) 10.5px, transparent 11.5px),
+      linear-gradient(90deg, var(--bc-back) 18%, transparent); padding-right:4px; }
+  .sh-board.scrolls::after { content:"›"; right:0;
+    background:radial-gradient(circle at 19px 50%, var(--bc-tag) 0 10px, var(--bc-tag-line) 10.5px, transparent 11.5px),
+      linear-gradient(270deg, var(--bc-back) 18%, transparent); padding-left:4px; }
+  .sh-board.more-l::before, .sh-board.more-r::after { opacity:1; }
+  .sh-board.scrolls .sh-track { display:block; }
+}
+.sh-track { display:none; position:relative; height:3px; width:42%; margin:7px auto 2px;
+  border-radius:2px; background:var(--bc-track); }
+.sh-track i { position:absolute; top:0; bottom:0; border-radius:2px; background:var(--bc-thumb);
+  left:calc(var(--tx, 0) * 100%); width:calc(var(--tw, 1) * 100%); }
+@media (max-width: 860px) {
 
   /* The detail card was hidden on mobile — which took the menu and Full Details with
      it, and left the pulled box with nothing to act on. Show it as a bottom sheet.
@@ -5024,6 +5107,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
    still does its job wherever the object IS seen at an angle — inside the case, which is itself
    turned about 24deg (see .sh-case). */
 .md-obj {
+  --depth: var(--pdepth);
   position: relative; width: 100%; height: 100%;
   transform-style: preserve-3d;
   transform: none;
@@ -5067,8 +5151,27 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   background: var(--plate, #24262b);
   transform: translateZ(calc(var(--depth) / -2));
 }
+/* THE SIDE WALLS (cartridges and cards, see objHtml). The hull is the scan's rectangle, contain-
+   fitted into the square element exactly as the <img> is; each wall hinges off one of its edges
+   and stands --depth deep, from the back plate to the face. Stepped in a little at the corners,
+   which are rounded on every one of these and a square wall would poke out past. NOT a child of
+   `.md-obj > i`: that rule masks, and a mask flattens a 3D subtree into one plane. */
+.md-hull { position: absolute; inset: 0; margin: auto; pointer-events: none; visibility: hidden;
+  width: calc(100% * min(1, var(--ar, 1))); height: calc(100% * min(1, 1 / var(--ar, 1)));
+  transform-style: preserve-3d; }
+.md-obj.sized .md-hull { visibility: inherit; }
+.md-wall { position: absolute; display: block;
+  background: linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28)), var(--edge, #34363c); }
+.md-wall.w-t, .md-wall.w-b { left: 4%; right: 4%; height: var(--depth); }
+.md-wall.w-l, .md-wall.w-r { top: 4%; bottom: 4%; width: var(--depth); }
+.md-wall.w-t { top: 0; transform-origin: top; transform: translateZ(calc(var(--depth) / -2)) rotateX(90deg); }
+.md-wall.w-b { bottom: 0; transform-origin: bottom; transform: translateZ(calc(var(--depth) / 2)) rotateX(90deg);
+  filter: brightness(.7); }                                     /* the underside, out of the light */
+.md-wall.w-l { left: 0; transform-origin: left; transform: translateZ(calc(var(--depth) / 2)) rotateY(90deg); }
+.md-wall.w-r { right: 0; transform-origin: right; transform: translateZ(calc(var(--depth) / -2)) rotateY(90deg);
+  filter: brightness(.85); }
 .md-obj.disc, .md-obj.umd { --edge: #c3c8d0; --plate: #b6bcc6; }
-.md-obj.card { --edge: #2b2d33; }
+.md-obj.gcard { --edge: #2b2d33; }
 /* A disc turns, but it does NOT lie down. It used to be laid back 56deg, which is how a disc sits
    in an open case — and it is also the thing that made every optical game read as tilted next to a
    box drawn square. Face on it stays parallel with its box, and the turn survives: a disc spinning

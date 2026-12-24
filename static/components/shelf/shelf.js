@@ -119,10 +119,10 @@ function shSpineHtml(g, i) {
     // spine images up front is what made the shelf crawl on low-spec machines. It's stashed
     // in data-bg and applied by shObserveFit only as the spine nears the viewport.
     const bg = `${g.hue} center/100% 100% no-repeat url(${faceUrl(g.k, "spine", g.uv)})`;
-    return `<button class="sh-spine real${done}" data-i="${i}" ${t} data-bg="${escapeHtml(bg)}" style="${dims};background:${g.hue}">${badge}</button>`;
+    return `<button class="sh-spine real${done}${shMat(g.p) === "card" ? " mat-card" : ""}" data-i="${i}" ${t} data-bg="${escapeHtml(bg)}" style="${dims};background:${g.hue}">${badge}</button>`;
   }
   const s = spineStyle(g.p);
-  return `<button class="sh-spine std${done}" data-i="${i}" ${t} style="${dims};background:${s.base}">${badge}${stdSpineHtml(g)}</button>`;
+  return `<button class="sh-spine std${done}${shMat(g.p) === "card" ? " mat-card" : ""}" data-i="${i}" ${t} style="${dims};background:${s.base}">${badge}${stdSpineHtml(g)}</button>`;
 }
 
 /* What a platform's run is called under the boxes when its full name won't fit: a short
@@ -275,6 +275,7 @@ function paintShelfRows() {
         }).join("")}
       </div>
       <div class="sh-plank"></div>
+      <div class="sh-track" aria-hidden="true"><i></i></div>
     </div>`;
   }).join("");
 
@@ -283,6 +284,7 @@ function paintShelfRows() {
     if (b) shelfOpen(+b.dataset.i);
   };
   shObserveFit(rows);
+  shRowHints(rows);
 }
 
 function shelfCase() {
@@ -304,6 +306,11 @@ function shBuild(i) {
   el.style.setProperty("--h", shH + "px");
   el.style.setProperty("--d", shPx(g.case.d) + "px");
   el.style.width = shW + "px"; el.style.height = shH + "px";
+  // What it's made of (see CASE_MAT): the plastic, the cardboard, or the jewel case, and the
+  // colour its edges are — the keepcase's plastic, or a cardboard box's own printed colour.
+  el.dataset.mat = shMat(g.p);
+  el.style.setProperty("--plastic", shPlastic(g.p));
+  el.style.setProperty("--hue", g.hue || "#6E6E78");
   el.setAttribute("aria-label", `${g.t} · drag to turn`);
 
   // An IGDB image id when we have one, otherwise a whole URL from whichever source did
