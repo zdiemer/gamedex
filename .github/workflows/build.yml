@@ -96,6 +96,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/shelf_spines.py
+      - name: Shelf media tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/shelf_media.py
       - name: Game link preview tests
         run: >-
           docker run --rm --entrypoint python

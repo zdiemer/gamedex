@@ -141,6 +141,17 @@ SS_VERSION = "2"
 # by its own pass, and re-doing it must not throw away a box that cost quota to build.
 MEDIA_VERSION = "1"
 
+# Their cut-outs are not quite cut out: a third of them have a haze of near-zero alpha (1-12
+# of 255) across what should be empty canvas. Invisible on its own — but the browser stacks a
+# dozen or more masked layers to give a medium its thickness, the haze compounds through
+# every one of them, and a disc came out of its case sitting in a grey square. It also kept
+# the trim from finding the object, so a cartridge's side walls stood out past its edges.
+# Anything at or below this is canvas, not object.
+MEDIA_ALPHA_FLOOR = 12
+# The stored media were cut before that; this cleans them where they lie, once (Shelf.
+# clean_media), rather than re-fetching a thousand images against the daily quota.
+MEDIA_CLEAN_VERSION = "1"
+
 # How long a request for a MEDIUM will wait for one of the two fetch permits before
 # giving up (see Shelf.media). Long enough to outlast a crawl's turn, short enough that
 # a request thread is never really parked.
@@ -288,6 +299,23 @@ def _placeholder(im: Image.Image) -> bool:
     small = im.convert("RGB").resize((32, 32), Image.NEAREST)
     green = sum(1 for r, g, b in small.getdata() if g > 200 and r < 60 and b < 60)
     return green > 32 * 32 * 0.30
+
+
+def _clean_cutout(im: Image.Image) -> Image.Image:
+    """Floor a cut-out's stray near-transparent alpha to nothing (MEDIA_ALPHA_FLOOR), then
+    trim to the object. A soft edge keeps its gradient above the floor."""
+    a = im.getchannel("A").point(lambda v: 0 if v <= MEDIA_ALPHA_FLOOR else v)
+    im = im.copy()
+    im.putalpha(a)
+    box = a.getbbox()
+    return im.crop(box) if box else im
+
+
+def _hazy(im: Image.Image) -> bool:
+    """Whether a stored cut-out still carries the haze _clean_cutout removes."""
+    if im.mode != "RGBA":
+        return False
+    return any(im.getchannel("A").histogram()[1:MEDIA_ALPHA_FLOOR + 1])
 
 
 def _save_cutout(im: Image.Image, path: pathlib.Path) -> None:
@@ -1114,10 +1142,8 @@ class Shelf:
                         # Trim the transparent margin. The object is what we extrude, and
                         # a canvas with 40px of nothing down one side extrudes that empty
                         # strip too — the medium ends up floating off-centre in its box.
-                        box = im.getchannel("A").getbbox()
-                        if box:
-                            im = im.crop(box)
-                        _save_cutout(im, self._sdir / f"{safe}.media.webp")
+                        # Cleaned of its alpha haze first, or there is no margin to find.
+                        _save_cutout(_clean_cutout(im), self._sdir / f"{safe}.media.webp")
                 except _NoArt:
                     pass
                 except Exception as e:
@@ -1128,6 +1154,35 @@ class Shelf:
         finally:
             self._ss_demand.release()
 
+    def clean_media(self) -> int:
+        """Clean the alpha haze out of every stored medium cut before MEDIA_ALPHA_FLOOR,
+        in place and once (stamped `.media-clean`). Local work only — no fetch, no quota —
+        and only the hazy files are rewritten. Each one is swapped in atomically and under
+        that game's media lock, so a request mid-sweep gets the old file or the new one."""
+        stamp = self._sdir / ".media-clean"
+        if not self._sdir.is_dir() or (stamp.exists()
+                                        and stamp.read_text().strip() == MEDIA_CLEAN_VERSION):
+            return 0
+        n = 0
+        keys = {k.replace("/", "_"): k for k in self._ss}   # the lock is on the real key
+        for f in sorted(self._sdir.glob("*.media.webp")):
+            safe = f.name[: -len(".media.webp")]
+            key = keys.get(safe, safe)
+            try:
+                with self._lock(key + "\x00media"):
+                    with Image.open(f) as im:
+                        if not _hazy(im):
+                            continue
+                        im = _clean_cutout(im.convert("RGBA"))
+                    _save_cutout(im, f)
+                    n += 1
+            except Exception as e:
+                log.warning("shelf: cleaning medium %s: %s", f.name, e)
+        stamp.write_text(MEDIA_CLEAN_VERSION)
+        if n:
+            log.info("shelf: cleaned the alpha haze off %d stored media", n)
+        return n
+
     def warm_media(self, delay: float = 0) -> None:
         """Fetch every cartridge and disc we haven't got yet, in the background.
 
@@ -1136,6 +1191,9 @@ class Shelf:
         it was switched on long after the boxes were cached — so folding it in would
         have meant re-fetching thousands of faces we already hold to reach the media
         sitting next to them."""
+        # The stored ones first, on their own thread: local, quick, and wanted whether or not
+        # there is any quota (or a ScreenScraper account) to fetch new ones with.
+        threading.Thread(target=self.clean_media, name="shelf-clean-media", daemon=True).start()
         if not (self._ssc and self._ssc.enabled):
             return
         todo = [k for k, e in self._ss.items()
