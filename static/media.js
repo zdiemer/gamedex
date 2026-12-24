@@ -173,8 +173,24 @@ const objDepth = (m, seat) => ((m.thick || 6) / (m.mm || 100)) * OBJ_BASE * seat
    matters, not count, so the count follows the depth — sub-half-pixel steps read as one solid
    wall. Bounded at both ends: never fewer than 8 (a disc is thin but still wants a rim) and never
    more than 40 (each slice is a masked layer, and this is not where the frame budget should go). */
+/* …and fewer now that a cartridge or card has real side walls (see objHtml): the walls are the
+   solid edge, and the slices only round off the corners and fill the notches the walls' rectangle
+   can't follow. Forty masked planes read as forty thin layers wherever the walls didn't cover
+   them; a dozen are enough to fill a corner. A disc still has no walls and keeps the full count. */
 const OBJ_STEP = 0.45;
-const objSlices = (depth) => Math.max(8, Math.min(40, Math.ceil(depth / OBJ_STEP)));
+const objSlices = (depth, walled) => Math.max(walled ? 4 : 8, Math.min(walled ? 12 : 40, Math.ceil(depth / OBJ_STEP)));
+
+/* The walls follow the scan's own rectangle, so they need its aspect, which only the loaded image
+   knows. One listener for every medium on the page: `load` doesn't bubble, but it can be caught on
+   the way down. Until it fires the hull stays hidden (.md-obj:not(.sized)). */
+document.addEventListener("load", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.classList.contains("md-face")) return;
+  const obj = img.parentElement;
+  if (!obj || !img.naturalWidth || !img.naturalHeight) return;
+  obj.style.setProperty("--ar", (img.naturalWidth / img.naturalHeight).toFixed(4));
+  obj.classList.add("sized");
+}, true);
 
 /* How big a medium is INSIDE a case, as a scale factor of OBJ_BASE.
 

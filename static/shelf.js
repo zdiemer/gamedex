@@ -99,6 +99,25 @@ const SPINE_LOGOS = {
   dreamcast:{ base:"linear-gradient(90deg,#eef1f5,#f7f9fb)", band:"#e35205", bandInk:"#ffffff", ink:"#16181d", label:"DREAMCAST", mark:"font-size:7.5px;" },
   saturn:   { base:"linear-gradient(90deg,#101014,#1a1a20)", band:"#101014", bandInk:"#e8e8ee", ink:"#eef0f6", label:"SEGA SATURN", mark:"font-size:7.5px;letter-spacing:.06em;" },
 };
+/* What a box is MADE of, which is most of what makes it look like one. Three kinds:
+     keep   a moulded plastic keepcase with the cover under a clear sleeve (the default)
+     card   a printed cardboard box: the cartridge eras, which slid out of a sleeve
+     jewel  a clear jewel case, square-cornered with ridged edges
+   And the keepcase's plastic, where it isn't black: the colour you see on its edges and round
+   its rim. Brand facts (a Switch case is red, an Xbox One's green); anything not listed is black. */
+const CASE_MAT = {
+  "NES": "card", "SNES": "card", "Nintendo 64": "card", "Game Boy": "card", "Game Boy Color": "card",
+  "Game Boy Advance": "card", "Atari 2600": "card", "Virtual Boy": "card",
+  "PlayStation": "jewel", "Sega Saturn": "jewel", "Sega Dreamcast": "jewel", "3DO": "jewel",
+};
+const CASE_PLASTIC = {
+  "Nintendo Switch": "#c4141f", "Nintendo Switch 2": "#c4141f",
+  "Xbox 360": "#2c8a2c", "Xbox One": "#1d7a1d", "Xbox Series X|S": "#1d7a1d",
+  "Nintendo Wii": "#e6e9ec", "Nintendo 3DS": "#e6e9ec", "New Nintendo 3DS": "#e6e9ec",
+  "Nintendo Wii U": "#2b86c8", "PlayStation 4": "#1f4fa0", "PlayStation 3": "#6f93bd",
+};
+const shMat = (p) => CASE_MAT[p] || "keep";
+const shPlastic = (p) => CASE_PLASTIC[p] || "#202026";
 // An Evercade box is printed in its line's colour: red for the console carts, purple for
 // arcade, blue for home computer (sampled off the box renders). Which line a game is, and
 // its number, comes from the server (src/evercade.py) as `cart`.
@@ -166,6 +185,50 @@ function shObserveFit(root) {
     }
   }, { rootMargin: "300px" });
   root.querySelectorAll(".sh-spine.std, .sh-spine.real[data-bg]").forEach((el) => shFitObs.observe(el));
+}
+
+/* ON A PHONE A SHELF IS WIDER THAN THE SCREEN, and nothing said so: the boxes just stopped at
+   the edge of the glass, which reads as the end of the shelf. Three cues, all on the board (the
+   row inside it is what scrolls): a fade with a chevron at whichever end has more boxes past it,
+   a position bar under the shelf, and — once per device — the first shelf slides a little way
+   along and back, the way you'd show someone a shelf goes on. */
+const SH_NUDGED = "gamedex.shelfNudged";
+function shRowHint(row) {
+  const board = row.parentElement;
+  if (!board) return;
+  const w = row.scrollWidth, c = row.clientWidth, x = row.scrollLeft;
+  const scrolls = SH_MOBILE() && w > c + 2;
+  board.classList.toggle("scrolls", scrolls);
+  board.classList.toggle("more-l", scrolls && x > 4);
+  board.classList.toggle("more-r", scrolls && x + c < w - 4);
+  if (scrolls) {
+    board.style.setProperty("--tw", (c / w).toFixed(4));
+    board.style.setProperty("--tx", (x / w).toFixed(4));
+  }
+}
+function shRowHints(rows) {
+  rows.querySelectorAll(".sh-row").forEach(shRowHint);
+  if (!rows.dataset.hinted) {
+    rows.dataset.hinted = "1";
+    // `scroll` doesn't bubble, so catch every row's on the way down; one frame per burst.
+    let raf = 0;
+    const pending = new Set();
+    rows.addEventListener("scroll", (e) => {
+      if (!e.target.classList?.contains("sh-row")) return;
+      pending.add(e.target);
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; pending.forEach(shRowHint); pending.clear(); });
+      try { localStorage.setItem(SH_NUDGED, "1"); } catch (_) {}   // they've found it themselves
+    }, { capture: true, passive: true });
+  }
+  if (!SH_MOBILE() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  try { if (localStorage.getItem(SH_NUDGED)) return; localStorage.setItem(SH_NUDGED, "1"); } catch (_) { return; }
+  const row = [...rows.querySelectorAll(".sh-row")].find((r) => r.scrollWidth > r.clientWidth + 2);
+  if (!row) return;
+  setTimeout(() => {
+    if (!row.isConnected || row.scrollLeft) return;
+    row.scrollTo({ left: Math.min(72, row.scrollWidth - row.clientWidth), behavior: "smooth" });
+    setTimeout(() => row.isConnected && row.scrollTo({ left: 0, behavior: "smooth" }), 650);
+  }, 900);
 }
 
 async function loadShelf() {
@@ -452,8 +515,13 @@ function shPaint() {
     `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) ` +
     `rotateX(${(shState.rx * e).toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`;
   const f = shEl.querySelector(".f-front");
-  if (f) f.style.setProperty("--sheen",
-    (0.18 + Math.min(0.45, Math.abs(yaw - SHELF_REST_Y) / 160)).toFixed(3));
+  if (f) {
+    f.style.setProperty("--sheen",
+      (0.18 + Math.min(0.45, Math.abs(yaw - SHELF_REST_Y) / 160)).toFixed(3));
+    // The glint on the clear sleeve slides across the cover as the box turns, the way a light
+    // in the room travels across a real one: at rest it sits two-fifths of the way in.
+    f.style.setProperty("--gx", (40 - (yaw - SHELF_REST_Y) * 0.9).toFixed(1) + "%");
+  }
 }
 
 function shTick() {
