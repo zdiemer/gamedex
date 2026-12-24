@@ -570,6 +570,16 @@ class Shelf:
                 "backReal": bool(
                     up.get("back_is_real") if up else
                     (w or (ss and ("back" in ss.get("faces", {}) or ss.get("texture"))))),
+                # Is the SPINE a real scan, or a strip of colour made up from the front?
+                # A front-only upload and a ScreenScraper box with only its front scanned
+                # get a hue spine, which on a shelf of two thousand is a slab with no title
+                # on it; the browser draws the system's standard spine instead. Mirrors
+                # face()'s order: the upload, then ScreenScraper's own scan or texture,
+                # then the Cover Project wrap's panel.
+                "spineReal": bool(
+                    (up.get("kind") == "wrap") if up else
+                    (src == "ss" and ("spine" in (ss.get("faces") or {}) or ss.get("texture") or w))
+                    or src == "wrap"),
                 # Where the box art came from, for the card's badge. Only meaningful for
                 # the real-art tiers; the fallback front reports itself via coverFrom.
                 "artFrom": "ScreenScraper" if src == "ss" else "",

@@ -66,7 +66,7 @@ async function _renderShelf() {
 // One spine on the flat shelf: a real scanned spine if we have a wrap, otherwise the
 // system's standard spine with the title set automatically.
 function shSpineHtml(g, i) {
-  const real = shHasFaces(g);
+  const real = shSpineReal(g);
   const dims = `width:${shPx(g.case.d)}px;height:${shPx(g.case.h)}px`;
   const t = `title="${escapeHtml(g.t)} · ${escapeHtml(g.p)}${g.done ? " · Beaten" : ""}"`;
   // Beaten-at-a-glance: a check on the top of a finished game's spine. Absolute, so it
@@ -83,6 +83,84 @@ function shSpineHtml(g, i) {
   }
   const s = spineStyle(g.p);
   return `<button class="sh-spine std${done}" data-i="${i}" ${t} style="${dims};background:${s.base}">${badge}${stdSpineHtml(g)}</button>`;
+}
+
+/* What a platform's run is called under the boxes when its full name won't fit: a short
+   name, then the shortest code people use. A platform missing here gets its name without
+   the maker's prefix, then its initials. Keyed by the sheet's names, like SPINE_OF. */
+const SHELF_SHORT = {
+  "Dedicated Console": ["Dedicated", "DED"], "Evercade": ["Evercade", "EVC"],
+  "Famicom Disk System": ["Famicom Disk", "FDS"], "GP2X Wiz": ["GP2X Wiz", "WIZ"],
+  "Game Boy": ["Game Boy", "GB"], "Game Boy Advance": ["GB Advance", "GBA"],
+  "Game Boy Color": ["GB Color", "GBC"], "New Nintendo 3DS": ["New 3DS", "N3DS"],
+  "Nintendo 3DS": ["3DS", "3DS"], "Nintendo 64": ["N64", "N64"], "Nintendo DS": ["DS", "DS"],
+  "Nintendo GameCube": ["GameCube", "GCN"], "Nintendo Switch": ["Switch", "NSW"],
+  "Nintendo Switch 2": ["Switch 2", "NS2"], "Nintendo Wii": ["Wii", "Wii"],
+  "Nintendo Wii U": ["Wii U", "WiiU"], "PlayStation": ["PS1", "PS1"], "PlayStation 2": ["PS2", "PS2"],
+  "PlayStation 3": ["PS3", "PS3"], "PlayStation 4": ["PS4", "PS4"], "PlayStation 5": ["PS5", "PS5"],
+  "PlayStation Portable": ["PSP", "PSP"], "PlayStation Vita": ["Vita", "Vita"],
+  "Xbox 360": ["Xbox 360", "X360"], "Xbox One": ["Xbox One", "XB1"],
+  "Xbox Series X|S": ["Series X|S", "XSX"], "Sega Genesis": ["Genesis", "GEN"],
+  "Sega Dreamcast": ["Dreamcast", "DC"], "Sega Saturn": ["Saturn", "SAT"], "e-Reader": ["e-Reader", "e-R"],
+};
+// The labels to try for a run, longest first.
+function shRunNames(p) {
+  const name = p || "Unknown";
+  const [short, code] = SHELF_SHORT[name] || [
+    name.replace(/^(Nintendo|Sony|Sega|Microsoft|SNK|NEC|Atari)\s+/, ""),
+    name.split(/\s+/).length > 1 ? name.split(/\s+/).map((w) => w[0]).join("").toUpperCase() : name.slice(0, 4),
+  ];
+  return [...new Set([name, short, code])];
+}
+/* How wide a label is, in .sh-seg's type: bold capitals with .1em tracking (9.5px for the
+   name, 9px for the count). Measured on a canvas, not in the page: most boards sit outside the
+   viewport under content-visibility, where there is no layout to measure, and a canvas costs
+   no reflow. A guessed glyph width was what cut "N3DS" off under a two-game run. */
+let shLabelCtx = null;
+function shLabelPx(text, size) {
+  if (!shLabelCtx) {
+    shLabelCtx = document.createElement("canvas").getContext("2d");
+    shLabelCtx._family = getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+  }
+  if (!shLabelCtx) return text.length * size * 0.82;
+  shLabelCtx.font = `700 ${size}px ${shLabelCtx._family}`;
+  // 8% and 2px of slack: the first boards are packed before the webfont has always arrived,
+  // and the canvas then measures the fallback, which ran a pixel narrow and clipped "DED".
+  return (shLabelCtx.measureText(text.toUpperCase()).width + text.length * size * 0.1) * 1.08 + 2;
+}
+/* Which of those fits under a run `width` pixels wide, and whether the count still fits
+   beside it. The label has 7px of padding and a 1px border a side, and 6px before the count. */
+// The narrowest a run may be: wide enough for its shortest name. Two thin 3DS cases are 32px,
+// and no name fits under that, so the label stands out past them like a divider tab.
+const shRunMin = (p) => Math.ceil(shLabelPx(shRunNames(p).at(-1), 9.5) + 17);
+function shRunLabel(p, count, width) {
+  const room = width - 17;
+  const num = shLabelPx(String(count), 9) + 6;
+  const names = shRunNames(p);
+  for (const n of names) if (shLabelPx(n, 9.5) + num <= room) return { text: n, count: true };
+  for (const n of names) if (shLabelPx(n, 9.5) <= room) return { text: n, count: false };
+  return { text: names[names.length - 1], count: false };
+}
+
+/**
+ * @component The in-hand toolbar on the pulled box's card: the box before and after it on the
+ *   shelf, turn it over, and look closer.
+ * @param {void} none - Takes no arguments; the labels are the resting state.
+ * @returns {string} A `.sh-hand` row with `#shPrev`, `#shTurn`, `#shZoom` and `#shNext`.
+ * @requires static/shelf.js binds the buttons (shelfStep, shelfTurn, shelfZoom) after each
+ *   build and keeps their labels, pressed state and disabled ends current (shSyncHand).
+ * @events None of its own; the shelf card binds onclick on each button after it renders.
+ * @cleanup Markup only. The card's innerHTML is replaced with each pulled box, taking the handlers with it.
+ * @escaping Static labels only; nothing from the data is interpolated.
+ * @example el.innerHTML = `<h3>…</h3>${shHandHtml()}`;
+ */
+function shHandHtml() {
+  return `<div class="sh-hand" role="group" aria-label="The box in your hand">
+      <button class="sh-btn sh-step" id="shPrev" title="The box before this one ( [ )" aria-label="Previous box">‹</button>
+      <button class="sh-btn" id="shTurn" aria-pressed="false" title="Turn it over">Turn it over</button>
+      <button class="sh-btn" id="shZoom" aria-pressed="false" title="Look closer (or double-tap the box)">Look closer</button>
+      <button class="sh-btn sh-step" id="shNext" title="The next box along ( ] )" aria-label="Next box">›</button>
+    </div>`;
 }
 
 function paintShelfRows() {
@@ -106,15 +184,25 @@ function paintShelfRows() {
   // let a wide board out-measure the viewport; flexbox then shrinks the runs while the
   // fixed-width spines inside can't shrink, so they spill over and platforms overlap.
   // Widths here mirror the CSS: 2px between spines, 7px between platform runs, 20px pad.
-  const avail = Math.max((rows.clientWidth || 1100) - 20, 320);
+  /* On a phone a board is about three screens wide and slides sideways under your thumb (the
+     row scrolls; see .sh-row in the mobile CSS). Packed to one screen it took 123 boards and
+     32,000px of scrolling to get from A to Z. */
+  const screen = Math.max((rows.clientWidth || 1100) - 20, 320);
+  const avail = SH_MOBILE() ? Math.max(screen * 3, 960) : screen;
+  // A run is never narrower than its shortest label (shRunMin), so a board's width is its
+  // finished runs (`done`, gaps included) plus the run being filled (`run` raw, `min` floor).
   const boards = [];
-  let cur = [], curW = 0, curPlat = null;
+  const minOf = new Map();
+  const runMin = (p) => { if (!minOf.has(p)) minOf.set(p, shRunMin(p)); return minOf.get(p); };
+  let cur = [], done = 0, run = 0, curPlat = null;
   for (const g of games) {
     const w = shPx(g.case.d) + 2;
-    const gap = curPlat !== null && curPlat !== g.p ? 7 : 0;
-    if (cur.length && curW + gap + w > avail) { boards.push(cur); cur = []; curW = 0; curPlat = null; }
-    const gap2 = curPlat !== null && curPlat !== g.p ? 7 : 0;
-    cur.push(g); curW += gap2 + w; curPlat = g.p;
+    const same = curPlat === g.p;
+    const width = same ? done + Math.max(run + w, runMin(g.p))
+      : done + (curPlat === null ? 0 : Math.max(run, runMin(curPlat)) + 7) + Math.max(w, runMin(g.p));
+    if (cur.length && width > avail) { boards.push(cur); cur = []; done = 0; run = 0; curPlat = null; }
+    if (curPlat !== null && curPlat !== g.p) { done += Math.max(run, runMin(curPlat)) + 7; run = 0; }
+    cur.push(g); run += w; curPlat = g.p;
   }
   if (cur.length) boards.push(cur);
 
@@ -132,10 +220,16 @@ function paintShelfRows() {
           const first = !started.has(run.p);
           started.add(run.p);
           const name = escapeHtml(run.p || "Unknown");
-          return `<div class="sh-run">
+          // The longest name that fits under the run: "Game Boy Advance", "GB Advance", "GBA".
+          const raw = run.games.reduce((w, g) => w + shPx(g.case.d) + 2, 0);
+          const min = shRunMin(run.p);
+          const label = shRunLabel(run.p, total[run.p], Math.max(raw, min));
+          const count = first && label.count;
+          return `<div class="sh-run"${raw < min ? ` style="min-width:${min}px"` : ""}>
             <div class="sh-spines">${run.games.map((g) => shSpineHtml(g, idxOf.get(g))).join("")}</div>
-            <div class="sh-seg${first ? " head" : ""}" data-full="${name} · ${total[run.p]}${first ? "" : " · continued"}">
-              <span>${name}</span>${first ? `<em>${total[run.p]}</em>` : ""}
+            <div class="sh-seg${first ? " head" : ""}" data-full="${name} · ${total[run.p]}${first ? "" : " · continued"}"
+              aria-label="${name}, ${total[run.p]} games${first ? "" : ", continued"}">
+              <span aria-hidden="true">${escapeHtml(label.text)}</span>${count ? `<em aria-hidden="true">${total[run.p]}</em>` : ""}
             </div>
           </div>`;
         }).join("")}
@@ -179,7 +273,10 @@ function shBuild(i) {
     shHasFaces(g) ? `
       <div class="sh-face f-front"><img src="${faceUrl(g.k, "front", g.uv)}" alt="" draggable="false"></div>
       <div class="sh-face f-back wrapped"><img src="${faceUrl(g.k, "back", g.uv)}" alt="" draggable="false"></div>
-      <div class="sh-face f-left wrapped"><img src="${faceUrl(g.k, "spine", g.uv)}" alt="" draggable="false"></div>
+      ${shSpineReal(g)
+        ? `<div class="sh-face f-left wrapped"><img src="${faceUrl(g.k, "spine", g.uv)}" alt="" draggable="false"></div>`
+        // A made-up spine (front-only art): the standard one, so it matches the shelf it came off.
+        : `<div class="sh-face f-left std" style="background:${spineStyle(g.p).base}">${stdSpineHtml(g)}</div>`}
       <div class="sh-face f-right"></div><div class="sh-face f-top"></div><div class="sh-face f-bottom"></div>`
     : g.src === "cover" ? `
       <div class="sh-face f-front"><img src="${cover}" alt="" draggable="false"></div>
@@ -310,6 +407,7 @@ function shBuild(i) {
       aria-label="Expand game details"><span></span></button>
     <h3>${escapeHtml(g.t)}</h3>
     <div class="sh-plat">${escapeHtml(g.p)}${g.done ? ' · <span class="sh-done">Beaten</span>' : ""}</div>
+    ${shHandHtml()}
     ${src}
     <dl>
       <dt>Case</dt><dd id="shDims">${g.fitW ?? g.case.w} × ${g.case.h} × ${g.case.d} mm</dd>
@@ -367,6 +465,11 @@ function shBuild(i) {
     if (man) man.onclick = () => openManual(g);
   };
   document.getElementById("shBack").onclick = shelfClose;
+  document.getElementById("shPrev").onclick = () => shelfStep(-1);
+  document.getElementById("shNext").onclick = () => shelfStep(1);
+  document.getElementById("shTurn").onclick = () => shelfTurn();
+  document.getElementById("shZoom").onclick = () => shelfZoom();
+  shSyncHand();
   document.getElementById("shDetails").onclick = () => {
     // The app already has a detail card. Reuse it rather than inventing a second one.
     const row = (DATA.sheets.games.rows || []).find((r) => r._k === g.mk);

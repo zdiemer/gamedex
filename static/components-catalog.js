@@ -4486,12 +4486,100 @@ const COMPONENT_SOURCES = [
     "tab": "shelf"
   },
   {
+    "id": "components-shelf-shelf-js-SHELF_SHORT-11c6bb70e1",
+    "legacyId": "shelf-SHELF_SHORT",
+    "name": "SHELF_SHORT",
+    "symbol": "SHELF_SHORT",
+    "file": "components/shelf/shelf.js",
+    "line": 91,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shRunNames-e4a85964ed",
+    "legacyId": "shelf-shRunNames",
+    "name": "shRunNames",
+    "symbol": "shRunNames",
+    "file": "components/shelf/shelf.js",
+    "line": 107,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shLabelCtx-bee1209086",
+    "legacyId": "shelf-shLabelCtx",
+    "name": "shLabelCtx",
+    "symbol": "shLabelCtx",
+    "file": "components/shelf/shelf.js",
+    "line": 119,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shLabelPx-055cabe909",
+    "legacyId": "shelf-shLabelPx",
+    "name": "shLabelPx",
+    "symbol": "shLabelPx",
+    "file": "components/shelf/shelf.js",
+    "line": 120,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shRunMin-1ddc43f6c0",
+    "legacyId": "shelf-shRunMin",
+    "name": "shRunMin",
+    "symbol": "shRunMin",
+    "file": "components/shelf/shelf.js",
+    "line": 135,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shRunLabel-ef43763313",
+    "legacyId": "shelf-shRunLabel",
+    "name": "shRunLabel",
+    "symbol": "shRunLabel",
+    "file": "components/shelf/shelf.js",
+    "line": 136,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-shelf-js-shHandHtml-128849df7e",
+    "legacyId": "shelf-shHandHtml",
+    "name": "shHandHtml",
+    "symbol": "shHandHtml",
+    "file": "components/shelf/shelf.js",
+    "line": 157,
+    "category": "Shelf & physical media",
+    "tab": "shelf",
+    "contract": {
+      "summary": "The in-hand toolbar on the pulled box's card: the box before and after it on the\n  shelf, turn it over, and look closer.",
+      "params": [
+        "{void} none - Takes no arguments; the labels are the resting state."
+      ],
+      "returns": "{string} A `.sh-hand` row with `#shPrev`, `#shTurn`, `#shZoom` and `#shNext`.",
+      "requires": [
+        "static/shelf.js binds the buttons (shelfStep, shelfTurn, shelfZoom) after each\n  build and keeps their labels, pressed state and disabled ends current (shSyncHand)."
+      ],
+      "events": [
+        "None of its own; the shelf card binds onclick on each button after it renders."
+      ],
+      "cleanup": "Markup only. The card's innerHTML is replaced with each pulled box, taking the handlers with it.",
+      "escaping": "Static labels only; nothing from the data is interpolated.",
+      "examples": [
+        "el.innerHTML = `<h3>\u2026</h3>${shHandHtml()}`;"
+      ]
+    }
+  },
+  {
     "id": "components-shelf-shelf-js-paintShelfRows-e448b8cca8",
     "legacyId": "shelf-paintShelfRows",
     "name": "paintShelfRows",
     "symbol": "paintShelfRows",
     "file": "components/shelf/shelf.js",
-    "line": 88,
+    "line": 166,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4501,7 +4589,7 @@ const COMPONENT_SOURCES = [
     "name": "shelfCase",
     "symbol": "shelfCase",
     "file": "components/shelf/shelf.js",
-    "line": 154,
+    "line": 248,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4511,7 +4599,7 @@ const COMPONENT_SOURCES = [
     "name": "shBuild",
     "symbol": "shBuild",
     "file": "components/shelf/shelf.js",
-    "line": 165,
+    "line": 259,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4521,7 +4609,7 @@ const COMPONENT_SOURCES = [
     "name": "openCoverEditor",
     "symbol": "openCoverEditor",
     "file": "components/shelf/shelf.js",
-    "line": 388,
+    "line": 491,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
