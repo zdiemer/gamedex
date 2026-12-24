@@ -1,0 +1,234 @@
+{
+ "_note": "Trimmed Gameye answers captured 2026-12-24 for tools/tests/hardware.py: deep_search cat=1 'Nintendo 64', cat=2 'Nintendo 64 Controller', items/82487, and three platforms.",
+ "systems": {
+  "records": [
+   {
+    "id": 82488,
+    "category_id": 1,
+    "release_date": 944006400,
+    "platform_id": 176,
+    "country_id": 3,
+    "release_type": 0,
+    "title": "Nintendo 64DD",
+    "overview": null,
+    "image": {
+     "ID": 342503,
+     "Width": 500,
+     "Height": 356,
+     "File": "art_front/3/80deb549-2b72-4158-83e9-41b631b83aac.webp",
+     "BlurHash": "LfEWznx]rsNHyqxZrsNIuiofRjR+",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 185095,
+     "CIB": 360000,
+     "New": 972000,
+     "ManualPrice": 90000,
+     "BoxPrice": 144000,
+     "BoxedPrice": 329095
+    }
+   },
+   {
+    "id": 82489,
+    "category_id": 1,
+    "release_date": null,
+    "platform_id": 176,
+    "country_id": 3,
+    "release_type": 0,
+    "title": "Nintendo 64DD Randnet Starter Kit",
+    "overview": null,
+    "image": {
+     "ID": 336017,
+     "Width": 1500,
+     "Height": 1500,
+     "File": "art_front/3/99166307-47d3-4e06-b2b4-ff7068b34d64.webp",
+     "BlurHash": "L=QJ15j=.Tofozflaeaxg5azadkC",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 182933,
+     "CIB": 301400,
+     "New": 813800,
+     "ManualPrice": 75350,
+     "BoxPrice": 120559,
+     "BoxedPrice": 226050
+    }
+   },
+   {
+    "id": 82487,
+    "category_id": 1,
+    "release_date": 835488000,
+    "platform_id": 3,
+    "country_id": 3,
+    "release_type": 0,
+    "title": "Nintendo 64 System",
+    "overview": null,
+    "image": {
+     "ID": 1029745,
+     "Width": 2706,
+     "Height": 1716,
+     "File": "art_front/3/f046df03-50c3-48c7-8dc0-17a2bd3b89d1.webp",
+     "BlurHash": "LHCZVAyD,UVY*JtRSJVs-:nhxZS4",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 8538,
+     "CIB": 24999,
+     "New": 67500,
+     "ManualPrice": 1346,
+     "BoxPrice": 10000,
+     "BoxedPrice": 18538
+    }
+   },
+   {
+    "id": 82940,
+    "category_id": 1,
+    "release_date": 843696000,
+    "platform_id": 3,
+    "country_id": 1,
+    "release_type": 0,
+    "title": "Nintendo 64 System",
+    "overview": null,
+    "image": {
+     "ID": 1030684,
+     "Width": 1220,
+     "Height": 896,
+     "File": "art_front/3/98295cfb-551e-4de5-90e2-25398c868345.webp",
+     "BlurHash": "LLHKw*7}*xBT4TNF%LNG^P9tMebu",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 7816,
+     "CIB": 24498,
+     "New": 159970,
+     "ManualPrice": 1003,
+     "BoxPrice": 8100,
+     "BoxedPrice": 15916
+    }
+   }
+  ]
+ },
+ "accessories": {
+  "records": [
+   {
+    "id": 82925,
+    "category_id": 2,
+    "release_date": 789609600,
+    "platform_id": 3,
+    "country_id": 1,
+    "release_type": 0,
+    "title": "Nintendo 64 Controller",
+    "overview": null,
+    "image": {
+     "ID": 1029536,
+     "Width": 1000,
+     "Height": 790,
+     "File": "art_front/3/40d7f174-b849-49ed-b328-97ba3466a565.webp",
+     "BlurHash": "LZN,_Dt8?bxuD%ogxuRj~qt6oft7",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 1973,
+     "CIB": 8170,
+     "New": 3650,
+     "ManualPrice": 2000,
+     "BoxPrice": 3577,
+     "BoxedPrice": 5550
+    }
+   },
+   {
+    "id": 90527,
+    "category_id": 2,
+    "release_date": 1635206400,
+    "platform_id": 97,
+    "country_id": 15,
+    "release_type": 0,
+    "title": "Nintendo 64 Controller",
+    "overview": null,
+    "image": {
+     "ID": 338525,
+     "Width": 524,
+     "Height": 524,
+     "File": "art_front/97/35c8cac5-1c7b-447f-8861-fbb1320d1f06.webp",
+     "BlurHash": "LjL{D4eo%1Or$jo#RjWB~BSNO?sA",
+     "Attribution": null
+    },
+    "price": {
+     "Loose": 5447,
+     "CIB": 6065,
+     "New": 9086,
+     "ManualPrice": 0,
+     "BoxPrice": 2426,
+     "BoxedPrice": 6065
+    }
+   },
+   {
+    "id": 185330,
+    "category_id": 2,
+    "release_date": 835488000,
+    "platform_id": 3,
+    "country_id": 3,
+    "release_type": 0,
+    "title": "Nintendo 64 Controller",
+    "overview": "Nintendo 64 Controller (Grey)",
+    "image": {
+     "ID": 1032181,
+     "Width": 584,
+     "Height": 610,
+     "File": "art_front/3/9c418d41-4e5f-4e6d-b979-d563db45b7af.webp",
+     "BlurHash": "LGF~OO^lXC%JEKxVICtQ.AxsoaaK",
+     "Attribution": null
+    },
+    "price": null
+   }
+  ]
+ },
+ "item": {
+  "item_id": 82487,
+  "category_id": 1,
+  "title": "Nintendo 64 System",
+  "platform_id": 3,
+  "country_id": 3,
+  "release_date": 835488000,
+  "release_type": 0,
+  "overview": null,
+  "images": {
+   "0": [
+    {
+     "ID": 1029745,
+     "Width": 2706,
+     "Height": 1716,
+     "File": "art_front/3/f046df03-50c3-48c7-8dc0-17a2bd3b89d1.webp",
+     "BlurHash": "LHCZVAyD,UVY*JtRSJVs-:nhxZS4",
+     "Attribution": null
+    }
+   ]
+  },
+  "price": {
+   "Loose": 8538,
+   "CIB": 24999,
+   "New": 67500,
+   "ManualPrice": 1346,
+   "BoxPrice": 10000,
+   "BoxedPrice": 0,
+   "as_of": "2026-12-23T21:17:41.957009Z"
+  },
+  "error": null
+ },
+ "platforms": {
+  "platforms": [
+   {
+    "id": 3,
+    "name": "Nintendo 64"
+   },
+   {
+    "id": 176,
+    "name": "Nintendo 64DD"
+   },
+   {
+    "id": 97,
+    "name": "Nintendo Switch"
+   }
+  ]
+ }
+}

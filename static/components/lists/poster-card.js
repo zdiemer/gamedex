@@ -30,6 +30,7 @@ const vrBadgeHtml = (row) =>
  * @param {boolean} [options.pending=false] - Show a skeleton when no cover exists.
  * @param {Object} [options.enrichment=ENRICH[row._k]] - Caller-resolved cover record for grouped/fallback data.
  * @param {boolean} [options.eager=false] - Skip lazy loading and asynchronous decoding for picker/randomizer covers.
+ * @param {string} [options.placeholder="i-library"] - Icon id shown when there is no cover and nothing is pending (the Hardware tab uses i-pad).
  * @returns {string} Card inner HTML; does not include an outer card element.
  * @requires ENRICH when enrichment is omitted; coverSrc, coverIsPixelArt, escapeHtml, icon, vrBadgeHtml; .card-* styles.
  * @events Caller owns card clicks, row registration and preview wiring.
@@ -38,12 +39,13 @@ const vrBadgeHtml = (row) =>
  * @example
  * card.innerHTML = posterContentHtml(row, posterSummaryHtml(row), { pending: true });
  */
-function posterContentHtml(row, bodyHtml, { pending = false, enrichment = ENRICH[row._k], eager = false } = {}) {
+function posterContentHtml(row, bodyHtml, { pending = false, enrichment = ENRICH[row._k], eager = false,
+                                            placeholder = "i-library" } = {}) {
   const cs = coverSrc(enrichment, "cover_big");
   const pixel = coverIsPixelArt(enrichment, cs) ? " pixel" : "";
   const cover = cs
     ? `<img class="card-cover${pixel}" ${eager ? "" : 'loading="lazy" decoding="async" '}src="${escapeHtml(cs)}" alt="">`
-    : `<div class="card-cover ph${pending ? " skel" : ""}">${pending ? "" : icon("i-library", 26)}</div>`;
+    : `<div class="card-cover ph${pending ? " skel" : ""}">${pending ? "" : icon(placeholder, 26)}</div>`;
   return `${cover}${vrBadgeHtml(row)}<div class="card-body">${bodyHtml}</div>`;
 }
 

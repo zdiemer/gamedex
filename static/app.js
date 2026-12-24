@@ -15,7 +15,7 @@ let lastGroupedCount = -1;      // so the grouped view repaints once enrichment 
    "events" is the preview board behind it (events.js). The event IDS are not listed here:
    each ev-*.js file pushes its own into this array when it registers, which happens after
    this file parses. Anything that copies this list at parse time gets an incomplete one. */
-const SPECIAL_TABS = ["home", "stats", "pick", "plan", "challenges", "health", "groups", "shelf", "picross", "dexle", "hilo", "daily", "search", "swipe", "spooktober", "event", "events", "components"];
+const SPECIAL_TABS = ["home", "stats", "pick", "plan", "challenges", "health", "groups", "shelf", "hardware", "picross", "dexle", "hilo", "daily", "search", "swipe", "spooktober", "event", "events", "components"];
 function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challenges" | "search" …
   const special = SPECIAL_TABS.includes(mode);
   $("#componentLibrary").hidden = mode !== "components";
@@ -30,6 +30,7 @@ function setSpecialMode(mode) {   // null | "home" | "stats" | "pick" | "challen
   $("#health").hidden = mode !== "health";
   $("#groups").hidden = mode !== "groups";
   $("#shelfview").hidden = mode !== "shelf";
+  $("#hardware").hidden = mode !== "hardware";
   $("#picross").hidden = mode !== "picross";
   $("#dexle").hidden = mode !== "dexle";
   $("#hilo").hidden = mode !== "hilo";
@@ -95,6 +96,7 @@ function _renderAll() {
   if (activeTab === "health") { setSpecialMode("health"); renderHealth(); return; }
   if (activeTab === "groups") { setSpecialMode("groups"); renderGroups(); return; }
   if (activeTab === "shelf") { setSpecialMode("shelf"); renderShelf(); return; }
+  if (activeTab === "hardware") { setSpecialMode("hardware"); renderHardware(); return; }
   if (activeTab === "picross") { setSpecialMode("picross"); renderPicross(); return; }
   if (activeTab === "dexle") { setSpecialMode("dexle"); renderDexle(); return; }
   if (activeTab === "hilo") { setSpecialMode("hilo"); renderHilo(); return; }
@@ -323,7 +325,7 @@ function applyStateFromURL() {
   // "picross" is in here but NOT in the nav — it's reached from Home, the palette, or a
   // direct link, and a link has to actually work.
   tab = ["home", "games", "completed", "onOrder", "groups", "stats", "pick", "plan", "challenges",
-         "health", "shelf", "picross", "dexle", "hilo", "daily", "recs", "swipe", "wishlist", "search",
+         "health", "shelf", "hardware", "picross", "dexle", "hilo", "daily", "recs", "swipe", "wishlist", "search",
          "translations", "spooktober", "events", "components"]
     .concat(EVENT_TABS).includes(tab) ? tab : "home";
   // The Pick tab's three-at-once RNG mode moved to Plan, which rolls per track; an old

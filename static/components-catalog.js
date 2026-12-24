@@ -2638,7 +2638,7 @@ const COMPONENT_SOURCES = [
     "name": "posterContentHtml",
     "symbol": "posterContentHtml",
     "file": "components/lists/poster-card.js",
-    "line": 41,
+    "line": 42,
     "category": "Game tiles & lists",
     "tab": "games",
     "contract": {
@@ -2649,7 +2649,8 @@ const COMPONENT_SOURCES = [
         "{Object} [options={}] - Cover options.",
         "{boolean} [options.pending=false] - Show a skeleton when no cover exists.",
         "{Object} [options.enrichment=ENRICH[row._k]] - Caller-resolved cover record for grouped/fallback data.",
-        "{boolean} [options.eager=false] - Skip lazy loading and asynchronous decoding for picker/randomizer covers."
+        "{boolean} [options.eager=false] - Skip lazy loading and asynchronous decoding for picker/randomizer covers.",
+        "{string} [options.placeholder=\"i-library\"] - Icon id shown when there is no cover and nothing is pending (the Hardware tab uses i-pad)."
       ],
       "returns": "{string} Card inner HTML; does not include an outer card element.",
       "requires": [
@@ -2671,7 +2672,7 @@ const COMPONENT_SOURCES = [
     "name": "posterSummaryHtml",
     "symbol": "posterSummaryHtml",
     "file": "components/lists/poster-card.js",
-    "line": 64,
+    "line": 66,
     "category": "Game tiles & lists",
     "tab": "games",
     "contract": {
@@ -2702,7 +2703,7 @@ const COMPONENT_SOURCES = [
     "name": "posterCardHtml",
     "symbol": "posterCardHtml",
     "file": "components/lists/poster-card.js",
-    "line": 91,
+    "line": 93,
     "category": "Game tiles & lists",
     "tab": "games",
     "contract": {
@@ -2734,7 +2735,7 @@ const COMPONENT_SOURCES = [
     "name": "posterClassName",
     "symbol": "posterClassName",
     "file": "components/lists/poster-card.js",
-    "line": 108,
+    "line": 110,
     "category": "Game tiles & lists",
     "tab": "games",
     "contract": {
@@ -3993,6 +3994,196 @@ const COMPONENT_SOURCES = [
     "tab": "recs"
   },
   {
+    "id": "components-shelf-hardware-js-renderHardware-1c28174ccc",
+    "legacyId": "hardware-renderHardware",
+    "name": "renderHardware",
+    "symbol": "renderHardware",
+    "file": "components/shelf/hardware.js",
+    "line": 8,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwOpen-bf8cf2ce6e",
+    "legacyId": "hardware-hwOpen",
+    "name": "hwOpen",
+    "symbol": "hwOpen",
+    "file": "components/shelf/hardware.js",
+    "line": 18,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-HW_KIND_LABEL-6c66df2c15",
+    "legacyId": "hardware-HW_KIND_LABEL",
+    "name": "HW_KIND_LABEL",
+    "symbol": "HW_KIND_LABEL",
+    "file": "components/shelf/hardware.js",
+    "line": 30,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-HW_COND_LABEL-0e4a247e1c",
+    "legacyId": "hardware-HW_COND_LABEL",
+    "name": "HW_COND_LABEL",
+    "symbol": "HW_COND_LABEL",
+    "file": "components/shelf/hardware.js",
+    "line": 31,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwMoney-3f59bd624b",
+    "legacyId": "hardware-hwMoney",
+    "name": "hwMoney",
+    "symbol": "hwMoney",
+    "file": "components/shelf/hardware.js",
+    "line": 33,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwMonth-2667eeca80",
+    "legacyId": "hardware-hwMonth",
+    "name": "hwMonth",
+    "symbol": "hwMonth",
+    "file": "components/shelf/hardware.js",
+    "line": 36,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwareValueHtml-7064b622f3",
+    "legacyId": "hardware-hardwareValueHtml",
+    "name": "hardwareValueHtml",
+    "symbol": "hardwareValueHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 43,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwSubline-54ba4af177",
+    "legacyId": "hardware-hwSubline",
+    "name": "hwSubline",
+    "symbol": "hwSubline",
+    "file": "components/shelf/hardware.js",
+    "line": 53,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwareCardHtml-d10bb7c82a",
+    "legacyId": "hardware-hardwareCardHtml",
+    "name": "hardwareCardHtml",
+    "symbol": "hardwareCardHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 58,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwSummary-3e4dbaf93a",
+    "legacyId": "hardware-hwSummary",
+    "name": "hwSummary",
+    "symbol": "hwSummary",
+    "file": "components/shelf/hardware.js",
+    "line": 65,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwarePageHtml-2bdd209bac",
+    "legacyId": "hardware-hardwarePageHtml",
+    "name": "hardwarePageHtml",
+    "symbol": "hardwarePageHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 75,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwPriceRows-9db0ff4d62",
+    "legacyId": "hardware-hwPriceRows",
+    "name": "hwPriceRows",
+    "symbol": "hwPriceRows",
+    "file": "components/shelf/hardware.js",
+    "line": 110,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwareDetailHtml-0038f35d22",
+    "legacyId": "hardware-hardwareDetailHtml",
+    "name": "hardwareDetailHtml",
+    "symbol": "hardwareDetailHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 116,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwareCandidatesHtml-bb1c0d0894",
+    "legacyId": "hardware-hardwareCandidatesHtml",
+    "name": "hardwareCandidatesHtml",
+    "symbol": "hardwareCandidatesHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 149,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-gameyeThumb-1a04f78687",
+    "legacyId": "hardware-gameyeThumb",
+    "name": "gameyeThumb",
+    "symbol": "gameyeThumb",
+    "file": "components/shelf/hardware.js",
+    "line": 167,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hardwareFormHtml-ad8351cd3a",
+    "legacyId": "hardware-hardwareFormHtml",
+    "name": "hardwareFormHtml",
+    "symbol": "hardwareFormHtml",
+    "file": "components/shelf/hardware.js",
+    "line": 173,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-openHardwareDetail-8550126db5",
+    "legacyId": "hardware-openHardwareDetail",
+    "name": "openHardwareDetail",
+    "symbol": "openHardwareDetail",
+    "file": "components/shelf/hardware.js",
+    "line": 231,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-hwPlatforms-8f88b07096",
+    "legacyId": "hardware-hwPlatforms",
+    "name": "hwPlatforms",
+    "symbol": "hwPlatforms",
+    "file": "components/shelf/hardware.js",
+    "line": 240,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-hardware-js-openHardwareEditor-d80cc89405",
+    "legacyId": "hardware-openHardwareEditor",
+    "name": "openHardwareEditor",
+    "symbol": "openHardwareEditor",
+    "file": "components/shelf/hardware.js",
+    "line": 248,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
     "id": "components-shelf-media-js-objHtml-b93425fbaa",
     "legacyId": "media-objHtml",
     "name": "objHtml",
@@ -4398,7 +4589,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsReviews",
     "symbol": "renderStatsReviews",
     "file": "components/statistics/stats.js",
-    "line": 597,
+    "line": 624,
     "category": "Charts & statistics",
     "tab": "stats"
   }

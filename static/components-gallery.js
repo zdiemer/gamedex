@@ -145,6 +145,7 @@ const LIVE_SURFACES = [
   ["manual", "Manual reader, disc & cartridge display", "Shelf & physical media", "components/shelf/media.js", "shelf", "#shelfview"],
   ["shelf", "Shelf boards, spines & physical game boxes", "Shelf & physical media", "components/shelf/shelf.js", "shelf", "#shelfview"],
   ["cover-editor", "Cover editor & crop controls", "Admin & editing", "components/shelf/shelf.js", "shelf", "#shelfview"],
+  ["hardware", "Hardware: consoles, accessories & their values", "Shelf & physical media", "components/shelf/hardware.js", "hardware", "#hardware"],
   ["home", "Home hero, shelves & progress cards", "Home & discovery", "components/discovery/home.js", "home", "#home"],
   ["picker", "Game picker, rules & randomizer slots", "Home & discovery", "components/discovery/pick.js", "pick", "#picker"],
   ["plan", "Plan queues, signal chips & the candidate chooser", "Home & discovery", "components/discovery/plan.js", "plan", "#plan"],

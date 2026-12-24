@@ -230,6 +230,30 @@ Endpoints (all admin-only): `POST/DELETE /api/edits`, `GET /api/edits`,
 `tools/tests/edits.py` exercises the retirement rules — run it after touching
 `edits.py`.
 
+## Hardware: consoles and accessories
+
+The **Hardware** tab tracks the collection that isn't games. It is site-only: items
+live in `/data/hardware.sqlite` (`HARDWARE_DB`, `src/hardware.py`) and never touch the
+workbook. Anyone can browse it; only the admin adds, edits or removes items.
+
+- **Linked items** are picked from Gameye's systems (`cat=1`) or accessories (`cat=2`)
+  by search or a pasted encyclopedia link, with each candidate's photo so colour
+  variants can be told apart. Nothing is auto-matched. They are priced like games:
+  the condition's price, falling back to loose, where a loose item with its box or
+  manual adds those parts' own prices, times the quantity.
+- **Custom items** (not on Gameye) carry a value set by hand and the date it was set.
+  They are shown, labelled as manual, but never added to a total. Linking one later
+  replaces the manual value, and unlinking brings it back.
+
+Prices are refreshed after the weekly game scrape has drained, through the same
+Gameye client and its 500/hour limiter, so hardware can't hold up a game's price. The
+daily value snapshot records hardware in its own `hardware` column beside `total`, so
+the game figure stays comparable with every row recorded before hardware existed.
+
+Endpoints: `GET /api/hardware` (public), `GET /api/hardware/gameye?q=&kind=`,
+`POST /api/hardware`, `PUT/DELETE /api/hardware/{id}` (admin). Tests:
+`tools/tests/hardware_tracking.py`.
+
 ## The IGDB catalogue
 
 Enrichment asks IGDB one question per spreadsheet row — *what is **this** game?* With

@@ -320,6 +320,9 @@ class Enricher(EnricherStore, EnricherBackfills):
         # Set by app.py to ManualCovers.warm: pre-renders each manual's front
         # cover for the shelf's box lid before anyone pulls the box.
         self.manual_cover_warm = None
+        # Set by app.py to the Hardware store (#142): the value loop re-prices linked
+        # consoles and accessories after the game scrape, and the snapshot records them.
+        self.hardware = None
         self._sources = ["igdb"] + list(self._secondary)
 
         self._lock = threading.Lock()
@@ -369,12 +372,19 @@ class Enricher(EnricherStore, EnricherBackfills):
         return words.get(m.group(1).lower(), 1) if m else 1
 
     def snapshot_value(self):
-        """Record today's total collection value (owned physical games)."""
+        """Record today's collection value: owned physical games in `total`, and
+        Gameye-valued hardware beside it in `hardware` (never added into `total`)."""
         gate = _SOURCE_GATE["gameye"]
         with self._lock:
             owned = {k: m for k, m in self._key_meta.items() if gate(m)}
         if not owned:
             return
+        hw_total, hw_priced = None, None
+        if self.hardware is not None:
+            try:
+                hw_total, hw_priced = self.hardware.valued_total()
+            except Exception as exc:              # the game figure still gets recorded
+                log.warning("hardware value failed: %s", exc)
         prices = self._get("gameye", list(owned))
         total, priced = 0.0, 0
         for key, meta in owned.items():
@@ -390,18 +400,21 @@ class Enricher(EnricherStore, EnricherBackfills):
         day = datetime.now(timezone.utc).date().isoformat()
         with self._db_lock:
             self._db.execute(
-                "INSERT OR REPLACE INTO value_history(day,total,games,priced) VALUES(?,?,?,?)",
-                (day, round(total, 2), len(owned), priced),
+                "INSERT OR REPLACE INTO value_history(day,total,games,priced,hardware,hw_priced)"
+                " VALUES(?,?,?,?,?,?)",
+                (day, round(total, 2), len(owned), priced, hw_total, hw_priced),
             )
             self._db.commit()
-        log.info("value snapshot %s: $%s across %d priced games", day, f"{total:,.2f}", priced)
+        log.info("value snapshot %s: $%s across %d priced games, hardware $%s", day,
+                 f"{total:,.2f}", priced, f"{hw_total or 0:,.2f}")
 
     def value_history(self):
         with self._db_lock:
             rows = self._db.execute(
-                "SELECT day,total,games,priced FROM value_history ORDER BY day"
+                "SELECT day,total,games,priced,hardware,hw_priced FROM value_history ORDER BY day"
             ).fetchall()
-        return [{"day": d, "total": t, "games": g, "priced": p} for d, t, g, p in rows]
+        return [{"day": d, "total": t, "games": g, "priced": p, "hardware": h, "hardwarePriced": hp}
+                for d, t, g, p, h, hp in rows]
 
     def _days_since_scrape(self):
         last = self._kv_get("gameye_scraped")
@@ -476,6 +489,10 @@ class Enricher(EnricherStore, EnricherBackfills):
                 if self._days_since_scrape() >= self._value_rescrape_days:
                     if self.refresh_source("gameye"):
                         self._drain("gameye", timeout=8 * 3600)
+                    # Hardware goes after the games have drained, through the same
+                    # client and limiter, so it can never hold up a game's price.
+                    if self.hardware is not None and "gameye" in self._secondary:
+                        self.hardware.refresh_prices(self._secondary["gameye"], stop=self._stop)
                     self._kv_set("gameye_scraped", datetime.now(timezone.utc).date().isoformat())
                 self.snapshot_value()
             except Exception as exc:

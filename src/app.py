@@ -62,6 +62,7 @@ import romm
 import steam_user as steam_user_mod
 import xbox_user as xbox_user_mod
 import gamerankings as gr_mod
+import hardware as hardware_mod
 import og as og_mod
 import screenscraper as screenscraper_mod
 import shelf as shelf_mod
@@ -73,7 +74,7 @@ from arcadedb import ArcadeDbClient
 from catalogue import Catalogue
 from enrich import Enricher
 from fallback import FallbackClient
-from gameye import GameEyeClient
+from gameye import GameEyeClient, HARDWARE_CATEGORIES, item_id_from_url
 from gametdb import GameTdbClient
 from pcgamingwiki import PcGamingWikiClient
 from wikidata import WikidataClient
@@ -1626,6 +1627,121 @@ def api_upc_learn(code: str, body: UpcLearn, user: dict = Depends(require_admin)
         raise HTTPException(status_code=404, detail="That game isn't in your games or orders.")
     BARCODES.learn(c, body.k)
     return upc_mod.answer(c, BARCODES, lib)
+
+
+# ---- consoles and accessories (#142) -----------------------------------------------
+# Site-only: hardware.py keeps it in its own SQLite file and never touches the workbook.
+# Public to read, like the games; owner-only to change. Gameye lookups are owner-only
+# too, since they spend the 500/hour budget game pricing runs on.
+HARDWARE = hardware_mod.Hardware(os.environ.get("HARDWARE_DB", "/data/hardware.sqlite"))
+if enricher:
+    enricher.hardware = HARDWARE
+
+_HwText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+
+class HardwareBody(BaseModel):
+    kind: Annotated[str, StringConstraints(pattern="^(console|accessory)$")]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    platform: _HwText | None = None
+    variant: _HwText | None = None
+    region: _HwText | None = None
+    condition: Annotated[str, StringConstraints(pattern="^(loose|cib|new)$")] = "loose"
+    hasBox: bool = False
+    hasManual: bool = False
+    quantity: int = Field(1, ge=1, le=999)
+    paid: float | None = Field(None, ge=0, le=1_000_000)
+    bought: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    # The Gameye record to link, or null for a custom item.
+    gameyeId: int | None = Field(None, ge=1)
+    # A custom item's hand-set value (per unit). Ignored while Gameye prices the item.
+    manualValue: float | None = Field(None, ge=0, le=1_000_000)
+
+
+def _gameye():
+    client = _secondary.get("gameye")
+    if client is None:
+        raise HTTPException(status_code=503, detail="Gameye is turned off on this server.")
+    return client
+
+
+def _gameye_hardware(gid: int) -> dict:
+    try:
+        rec = _gameye().hardware_item(gid)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("gameye item %s: %s", gid, exc)
+        raise HTTPException(status_code=502, detail="Gameye didn't answer. Try again in a minute.")
+    if rec is None:
+        raise HTTPException(status_code=404, detail="That Gameye record isn't a console or an accessory.")
+    return rec
+
+
+def _hardware_fields(body: HardwareBody) -> dict:
+    fields = body.model_dump(exclude={"gameyeId", "manualValue"})
+    return {k: (v or None) if isinstance(v, str) else v for k, v in fields.items()}
+
+
+def _hardware_payload():
+    items = HARDWARE.items()
+    return {"items": items, "totals": HARDWARE.totals(items),
+            "gameye": _secondary.get("gameye") is not None}
+
+
+@app.get("/api/hardware")
+def api_hardware():
+    """Every console and accessory, with its value and the totals."""
+    return _hardware_payload()
+
+
+@app.get("/api/hardware/gameye")
+def api_hardware_gameye(q: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)],
+                        kind: str = "console", user: dict = Depends(require_admin)):
+    """Gameye records to link an item to: a search in the kind's category, or the one
+    record a pasted encyclopedia link names (whatever the kind)."""
+    gid = item_id_from_url(q)
+    if gid:
+        return {"results": [_gameye_hardware(gid)]}
+    if kind not in HARDWARE_CATEGORIES:
+        raise HTTPException(status_code=400, detail="kind is console or accessory")
+    try:
+        return {"results": _gameye().search_hardware(q, kind)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("gameye hardware search %r: %s", q, exc)
+        raise HTTPException(status_code=502, detail="Gameye didn't answer. Try again in a minute.")
+
+
+@app.post("/api/hardware")
+def api_hardware_create(body: HardwareBody, user: dict = Depends(require_admin)):
+    link = _gameye_hardware(body.gameyeId) if body.gameyeId else None
+    item = HARDWARE.create(_hardware_fields(body), link=link, manual_value=body.manualValue)
+    return {"item": item, **_hardware_payload()}
+
+
+@app.put("/api/hardware/{item_id}")
+def api_hardware_update(item_id: int, body: HardwareBody, user: dict = Depends(require_admin)):
+    current = HARDWARE.get(item_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="No such item.")
+    kw = {}
+    if body.gameyeId != (current["gameye"] or {}).get("id"):
+        # Re-fetch on a new link rather than trust prices from the browser.
+        kw["link"] = _gameye_hardware(body.gameyeId) if body.gameyeId else None
+    if body.gameyeId is None or body.manualValue is not None:
+        kw["manual_value"] = body.manualValue
+    item = HARDWARE.update(item_id, _hardware_fields(body), **kw)
+    return {"item": item, **_hardware_payload()}
+
+
+@app.delete("/api/hardware/{item_id}")
+def api_hardware_delete(item_id: int, user: dict = Depends(require_admin)):
+    if not HARDWARE.delete(item_id):
+        raise HTTPException(status_code=404, detail="No such item.")
+    return _hardware_payload()
 
 
 @app.get("/api/uploads")

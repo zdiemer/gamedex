@@ -56,7 +56,7 @@ const countBars = (src, field, n, tab) =>
              tip: tipList(`${d.label} · ${d.value.toLocaleString()} games`, members.map(statNameOf), members.length) };
   });
 
-let VALUE_HISTORY = null;          // [{day,total,games,priced}] — daily snapshots
+let VALUE_HISTORY = null;          // [{day,total,games,priced,hardware,hardwarePriced}] — daily snapshots
 let RECS = null;                   // "because you liked …" (see src/recommend.py)
 
 async function loadRecs() {

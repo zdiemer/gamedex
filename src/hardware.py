@@ -1,0 +1,259 @@
+"""Consoles and accessories: the non-game collection (#142).
+
+Site-only. Hardware lives in its own SQLite file on the PVC and never touches the
+workbook: no sheet, no column, no edit-sync path. The owner adds items on the site;
+everyone can see them, like the game collection.
+
+An item is either linked to a Gameye record (a system, cat=1, or an accessory, cat=2)
+or custom. A linked item is priced from Gameye by its condition and quantity, and its
+prices are refreshed after the weekly game scrape (enrich.py's value loop), so they
+share Gameye's one 500/hour budget without competing with game pricing. A custom item
+carries a value the owner set by hand, with the date it was set, so a stale number shows.
+
+Only Gameye-valued items count towards the hardware total and the value history.
+Manual values are shown on their items and summed separately, labelled as manual, but
+never added in: a number typed in once in 2026 is not a market value in 2029.
+
+Linking an item later replaces its manual value; the manual history stays in the row
+(`manual_log`), and unlinking brings the manual value back.
+
+Built for one owner. Every read and write goes through this class, so the owner column
+per-user libraries will need (#52) is one ALTER TABLE and a WHERE clause here.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+import threading
+from datetime import datetime, timezone
+
+from gameye import image_url
+
+log = logging.getLogger("gamedex.hardware")
+
+KINDS = ("console", "accessory")
+CONDITIONS = ("loose", "cib", "new")
+
+_now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
+_today = lambda: datetime.now(timezone.utc).date().isoformat()
+
+# Plain fields the editor sends, as (API name, column).
+_FIELDS = (
+    ("kind", "kind"), ("name", "name"), ("platform", "platform"), ("variant", "variant"),
+    ("region", "region"), ("condition", "condition"), ("hasBox", "has_box"),
+    ("hasManual", "has_manual"), ("quantity", "quantity"), ("paid", "paid"),
+    ("bought", "bought"), ("notes", "notes"),
+)
+
+
+def gameye_value(condition, has_box, has_manual, quantity, prices) -> float | None:
+    """What an item is worth by Gameye's prices, or None when Gameye has no price for it.
+
+    Mirrors the games' rule (enrich.snapshot_value): the price for the condition, falling
+    back to loose. A loose item with its box or manual adds those parts' own prices,
+    which is how Gameye prices them (its "boxed" price is loose plus box)."""
+    if not prices:
+        return None
+    loose = prices.get("priceLoose")
+    if condition == "new":
+        each = prices.get("priceNew") or loose
+    elif condition == "cib":
+        each = prices.get("priceCib") or loose
+    else:
+        each = loose
+        if each is not None:
+            each += (prices.get("priceBox") or 0) if has_box else 0
+            each += (prices.get("priceManual") or 0) if has_manual else 0
+    if each is None:
+        return None
+    return round(each * max(1, int(quantity or 1)), 2)
+
+
+class Hardware:
+    def __init__(self, db_path: str):
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS hardware("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " kind TEXT NOT NULL, name TEXT NOT NULL, platform TEXT, variant TEXT, region TEXT,"
+            " condition TEXT NOT NULL DEFAULT 'loose', has_box INTEGER NOT NULL DEFAULT 0,"
+            " has_manual INTEGER NOT NULL DEFAULT 0, quantity INTEGER NOT NULL DEFAULT 1,"
+            " paid REAL, bought TEXT, notes TEXT,"
+            # The Gameye link: null for a custom item. `gameye` is the record as it was
+            # picked (title, url, image, platform, region, year); `prices` the latest scrape.
+            " gameye_id INTEGER, gameye TEXT, prices TEXT, priced_at TEXT,"
+            # The hand-set value, when it was set, and every earlier one.
+            " manual_value REAL, manual_at TEXT, manual_log TEXT,"
+            " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        self._db.commit()
+
+    # -- reads -------------------------------------------------------------------
+    def _item(self, r: sqlite3.Row) -> dict:
+        link = json.loads(r["gameye"]) if r["gameye"] else None
+        prices = json.loads(r["prices"]) if r["prices"] else None
+        value = None
+        if r["gameye_id"] is not None:
+            value = gameye_value(r["condition"], r["has_box"], r["has_manual"], r["quantity"], prices)
+        manual = r["manual_value"]
+        if value is not None:
+            source = "gameye"
+        elif manual is not None:
+            # A custom item, or a linked one Gameye hasn't priced: still worth showing,
+            # still labelled as the owner's own number, still never added in.
+            source, value = "manual", round(manual * max(1, r["quantity"] or 1), 2)
+        else:
+            source = None
+        return {
+            "id": r["id"], "kind": r["kind"], "name": r["name"], "platform": r["platform"],
+            "variant": r["variant"], "region": r["region"], "condition": r["condition"],
+            "hasBox": bool(r["has_box"]), "hasManual": bool(r["has_manual"]),
+            "quantity": r["quantity"], "paid": r["paid"], "bought": r["bought"], "notes": r["notes"],
+            "gameye": link, "image": image_url((link or {}).get("image")),
+            "prices": prices, "pricedAt": r["priced_at"],
+            "manualValue": manual, "manualAt": r["manual_at"],
+            "value": value, "valueSource": source,
+            "createdAt": r["created_at"], "updatedAt": r["updated_at"],
+        }
+
+    def items(self) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM hardware ORDER BY platform COLLATE NOCASE, kind, name COLLATE NOCASE, id"
+            ).fetchall()
+        return [self._item(r) for r in rows]
+
+    def get(self, item_id: int) -> dict | None:
+        with self._lock:
+            r = self._db.execute("SELECT * FROM hardware WHERE id=?", (item_id,)).fetchone()
+        return self._item(r) if r else None
+
+    @staticmethod
+    def totals(items: list[dict]) -> dict:
+        """The hardware figure (Gameye-valued items only) and, beside it, the manual one."""
+        priced = [i for i in items if i["valueSource"] == "gameye"]
+        manual = [i for i in items if i["valueSource"] == "manual"]
+        return {
+            "value": round(sum(i["value"] for i in priced), 2),
+            "valued": len(priced),
+            "manualValue": round(sum(i["value"] for i in manual), 2),
+            "manualItems": len(manual),
+            "items": len(items),
+            "units": sum(i["quantity"] for i in items),
+        }
+
+    def valued_total(self) -> tuple[float, int]:
+        """(total, items priced) for the daily value snapshot."""
+        t = self.totals(self.items())
+        return t["value"], t["valued"]
+
+    def linked(self) -> list[tuple[int, int]]:
+        """(item id, Gameye id) for every linked item, for the price refresh."""
+        with self._lock:
+            return [tuple(r) for r in self._db.execute(
+                "SELECT id, gameye_id FROM hardware WHERE gameye_id IS NOT NULL ORDER BY id")]
+
+    # -- writes ------------------------------------------------------------------
+    def _manual_cols(self, current: sqlite3.Row | None, value) -> dict:
+        """The manual-value columns after setting `value`: dated when it changes, with
+        the value it replaces appended to the log."""
+        old = current["manual_value"] if current else None
+        if value is not None:
+            value = round(float(value), 2)
+        if current and value == old:
+            return {}
+        log_ = json.loads(current["manual_log"]) if current and current["manual_log"] else []
+        if old is not None:
+            log_.append({"value": old, "at": current["manual_at"]})
+        return {"manual_value": value, "manual_at": _today() if value is not None else None,
+                "manual_log": json.dumps(log_) if log_ else None}
+
+    def _link_cols(self, link: dict | None) -> dict:
+        if link is None:
+            return {"gameye_id": None, "gameye": None, "prices": None, "priced_at": None}
+        keep = {k: link.get(k) for k in ("id", "title", "url", "image", "platform", "region", "year", "kind")}
+        return {"gameye_id": link["id"], "gameye": json.dumps(keep),
+                "prices": json.dumps(link["prices"]) if link.get("prices") else None,
+                "priced_at": _now()}
+
+    @staticmethod
+    def _plain_cols(fields: dict) -> dict:
+        out = {}
+        for api, col in _FIELDS:
+            if api in fields:
+                v = fields[api]
+                out[col] = int(bool(v)) if col in ("has_box", "has_manual") else v
+        if out.get("condition") in ("cib", "new"):
+            out["has_box"] = out["has_manual"] = 1         # complete means both are there
+        return out
+
+    def create(self, fields: dict, link: dict | None = None, manual_value=None) -> dict:
+        cols = {**self._plain_cols(fields), **self._link_cols(link),
+                **self._manual_cols(None, manual_value)}
+        cols["created_at"] = cols["updated_at"] = _now()
+        names = ",".join(cols)
+        with self._lock:
+            cur = self._db.execute(
+                f"INSERT INTO hardware({names}) VALUES({','.join('?' * len(cols))})", list(cols.values()))
+            self._db.commit()
+            item_id = cur.lastrowid
+        return self.get(item_id)
+
+    _UNCHANGED = object()
+
+    def update(self, item_id: int, fields: dict, link=_UNCHANGED, manual_value=_UNCHANGED) -> dict | None:
+        """Change an item. `link` is a fresh Gameye record, None to unlink, or omitted to
+        keep the current link (and its prices) as they are."""
+        with self._lock:
+            current = self._db.execute("SELECT * FROM hardware WHERE id=?", (item_id,)).fetchone()
+            if not current:
+                return None
+            cols = self._plain_cols(fields)
+            if link is not self._UNCHANGED:
+                cols.update(self._link_cols(link))
+            if manual_value is not self._UNCHANGED:
+                cols.update(self._manual_cols(current, manual_value))
+            cols["updated_at"] = _now()
+            sets = ",".join(f"{c}=?" for c in cols)
+            self._db.execute(f"UPDATE hardware SET {sets} WHERE id=?", [*cols.values(), item_id])
+            self._db.commit()
+        return self.get(item_id)
+
+    def delete(self, item_id: int) -> bool:
+        with self._lock:
+            n = self._db.execute("DELETE FROM hardware WHERE id=?", (item_id,)).rowcount
+            self._db.commit()
+        return n > 0
+
+    def set_prices(self, item_id: int, gameye_id: int, prices: dict | None) -> bool:
+        """Store a fresh scrape, unless the item was re-linked or unlinked meanwhile."""
+        with self._lock:
+            n = self._db.execute(
+                "UPDATE hardware SET prices=?, priced_at=? WHERE id=? AND gameye_id=?",
+                (json.dumps(prices) if prices else None, _now(), item_id, gameye_id)).rowcount
+            self._db.commit()
+        return n > 0
+
+    def refresh_prices(self, client, stop=None) -> int:
+        """Re-price every linked item from Gameye. One request each, through the client's
+        own limiter; a failed lookup keeps the last prices. Returns how many were updated."""
+        n = 0
+        for item_id, gid in self.linked():
+            if stop is not None and stop.is_set():
+                break
+            try:
+                rec = client.hardware_item(gid)
+            except Exception as exc:              # keep the old price; try again next week
+                log.warning("hardware %s: gameye %s lookup failed: %s", item_id, gid, exc)
+                continue
+            if rec is None:
+                log.warning("hardware %s: gameye %s is gone or no longer hardware", item_id, gid)
+                continue
+            if self.set_prices(item_id, gid, rec.get("prices")):
+                n += 1
+        log.info("hardware: re-priced %d linked items", n)
+        return n

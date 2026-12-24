@@ -7207,3 +7207,44 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 760px) {
   #componentLibrary { height: calc(100dvh - 72px); min-height: 480px; }
 }
+
+/* ---- Hardware (#142): consoles and accessories --------------------------------------
+   The game poster card as is, but a console photo is landscape and a box isn't 3:4, so
+   it sits whole (contain) in the space above the title scrim instead of being cropped. */
+.hardware { padding: 10px 26px 44px; max-width: 1500px; margin: 0 auto; width: 100%; box-sizing: border-box;
+  flex: 1; overflow-y: auto; }
+.hw-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end;
+  justify-content: space-between; margin: 6px 0 20px; }
+.hw-title { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 22px var(--display); }
+.hw-sum { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.hw-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hw-kinds .ce-opt { flex: 0 0 auto; padding: 7px 12px; font-size: 12.5px; }
+.hw-group { margin: 0 0 28px; }
+.hw-group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font: 700 15px var(--display); }
+.hw-group-h em { font: 500 12px var(--font); font-style: normal; color: var(--dim); }
+.hw-grid img.card-cover { object-fit: contain; padding: 9% 10% 64%; box-sizing: border-box; background: var(--surface-2); }
+.hw-grid .card:hover img.card-cover { transform: scale(1.04); }
+.hw-grid .card-cover.ph { padding-bottom: 58%; box-sizing: border-box; }
+.hw-manual { color: rgba(226, 232, 244, .72); font-weight: 500; }
+.hw-d .hw-manual { color: var(--dim); }
+.hw-d { display: grid; grid-template-columns: minmax(0, 220px) 1fr; gap: 18px; align-items: start; }
+.hw-d-img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-sm); background: var(--surface-2); }
+.hw-d-img.ph { display: grid; place-items: center; color: var(--dim); }
+.hw-d-value { margin: 0 0 12px; font-size: 20px; display: flex; flex-direction: column; gap: 4px; }
+.hw-d-value .hw-manual { font-size: 13px; }
+.hw-d-note { font-size: 12px; color: var(--dim); }
+.hw-d-notes { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); white-space: pre-wrap; }
+.hw-d-link { margin: 14px 0 0; font-size: 13px; }
+.hw-d-link a { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+.hw-link { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--accent-line);
+  border-radius: 10px; background: var(--accent-soft); }
+.hw-link .ed-hit-t { flex: 1; }
+.hw-link img, .hw-hit img { width: 52px; height: 45px; object-fit: contain; background: var(--surface-2); border-radius: 4px; }
+.hw-kindpick { flex: 0 0 auto; }
+.hw-custom { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; }
+@media (max-width: 640px) {
+  .hardware { padding: 8px 14px 40px; }
+  .hw-d { grid-template-columns: 1fr; }
+  .hw-d-img { max-width: 220px; }
+  .hw-dialog .ed-search { flex-wrap: wrap; }
+}

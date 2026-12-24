@@ -570,14 +570,46 @@ function renderStatsPurchases(rows, games) {
     .sort((a, b) => b.v - a.v).slice(0, 10)
     .map((x) => ({ label: x.r.title, value: x.v, link: gameLink(x.r, "games") }));
 
-  return sect("Purchases & collection", [
+  // Games, hardware (#142) and the two together. Hardware counts Gameye-valued items
+  // only; a value the owner typed in is named beside it, never added in.
+  if (typeof HW !== "undefined" && !HW.items && !HW.failed) loadHardware();
+  // Until the price map lands (panels.js repaints Stats when it does), the games figure
+  // is the server's latest daily snapshot rather than a sum over no prices at all.
+  const lastSnap = VALUE_HISTORY && VALUE_HISTORY.length ? VALUE_HISTORY[VALUE_HISTORY.length - 1] : null;
+  const gamesValue = ENRICH_READY ? valued.reduce((a, x) => a + x.v, 0) : (lastSnap ? lastSnap.total : null);
+  const gamesSub = ENRICH_READY ? `${valued.length.toLocaleString()} priced physical games`
+    : lastSnap ? `As of ${fmtDate(lastSnap.day)}` : "Loading prices…";
+  const hwT = typeof HW !== "undefined" ? HW.totals : null;
+  const valueCards = `<div class="stat-cards">
+      ${statCard(gamesValue == null ? null : Math.round(gamesValue), "Games", "$", "", { icon: "i-library", sub: gamesSub })}
+      ${statCard(hwT ? Math.round(hwT.value) : null, "Hardware", "$", "", { icon: "i-pad",
+        sub: hwT ? `${hwT.valued.toLocaleString()} Gameye-valued item${hwT.valued === 1 ? "" : "s"}${
+          hwT.manualItems ? ` · ${usd(hwT.manualValue)} by hand, not counted` : ""}` : "Loading…" })}
+      ${statCard(hwT && gamesValue != null ? Math.round(gamesValue + hwT.value) : null, "Collection value", "$", "", { tone: "lead", icon: "i-coin",
+        sub: "Games and hardware, at Gameye's prices" })}
+    </div>`;
+  // The daily snapshots: the game line as always, and once hardware is being recorded,
+  // a second line for everything. The gap between the two is the hardware.
+  const vh = VALUE_HISTORY || [];
+  const vhPoint = (h, v) => ({ label: fmtDate(h.day).replace(/,.*/, ""), x: Date.parse(h.day), value: Math.round(v) });
+  const withHw = vh.filter((h) => h.hardware != null);
+  const valueChart = withHw.length > 1
+    ? multiLine([
+        { points: vh.map((h) => vhPoint(h, h.total)), color: 2, name: "Games",
+          label: `Games · ${usd(vh[vh.length - 1].total)}` },
+        { points: withHw.map((h) => vhPoint(h, h.total + h.hardware)), color: 0, name: "Games and hardware",
+          label: `Games and hardware · ${usd(withHw[withHw.length - 1].total + withHw[withHw.length - 1].hardware)}` },
+      ], { fmt: usd })
+    : areaLine(vh.map((h) => vhPoint(h, h.total)),
+        { color: 2, fmt: usd, label: vh.length ? usd(vh[vh.length - 1].total) + " today" : "" });
+
+  return valueCards + sect("Purchases & collection", [
     statPanel("Spending per year", barsV(spendData, { fmt: usd, tone: "warn" }), "wide"),
     statPanel("Games bought per year", barsV(boughtData)),
     statPanel("Cumulative spend", areaLine(cumSpend, { color: 1, fmt: usd, label: usd(totalSpent) + " all in" }), "wide"),
     ...(VALUE_HISTORY && VALUE_HISTORY.length > 1
-      ? [statPanel("Collection value over time",
-          areaLine(VALUE_HISTORY.map((h) => ({ label: fmtDate(h.day).replace(/,.*/, ""), value: Math.round(h.total) })),
-            { color: 2, fmt: usd, label: usd(VALUE_HISTORY[VALUE_HISTORY.length - 1].total) + " today" }), "wide")]
+      ? [statPanel("Collection value over time", valueChart, "wide", withHw.length > 1
+          ? "Hardware is recorded from the day it was first tracked. The gap between the lines is its value." : "")]
       : [statPanel("Collection value over time",
           `<div class="s-empty">Recording daily from today. A trend needs at least two points.
            ${VALUE_HISTORY && VALUE_HISTORY.length ? `First snapshot: ${escapeHtml(fmtDate(VALUE_HISTORY[0].day))} at ${usd(VALUE_HISTORY[0].total)}.` : ""}</div>`, "wide")]),
