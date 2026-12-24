@@ -40,24 +40,29 @@
 
    3. LEARNED WEIGHTS, not guessed ones — fitted by ridge rather than hand-tuned.
 
-   4. HONEST SCORING. Five-fold cross-validation, with every encoder (the group averages,
-      both calibrations, the scaler) rebuilt from the TRAINING fold alone — score a model
-      against games whose ratings shaped its own features and it will flatter itself.
-      Measured that way it lands near 8.8 points of average error, against 9.8 for the old
-      five-feature model, 11.1 for simply quoting the critics, and 12.4 for guessing your
-      average every time. (It read 9.2 when this was written and the library was smaller;
-      re-measured on 1,709 rated games, and again after IGDB's player score and its VOTE
-      COUNT were backfilled onto the library — see backfill_critic — worth 0.09 together.)
+   4. HONEST SCORING, forward in time. Every encoder (the group averages, both
+      calibrations, the scaler) is rebuilt from the training games alone — score a model
+      against games whose ratings shaped its own features and it will flatter itself — and
+      the training games are the ones you had rated BEFORE the ones being scored. See
+      evaluateScope for why the order matters: shuffled folds quoted 8.8 points while the
+      same model was really missing the next game you finished by 11.4.
 
-      That is about one notch on a scale you record in notches of five, and it is close to
-      the practical floor for these features: your ratings have a standard deviation of
-      16.5 points, and the best outside signal available correlates 0.64 with you. Things
-      that were tried and did NOT beat this, on the same cross-validation: a weight per
-      individual tag instead of shrunk group averages (300 free parameters overfits 1,700
-      games), gradient-boosted trees, fitting the median instead of the mean, k-nearest
-      taste neighbours, and feeding it your own wishlist flags.
+      The figures in the notes below (8.78, 9.09 and the ablations) were all measured on
+      the old shuffled five folds. They compare one variant with another fairly, because
+      every variant had the same advantage, but they are not forward error. The tool that
+      measures forward error is tools/backtest_predict.js.
 
-   5. TWO MODELS, because there are two kinds of game to ask about. A row on the sheet has
+      Things that were tried and did NOT help, on shuffled folds: a weight per individual
+      tag instead of shrunk group averages (300 free parameters overfits 1,700 games),
+      gradient-boosted trees, fitting the median instead of the mean, k-nearest taste
+      neighbours, and feeding it your own wishlist flags. And walking forward: retuning
+      RIDGE / PRIOR_K / VOTE_K, a post-hoc bias correction, hard training windows,
+      dropping the rated-year feature, weighting the group averages by recency, and
+      blending in the calibrated critic score (0.03, inside the noise).
+
+   5. RECENT RATINGS COUNT FOR MORE. See RECENCY.
+
+   6. TWO MODELS, because there are two kinds of game to ask about. A row on the sheet has
       the sheet's columns and a playtime; a game from the IGDB catalogue — one you do not
       own, and the only kind a recommendation can be about — has neither. Reusing one model
       for both under-predicts every catalogue game by 0.66 points, silently. So `full`
@@ -70,7 +75,32 @@ const PRIOR_K = 3;               // evidence needed before a group average is tr
 const VOTE_K = 5;                // ...and before an outside score is taken at face value
 const RIDGE = 0.05;              // regularisation (on standardised features)
 const MIN_HISTORY = 60;          // below this we simply don't have enough to say
-const CV_FOLDS = 5;
+const EVAL_YEARS = 4;            // forward-scored: each of your last four years of ratings
+
+/* RECENCY. Your standard is a moving target (see ratedYear), and a model that gives a
+   2009 rating the same say as last month's learns a scale you no longer use. Each
+   training game is weighted by its age: the weight halves every `halfLife` years, counted
+   back from the newest rating in the training set. Undated ratings (451 of them; they
+   are mostly from before the log kept dates) count as the oldest.
+
+   The weights go into the ridge fit, both calibrations and the global mean that every
+   group average is shrunk toward. Not into the group averages themselves: weighting
+   those as well made them worse, because it threw away most of the evidence behind an
+   old franchise or developer you have not played lately.
+
+   Walked forward over the library (tools/backtest_predict.js, Dec 2026), each year
+   predicted from the years before it:
+
+                         2019 on (901 games)        2023 on (551 games)
+       unweighted        10.41 pts, +2.73 bias      11.39 pts, +2.97 bias, r 0.628
+       halfLife 2.5       9.71 pts, +0.28 bias      10.40 pts, -0.14 bias, r 0.695
+
+   A plateau from 2 to 3 years, so 2.5 is its middle rather than a fitted point. The bias
+   is the bigger story: the old model scored everything about three points too kindly,
+   because most of what it learned from was rated on your older, gentler scale.
+
+   An object, not a constant, so the backtest can vary it. */
+const RECENCY = { halfLife: 2.5 };
 
 // igdbRecOf() — the record behind a row, sheet or catalogue — lives in enrich.js, beside
 // the map it falls back to. Everything from launch.js's facets down needs it too.
@@ -228,7 +258,7 @@ const catPlayerVotes = (row) => igdbRecOf(row).userRatingCount ?? 0;
    recommender that shades everything down is one that never recommends anything. The
    restricted model is unbiased.
 
-   So: two models, fitted on the same rated completions, cross-validated the same way.
+   So: two models, fitted on the same rated completions, scored the same way.
    One may use everything (8.78 pts). The other is restricted to what a catalogue game
    carries (9.09 pts), so its weights are fitted in the world it will actually predict in
    — and 9.09 is the only honest number to quote next to a recommendation. Restriction
@@ -283,6 +313,25 @@ const ratedYear = (row) => {
   const y = d ? +String(d).slice(0, 4) : NaN;
   return Number.isFinite(y) ? y : null;
 };
+// The same, as a fractional year (2024.5 is about 1 July 2024), for the recency weights.
+const ratedWhen = (row) => {
+  const d = row.date || row.dateCompleted;
+  const t = d ? Date.parse(String(d).slice(0, 10)) : NaN;
+  if (Number.isFinite(t)) return 1970 + t / (365.2425 * 864e5);
+  const y = d ? ratedYear(row) : null;
+  return y != null ? y + 0.5 : null;
+};
+// row -> weight for one training set (see RECENCY).
+function recencyWeights(train) {
+  const hl = RECENCY.halfLife;
+  const whens = hl ? train.map(ratedWhen).filter((v) => v != null) : [];
+  if (!whens.length) return () => 1;
+  let newest = -Infinity, oldest = Infinity;
+  for (const t of whens) { if (t > newest) newest = t; if (t < oldest) oldest = t; }
+  const w = new Map();
+  for (const r of train) w.set(r, 0.5 ** ((newest - (ratedWhen(r) ?? oldest)) / hl));
+  return (r) => w.get(r) ?? 1;
+}
 
 let _model = null;
 let _multiStats = null;
@@ -327,14 +376,16 @@ function standardise(X) {
   return (row) => row.map((v, j) => (j < d ? (v - mu[j]) / sd[j] : 1));
 }
 
-function ridgeFit(X, y, lambda) {
+// Weighted least squares when `sw` (one weight per row) is given.
+function ridgeFit(X, y, lambda, sw = null) {
   const d = X[0].length;
   const A = Array.from({ length: d }, () => new Array(d).fill(0));
   const b = new Array(d).fill(0);
   for (let i = 0; i < X.length; i++) {
+    const wi = sw ? sw[i] : 1;
     for (let j = 0; j < d; j++) {
-      b[j] += X[i][j] * y[i];
-      for (let k = 0; k < d; k++) A[j][k] += X[i][j] * X[i][k];
+      b[j] += wi * X[i][j] * y[i];
+      for (let k = 0; k < d; k++) A[j][k] += wi * X[i][j] * X[i][k];
     }
   }
   // Penalise the standardised features, never the intercept (the last column).
@@ -352,10 +403,19 @@ const med = (xs) => {
 
 /* An ENCODER is everything learned from a set of games: the group averages, the two
    calibrations, the length median. Built from a training set alone, then applied to games
-   it has never seen. Cross-validation rebuilds one per fold; the live model builds one from
+   it has never seen. The forward evaluation rebuilds one per year; the live model builds one from
    everything you have rated. */
 function fitEncoder(train, scope = SCOPES.full) {
-  const global = avg(train.map((r) => r.rating));
+  const weight = recencyWeights(train);
+  // The recency-weighted mean: what the group averages are shrunk toward, and the
+  // fallback for any feature a game has no evidence for. Your average as it stands now,
+  // more or less, rather than over seventeen years.
+  let ws = 0, wn = 0;
+  for (const r of train) { const w = weight(r); ws += w * r.rating; wn += w; }
+  const global = wn ? ws / wn : 0;
+  // ...and the plain one, which is what the drawer's per-signal bars (all-time group
+  // averages) are read against.
+  const allTime = avg(train.map((r) => r.rating));
 
   const single = {};
   for (const f of scope.columns) {
@@ -384,13 +444,16 @@ function fitEncoder(train, scope = SCOPES.full) {
   }
 
   // An outside score, regressed through your own bias: you rate ~70 where critics say ~80,
-  // so handing back their number would be wrong by ten points every time.
+  // so handing back their number would be wrong by ten points every time. Weighted by
+  // recency, because that bias has grown: the gap is wider now than it was in 2010.
   const calib = (get) => {
-    const pairs = train.filter((r) => get(r) != null).map((r) => [get(r), r.rating]);
+    const pairs = train.filter((r) => get(r) != null).map((r) => [get(r), r.rating, weight(r)]);
     if (pairs.length <= 30) return { est: () => null, n: pairs.length, slope: 0, intercept: global };
-    const mx = avg(pairs.map((p) => p[0])), my = avg(pairs.map((p) => p[1]));
+    let sw = 0, sx = 0, sy = 0;
+    for (const [x, y, w] of pairs) { sw += w; sx += w * x; sy += w * y; }
+    const mx = sx / sw, my = sy / sw;
     let num = 0, den = 0;
-    for (const [x, y] of pairs) { num += (x - mx) * (y - my); den += (x - mx) ** 2; }
+    for (const [x, y, w] of pairs) { num += w * (x - mx) * (y - my); den += w * (x - mx) ** 2; }
     const slope = den > 1e-9 ? num / den : 0;
     const intercept = my - slope * mx;
     return {
@@ -429,7 +492,8 @@ function fitEncoder(train, scope = SCOPES.full) {
   const C = calib(criticVal);
   const U = calib(playersVal);
   const lenMed = scope.length ? med(train.map(scope.length).filter((v) => v != null)) : 0;
-  const midYear = med(train.map(ratedYear).filter((v) => v != null)) || NOW_YEAR;
+  const years = train.map(ratedYear).filter((v) => v != null);
+  const firstYear = years.length ? Math.min(...years) : NOW_YEAR;
 
   const shrink = (sum, n) => (n < 1 ? null : (sum + PRIOR_K * global) / (n + PRIOR_K));
 
@@ -491,10 +555,12 @@ function fitEncoder(train, scope = SCOPES.full) {
 
     // Your drifting standard. Three cases, and getting the middle one wrong quietly ruins
     // the feature: a rated game with a date sits in the year you rated it; a rated game
-    // with NO date (451 of them) sits in the middle of your history, because dumping it on
-    // "today" tells the model you handed out 85s this year when you didn't; and an unplayed
-    // game sits TODAY, because the question is what you'd make of it now.
-    const ry = ratedYear(row) ?? (row.rating != null ? midYear : NOW_YEAR);
+    // with NO date (451 of them) sits at the start of your history, because that is
+    // mostly where they come from — dumping them on "today" would tell the model you
+    // handed out 85s this year when you didn't, and the middle of the log measured 0.3
+    // points worse walking forward; and an unplayed game sits TODAY, because the
+    // question is what you'd make of it now.
+    const ry = ratedYear(row) ?? (row.rating != null ? firstYear : NOW_YEAR);
     xs.push((ry - 2015) / 10);
 
     xs.push(1);                                          // intercept
@@ -507,40 +573,61 @@ function fitEncoder(train, scope = SCOPES.full) {
   const recent = train.filter((r) => (ratedYear(r) ?? 0) >= NOW_YEAR - 3).map((r) => r.rating);
   const baselineNow = recent.length >= 30 ? avg(recent) : global;
 
-  return { global, baselineNow, featurise, groupEst, single, multi, critic: C, players: U, scope };
+  return { global, allTime, baselineNow, featurise, groupEst, single, multi, critic: C, players: U, scope, weight };
 }
 
 // Fit the weights, using leave-one-out features so the model never sees its own answer.
+// Each row counts by its recency weight, and the penalty scales with the total weight
+// rather than the row count, so it bites as hard as it did before weighting.
 function fitWeights(train, enc) {
   const X = train.map((r) => enc.featurise(r, r));
   const y = train.map((r) => r.rating);
+  const sw = train.map((r) => enc.weight(r));
   const scale = standardise(X);
-  const w = ridgeFit(X.map(scale), y, RIDGE * X.length);
+  const w = ridgeFit(X.map(scale), y, RIDGE * sw.reduce((a, b) => a + b, 0), sw);
   return (xs) => scale(xs).reduce((a, v, i) => a + v * w[i], 0);
 }
 
 // ---- the model -------------------------------------------------------------
-/* Fit one scope: cross-validate it, then train it on everything.
+/* Fit one scope: score it forward in time, then train it on everything.
 
-   Five-fold CV. The encoder is rebuilt inside the loop on purpose: the group averages are
-   themselves learned from your ratings, so a model scored against games that shaped its
-   own features would be marking its own homework.
+   The question the accuracy figure answers is "how far off will it be on the next game
+   you finish?", so that is what it measures. Each of your last EVAL_YEARS calendar years
+   of ratings is predicted by a model trained only on what you had rated before 1 January
+   of that year (plus the undated ratings, which come from before the log kept dates).
+
+   This replaced five shuffled folds (`i % 5`), which let every fold train on games you
+   finished AFTER the ones it was scoring. Your standard has moved a long way, so a model
+   that has seen next year's harsher ratings is right about this year's for a reason it
+   won't have in use. Shuffled, the model quoted 8.8 points; walked forward, the same
+   model was 11.4 points off from 2023 on, and three points too generous.
+
+   The encoder is rebuilt inside the loop on purpose: the group averages are themselves
+   learned from your ratings, so a model scored against games that shaped its own features
+   would be marking its own homework.
 
    Both scopes are scored on the SAME games — your rated completions — because those are
    the only games whose answer we know. The restricted scope simply isn't allowed to look
    at the sheet columns while doing it, which is exactly the handicap it will run under
    when it meets a game that has none. */
 function evaluateScope(done, scope) {
-  const errs = [], errsMean = [], errsCritic = [];
-  for (let f = 0; f < CV_FOLDS; f++) {
-    const train = done.filter((_, i) => i % CV_FOLDS !== f);
-    const test = done.filter((_, i) => i % CV_FOLDS === f);
+  const errs = [], errsMean = [], errsCritic = [], signed = [];
+  const years = done.map(ratedYear);
+  const dated = years.filter((y) => y != null);
+  const last = dated.length ? Math.max(...dated) : null;
+  let from = null, folds = 0;
+  for (let y = last - EVAL_YEARS + 1; last != null && y <= last; y++) {
+    const train = done.filter((_, i) => years[i] == null || years[i] < y);
+    const test = done.filter((_, i) => years[i] === y);
     if (train.length < MIN_HISTORY || !test.length) continue;
+    if (from == null) from = y;
+    folds++;
     const enc = fitEncoder(train, scope);
     const predict = fitWeights(train, enc);
     for (const r of test) {
       const p = Math.max(0, Math.min(1, predict(enc.featurise(r, null))));
       errs.push(Math.abs(p - r.rating));
+      signed.push(p - r.rating);
       errsMean.push(Math.abs(enc.global - r.rating));
       const c = scope.critic(r);
       errsCritic.push(Math.abs((c != null ? c : enc.global) - r.rating));
@@ -550,15 +637,16 @@ function evaluateScope(done, scope) {
   const mae = avg(errs), maeMean = avg(errsMean), maeCritic = avg(errsCritic);
   return {
     mae, maeMean, maeCritic,
+    bias: avg(signed),                 // predicted minus actual: + is too generous
     liftVsMean: 1 - mae / (maeMean || 1),
     liftVsCritic: 1 - mae / (maeCritic || 1),
     tested: errs.length,
-    folds: CV_FOLDS,
+    folds, from,                       // `folds` years scored, the first being `from`
   };
 }
 
 function fitScope(done, scope) {
-  // Counts need predictions, not five-fold accuracy reporting. Keep evaluation
+  // Counts need predictions, not forward accuracy reporting. Keep evaluation
   // lazy until a caller actually displays the model's accuracy.
   const enc = fitEncoder(done, scope);
   const predict = fitWeights(done, enc);
@@ -566,6 +654,7 @@ function fitScope(done, scope) {
 
   return {
     global: enc.global,
+    allTime: enc.allTime,
     baselineNow: enc.baselineNow,
     stats: enc.single,
     multi: enc.multi,
@@ -595,8 +684,9 @@ function tasteModel() {
   let igdb = null;
   return (_model = Object.defineProperties({
     ok: true, n: done.length,
-    /* Lazily fitted, and it has to be. The restricted twin is another five folds of
-       cross-validation — measured at +181ms, 68% on top of the full model — and
+    /* Lazily fitted, and it has to be. The restricted twin is another full fit (and,
+       when its accuracy is asked for, another walk forward) — measured at +181ms, 68% on
+       top of the full model — and
        tasteModel() sits behind the grid's Predicted facet, so it runs for anyone who
        opens All Games. Someone who never opens Recommendations should not pay to fit a
        model they never ask a question of. Fitted on first access, then held with the
@@ -713,10 +803,10 @@ function predictRating(row) {
     // what you'd give an ordinary game today; the per-signal bars are all-time group
     // averages, so they're read against your all-time average.
     baseline: m.baselineNow,
-    baselineAllTime: m.global,
+    baselineAllTime: m.allTime,
     confidence: Math.min(1, evidence / 5),
     signals: cited
-      .sort((a, b) => Math.abs(b.value - m.global) - Math.abs(a.value - m.global))
+      .sort((a, b) => Math.abs(b.value - m.allTime) - Math.abs(a.value - m.allTime))
       .slice(0, 5),
   };
 }
