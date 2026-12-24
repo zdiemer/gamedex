@@ -201,8 +201,9 @@ emptyState("No saved games", "Save a game to see it here.");
 emptyState("No results", "Try another search.", "Reset", { actionId: "resetSearch" });
 ```
 
-`buttonHtml` options: `id`, `title`, `disabled` (boolean), and `variant`
-(`default`, `ghost`, `danger`). It always emits `type="button"`; it is not a
+`buttonHtml` options: `id`, `title`, `disabled` (boolean), `variant`
+(`default`, `ghost`, `danger`), and `data` (`{ "row-edit": id }` becomes
+`data-row-edit`, for delegated wiring of repeated buttons whose IDs can't be unique). It always emits `type="button"`; it is not a
 navigation link or a form submit control. Unknown variants throw. For navigation
 use an anchor with the shared `.btn` classes and a validated URL; do not emulate
 links with buttons. Icon-only buttons need an accessible name. Facet chips retain

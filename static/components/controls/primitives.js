@@ -10,6 +10,7 @@
  * @param {"default"|"ghost"|"danger"} [options.variant="default"] - Unknown variants throw TypeError.
  * @param {boolean} [options.disabled=false] - Native disabled state.
  * @param {string} [options.title=""] - Optional tooltip.
+ * @param {Object<string,*>} [options.data={}] - data-* suffixes and values for delegated wiring of repeated buttons, where an ID can't be unique; keys must match /^[a-z][a-z0-9-]*$/ (invalid keys throw TypeError).
  * @returns {string} HTML for a type="button" control.
  * @requires escapeHtml from foundations/core.js; shared .btn styles.
  * @events None. The caller owns state and event wiring.
@@ -18,11 +19,17 @@
  * @example
  * host.innerHTML = buttonHtml("Save", { id: "save", disabled: busy });
  * host.querySelector("#save").onclick = save;
+ * @example
+ * list.innerHTML = rows.map((r) => buttonHtml("Edit", { data: { "row-edit": r.id } })).join("");
  */
-function buttonHtml(label, { id = "", variant = "default", disabled = false, title = "" } = {}) {
+function buttonHtml(label, { id = "", variant = "default", disabled = false, title = "", data = {} } = {}) {
   const variants = { default: "btn", ghost: "btn ghost", danger: "btn danger" };
   if (!Object.hasOwn(variants, variant)) throw new TypeError(`Unknown button variant: ${variant}`);
-  return `<button type="button" class="${variants[variant]}"${id ? ` id="${escapeHtml(String(id))}"` : ""}${title ? ` title="${escapeHtml(String(title))}"` : ""}${disabled ? " disabled" : ""}>${escapeHtml(String(label ?? ""))}</button>`;
+  const attrs = Object.entries(data).map(([key, value]) => {
+    if (!/^[a-z][a-z0-9-]*$/.test(key)) throw new TypeError(`Invalid button data key: ${key}`);
+    return ` data-${key}="${escapeHtml(String(value))}"`;
+  }).join("");
+  return `<button type="button" class="${variants[variant]}"${id ? ` id="${escapeHtml(String(id))}"` : ""}${title ? ` title="${escapeHtml(String(title))}"` : ""}${attrs}${disabled ? " disabled" : ""}>${escapeHtml(String(label ?? ""))}</button>`;
 }
 
 /**

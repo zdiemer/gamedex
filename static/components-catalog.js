@@ -756,7 +756,7 @@ const COMPONENT_SOURCES = [
     "name": "buttonHtml",
     "symbol": "buttonHtml",
     "file": "components/controls/primitives.js",
-    "line": 22,
+    "line": 25,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -767,7 +767,8 @@ const COMPONENT_SOURCES = [
         "{string} [options.id=\"\"] - Unique ID for caller wiring.",
         "{\"default\"|\"ghost\"|\"danger\"} [options.variant=\"default\"] - Unknown variants throw TypeError.",
         "{boolean} [options.disabled=false] - Native disabled state.",
-        "{string} [options.title=\"\"] - Optional tooltip."
+        "{string} [options.title=\"\"] - Optional tooltip.",
+        "{Object<string,*>} [options.data={}] - data-* suffixes and values for delegated wiring of repeated buttons, where an ID can't be unique; keys must match /^[a-z][a-z0-9-]*$/ (invalid keys throw TypeError)."
       ],
       "returns": "{string} HTML for a type=\"button\" control.",
       "requires": [
@@ -779,7 +780,8 @@ const COMPONENT_SOURCES = [
       "cleanup": "No resources or listeners are allocated; the caller owns any inserted DOM.",
       "escaping": "Text and attribute values are escaped; do not pass markup as labels.",
       "examples": [
-        "host.innerHTML = buttonHtml(\"Save\", { id: \"save\", disabled: busy });\nhost.querySelector(\"#save\").onclick = save;"
+        "host.innerHTML = buttonHtml(\"Save\", { id: \"save\", disabled: busy });\nhost.querySelector(\"#save\").onclick = save;",
+        "list.innerHTML = rows.map((r) => buttonHtml(\"Edit\", { data: { \"row-edit\": r.id } })).join(\"\");"
       ]
     }
   },
@@ -789,7 +791,7 @@ const COMPONENT_SOURCES = [
     "name": "chipHtml",
     "symbol": "chipHtml",
     "file": "components/controls/primitives.js",
-    "line": 41,
+    "line": 48,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -819,7 +821,7 @@ const COMPONENT_SOURCES = [
     "name": "chips",
     "symbol": "chips",
     "file": "components/controls/primitives.js",
-    "line": 60,
+    "line": 67,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -848,7 +850,7 @@ const COMPONENT_SOURCES = [
     "name": "emptyState",
     "symbol": "emptyState",
     "file": "components/controls/primitives.js",
-    "line": 81,
+    "line": 88,
     "category": "Controls & dialogs",
     "tab": "home",
     "contract": {
@@ -3999,7 +4001,7 @@ const COMPONENT_SOURCES = [
     "name": "renderHardware",
     "symbol": "renderHardware",
     "file": "components/shelf/hardware.js",
-    "line": 8,
+    "line": 9,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4009,7 +4011,7 @@ const COMPONENT_SOURCES = [
     "name": "hwOpen",
     "symbol": "hwOpen",
     "file": "components/shelf/hardware.js",
-    "line": 18,
+    "line": 19,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4019,7 +4021,7 @@ const COMPONENT_SOURCES = [
     "name": "HW_KIND_LABEL",
     "symbol": "HW_KIND_LABEL",
     "file": "components/shelf/hardware.js",
-    "line": 30,
+    "line": 31,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4029,7 +4031,7 @@ const COMPONENT_SOURCES = [
     "name": "HW_COND_LABEL",
     "symbol": "HW_COND_LABEL",
     "file": "components/shelf/hardware.js",
-    "line": 31,
+    "line": 32,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4039,7 +4041,7 @@ const COMPONENT_SOURCES = [
     "name": "hwMoney",
     "symbol": "hwMoney",
     "file": "components/shelf/hardware.js",
-    "line": 33,
+    "line": 34,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4049,7 +4051,7 @@ const COMPONENT_SOURCES = [
     "name": "hwMonth",
     "symbol": "hwMonth",
     "file": "components/shelf/hardware.js",
-    "line": 36,
+    "line": 37,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4059,7 +4061,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareValueHtml",
     "symbol": "hardwareValueHtml",
     "file": "components/shelf/hardware.js",
-    "line": 43,
+    "line": 44,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4069,7 +4071,7 @@ const COMPONENT_SOURCES = [
     "name": "hwSubline",
     "symbol": "hwSubline",
     "file": "components/shelf/hardware.js",
-    "line": 53,
+    "line": 54,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4079,7 +4081,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareCardHtml",
     "symbol": "hardwareCardHtml",
     "file": "components/shelf/hardware.js",
-    "line": 58,
+    "line": 59,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4089,7 +4091,7 @@ const COMPONENT_SOURCES = [
     "name": "hwSummary",
     "symbol": "hwSummary",
     "file": "components/shelf/hardware.js",
-    "line": 65,
+    "line": 66,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4099,7 +4101,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwarePageHtml",
     "symbol": "hardwarePageHtml",
     "file": "components/shelf/hardware.js",
-    "line": 75,
+    "line": 82,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4109,7 +4111,7 @@ const COMPONENT_SOURCES = [
     "name": "hwPriceRows",
     "symbol": "hwPriceRows",
     "file": "components/shelf/hardware.js",
-    "line": 110,
+    "line": 120,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4119,7 +4121,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareDetailHtml",
     "symbol": "hardwareDetailHtml",
     "file": "components/shelf/hardware.js",
-    "line": 116,
+    "line": 126,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4129,7 +4131,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareCandidatesHtml",
     "symbol": "hardwareCandidatesHtml",
     "file": "components/shelf/hardware.js",
-    "line": 149,
+    "line": 159,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4139,7 +4141,7 @@ const COMPONENT_SOURCES = [
     "name": "gameyeThumb",
     "symbol": "gameyeThumb",
     "file": "components/shelf/hardware.js",
-    "line": 167,
+    "line": 177,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4149,7 +4151,7 @@ const COMPONENT_SOURCES = [
     "name": "hardwareFormHtml",
     "symbol": "hardwareFormHtml",
     "file": "components/shelf/hardware.js",
-    "line": 173,
+    "line": 183,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4159,7 +4161,7 @@ const COMPONENT_SOURCES = [
     "name": "openHardwareDetail",
     "symbol": "openHardwareDetail",
     "file": "components/shelf/hardware.js",
-    "line": 231,
+    "line": 241,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4169,7 +4171,7 @@ const COMPONENT_SOURCES = [
     "name": "hwPlatforms",
     "symbol": "hwPlatforms",
     "file": "components/shelf/hardware.js",
-    "line": 240,
+    "line": 251,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4179,7 +4181,7 @@ const COMPONENT_SOURCES = [
     "name": "openHardwareEditor",
     "symbol": "openHardwareEditor",
     "file": "components/shelf/hardware.js",
-    "line": 248,
+    "line": 259,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4230,6 +4232,166 @@ const COMPONENT_SOURCES = [
     "symbol": "openManual",
     "file": "components/shelf/media.js",
     "line": 90,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-PC_PART_LABEL-79660b483a",
+    "legacyId": "pc-builds-PC_PART_LABEL",
+    "name": "PC_PART_LABEL",
+    "symbol": "PC_PART_LABEL",
+    "file": "components/shelf/pc-builds.js",
+    "line": 8,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-PC_PART_ORDER-234aca4ff5",
+    "legacyId": "pc-builds-PC_PART_ORDER",
+    "name": "PC_PART_ORDER",
+    "symbol": "PC_PART_ORDER",
+    "file": "components/shelf/pc-builds.js",
+    "line": 13,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-PC_BUILD_LABEL-a062acef2a",
+    "legacyId": "pc-builds-PC_BUILD_LABEL",
+    "name": "PC_BUILD_LABEL",
+    "symbol": "PC_BUILD_LABEL",
+    "file": "components/shelf/pc-builds.js",
+    "line": 14,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcPartTitle-d47dd71dc0",
+    "legacyId": "pc-builds-pcPartTitle",
+    "name": "pcPartTitle",
+    "symbol": "pcPartTitle",
+    "file": "components/shelf/pc-builds.js",
+    "line": 16,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcSortParts-5d9c157675",
+    "legacyId": "pc-builds-pcSortParts",
+    "name": "pcSortParts",
+    "symbol": "pcSortParts",
+    "file": "components/shelf/pc-builds.js",
+    "line": 17,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcEstimateHtml-8eb64e38f8",
+    "legacyId": "pc-builds-pcEstimateHtml",
+    "name": "pcEstimateHtml",
+    "symbol": "pcEstimateHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 21,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcPartRowHtml-14bdbffd56",
+    "legacyId": "pc-builds-pcPartRowHtml",
+    "name": "pcPartRowHtml",
+    "symbol": "pcPartRowHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 29,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcPanelHtml-5a2003b646",
+    "legacyId": "pc-builds-pcPanelHtml",
+    "name": "pcPanelHtml",
+    "symbol": "pcPanelHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 39,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-hardwarePcHtml-727209590b",
+    "legacyId": "pc-builds-hardwarePcHtml",
+    "name": "hardwarePcHtml",
+    "symbol": "hardwarePcHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 53,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcPartDetailHtml-c9e6c0dcf4",
+    "legacyId": "pc-builds-pcPartDetailHtml",
+    "name": "pcPartDetailHtml",
+    "symbol": "pcPartDetailHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 79,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcPartFormHtml-eef7247043",
+    "legacyId": "pc-builds-pcPartFormHtml",
+    "name": "pcPartFormHtml",
+    "symbol": "pcPartFormHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 108,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-pcBuildFormHtml-07dbc12a7e",
+    "legacyId": "pc-builds-pcBuildFormHtml",
+    "name": "pcBuildFormHtml",
+    "symbol": "pcBuildFormHtml",
+    "file": "components/shelf/pc-builds.js",
+    "line": 137,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-openPartDetail-f55dc127e2",
+    "legacyId": "pc-builds-openPartDetail",
+    "name": "openPartDetail",
+    "symbol": "openPartDetail",
+    "file": "components/shelf/pc-builds.js",
+    "line": 156,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-openPartEditor-4600503d6e",
+    "legacyId": "pc-builds-openPartEditor",
+    "name": "openPartEditor",
+    "symbol": "openPartEditor",
+    "file": "components/shelf/pc-builds.js",
+    "line": 173,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-openBuildEditor-b0305867e9",
+    "legacyId": "pc-builds-openBuildEditor",
+    "name": "openBuildEditor",
+    "symbol": "openBuildEditor",
+    "file": "components/shelf/pc-builds.js",
+    "line": 206,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
+    "id": "components-shelf-pc-builds-js-openBuildRemove-907c42845a",
+    "legacyId": "pc-builds-openBuildRemove",
+    "name": "openBuildRemove",
+    "symbol": "openBuildRemove",
+    "file": "components/shelf/pc-builds.js",
+    "line": 237,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
@@ -4589,7 +4751,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsReviews",
     "symbol": "renderStatsReviews",
     "file": "components/statistics/stats.js",
-    "line": 624,
+    "line": 629,
     "category": "Charts & statistics",
     "tab": "stats"
   }

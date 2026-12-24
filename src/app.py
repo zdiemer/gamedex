@@ -1641,7 +1641,7 @@ _HwText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200
 
 
 class HardwareBody(BaseModel):
-    kind: Annotated[str, StringConstraints(pattern="^(console|accessory)$")]
+    kind: Annotated[str, StringConstraints(pattern="^(console|accessory|part)$")]
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     platform: _HwText | None = None
     variant: _HwText | None = None
@@ -1657,6 +1657,23 @@ class HardwareBody(BaseModel):
     gameyeId: int | None = Field(None, ge=1)
     # A custom item's hand-set value (per unit). Ignored while Gameye prices the item.
     manualValue: float | None = Field(None, ge=0, le=1_000_000)
+    # PC parts only (#143): what it is, who made it, its specs, and the build it's in
+    # (null = a loose spare). Ignored, and cleared, for consoles and accessories.
+    partKind: Annotated[str, StringConstraints(pattern="^(" + "|".join(hardware_mod.PART_KINDS) + ")$")] | None = None
+    make: _HwText | None = None
+    specs: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+    buildId: int | None = Field(None, ge=1)
+
+
+class HardwareBuildBody(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    type: Annotated[str, StringConstraints(pattern="^(" + "|".join(hardware_mod.BUILD_TYPES) + ")$")] = "desktop"
+    built: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+
+
+class HardwareMove(BaseModel):
+    buildId: int | None = Field(None, ge=1)     # null = out to spares
 
 
 def _gameye():
@@ -1680,13 +1697,27 @@ def _gameye_hardware(gid: int) -> dict:
 
 
 def _hardware_fields(body: HardwareBody) -> dict:
+    """The body as store fields, with the rules for PC parts applied: a part has a part
+    kind and an existing build (or none), and is never on Gameye; anything else carries
+    no part fields at all."""
     fields = body.model_dump(exclude={"gameyeId", "manualValue"})
-    return {k: (v or None) if isinstance(v, str) else v for k, v in fields.items()}
+    fields = {k: (v or None) if isinstance(v, str) else v for k, v in fields.items()}
+    if body.kind == "part":
+        if body.gameyeId:
+            raise HTTPException(status_code=400, detail="PC parts aren't on Gameye. Value them by hand.")
+        if not body.partKind:
+            raise HTTPException(status_code=400, detail="Say what kind of part it is.")
+        if body.buildId is not None and not HARDWARE.has_build(body.buildId):
+            raise HTTPException(status_code=404, detail="No such build.")
+    else:
+        fields.update(partKind=None, make=None, specs=None, buildId=None)
+    return fields
 
 
 def _hardware_payload():
     items = HARDWARE.items()
-    return {"items": items, "totals": HARDWARE.totals(items),
+    builds = HARDWARE.builds(items)
+    return {"items": items, "builds": builds, "totals": HARDWARE.totals(items, builds),
             "gameye": _secondary.get("gameye") is not None}
 
 
@@ -1717,8 +1748,9 @@ def api_hardware_gameye(q: Annotated[str, StringConstraints(strip_whitespace=Tru
 
 @app.post("/api/hardware")
 def api_hardware_create(body: HardwareBody, user: dict = Depends(require_admin)):
+    fields = _hardware_fields(body)
     link = _gameye_hardware(body.gameyeId) if body.gameyeId else None
-    item = HARDWARE.create(_hardware_fields(body), link=link, manual_value=body.manualValue)
+    item = HARDWARE.create(fields, link=link, manual_value=body.manualValue)
     return {"item": item, **_hardware_payload()}
 
 
@@ -1727,14 +1759,52 @@ def api_hardware_update(item_id: int, body: HardwareBody, user: dict = Depends(r
     current = HARDWARE.get(item_id)
     if not current:
         raise HTTPException(status_code=404, detail="No such item.")
+    fields = _hardware_fields(body)
     kw = {}
     if body.gameyeId != (current["gameye"] or {}).get("id"):
         # Re-fetch on a new link rather than trust prices from the browser.
         kw["link"] = _gameye_hardware(body.gameyeId) if body.gameyeId else None
     if body.gameyeId is None or body.manualValue is not None:
         kw["manual_value"] = body.manualValue
-    item = HARDWARE.update(item_id, _hardware_fields(body), **kw)
+    item = HARDWARE.update(item_id, fields, **kw)
     return {"item": item, **_hardware_payload()}
+
+
+@app.post("/api/hardware/{item_id}/move")
+def api_hardware_move(item_id: int, body: HardwareMove, user: dict = Depends(require_admin)):
+    """Install a PC part in a build, or take it out to spares. Logged on the part."""
+    current = HARDWARE.get(item_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="No such item.")
+    if current["kind"] != "part":
+        raise HTTPException(status_code=400, detail="Only PC parts go in builds.")
+    if body.buildId is not None and not HARDWARE.has_build(body.buildId):
+        raise HTTPException(status_code=404, detail="No such build.")
+    return {"item": HARDWARE.move(item_id, body.buildId), **_hardware_payload()}
+
+
+@app.post("/api/hardware/builds")
+def api_hardware_build_create(body: HardwareBuildBody, user: dict = Depends(require_admin)):
+    build = HARDWARE.create_build(body.model_dump())
+    return {"build": build, **_hardware_payload()}
+
+
+@app.put("/api/hardware/builds/{build_id}")
+def api_hardware_build_update(build_id: int, body: HardwareBuildBody, user: dict = Depends(require_admin)):
+    build = HARDWARE.update_build(build_id, body.model_dump())
+    if not build:
+        raise HTTPException(status_code=404, detail="No such build.")
+    return {"build": build, **_hardware_payload()}
+
+
+@app.delete("/api/hardware/builds/{build_id}")
+def api_hardware_build_delete(build_id: int, parts: Annotated[str, StringConstraints(pattern="^(spare|delete)$")],
+                              user: dict = Depends(require_admin)):
+    """Remove a build. `parts` says what happens to what's in it: `spare` moves each
+    part out to spares (logged), `delete` removes them too. There is no default."""
+    if not HARDWARE.delete_build(build_id, parts):
+        raise HTTPException(status_code=404, detail="No such build.")
+    return _hardware_payload()
 
 
 @app.delete("/api/hardware/{item_id}")

@@ -7,11 +7,12 @@
    only the owner can search Gameye, since each lookup spends the 500/hour budget the
    game prices run on. Rendering is in components/shelf/hardware.js. */
 
-const HW = { items: null, totals: null, gameye: false, failed: false, kind: "", loading: null };
+const HW = { items: null, builds: null, totals: null, gameye: false, failed: false, kind: "", loading: null };
 let hwDialog = null;
 
 function hardwareApply(body) {
   HW.items = body.items || [];
+  HW.builds = body.builds || [];
   HW.totals = body.totals || null;
   HW.gameye = !!body.gameye;
   HW.failed = false;
@@ -37,10 +38,19 @@ function wireHardware() {
   if (!host || host.dataset.wired) return;
   host.dataset.wired = "1";
   host.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-hw-kind], [data-hw], #hwAdd, #hwAddEmpty");
+    const t = e.target.closest("[data-hw-kind], [data-hw], [data-pc-add-to], [data-pc-build-edit], "
+      + "#hwAdd, #hwAddEmpty, #pcAddBuild, #pcAddPart");
     if (!t || !host.contains(t)) return;
     if (t.dataset.hwKind != null) { HW.kind = t.dataset.hwKind; renderHardware(); return; }
     if (t.id === "hwAdd" || t.id === "hwAddEmpty") { openHardwareEditor(null); return; }
+    if (t.id === "pcAddBuild") { openBuildEditor(null); return; }
+    if (t.id === "pcAddPart") { openPartEditor(null); return; }
+    if (t.dataset.pcAddTo) { openPartEditor(null, { buildId: Number(t.dataset.pcAddTo) }); return; }
+    if (t.dataset.pcBuildEdit) {
+      const b = (HW.builds || []).find((x) => String(x.id) === t.dataset.pcBuildEdit);
+      if (b) openBuildEditor(b);
+      return;
+    }
     const item = (HW.items || []).find((i) => String(i.id) === t.dataset.hw);
     if (item) openHardwareDetail(item);
   });
@@ -56,6 +66,34 @@ async function removeHardware(item) {
   try {
     hardwareApply(await fetchJSON(`api/hardware/${encodeURIComponent(item.id)}`, { method: "DELETE" }));
     showToast(`Removed ${item.name}`, "i-trash");
+  } catch (err) {
+    showToast(apiErrorMessage(err, "Couldn't remove it."), "i-alert");
+  }
+  renderHardware();
+}
+
+// PC parts (#143): install in a build (or null, out to spares). Resolves to the moved part.
+async function moveHardwarePart(part, buildId) {
+  try {
+    const res = await fetchJSON(`api/hardware/${encodeURIComponent(part.id)}/move`, { json: { buildId } });
+    hardwareApply(res);
+    const to = (HW.builds || []).find((b) => b.id === buildId);
+    showToast(`Moved to ${to ? to.name : "spares"}`, "i-check");
+    renderHardware();
+    return res.item;
+  } catch (err) {
+    showToast(apiErrorMessage(err, "Couldn't move it."), "i-alert");
+    return null;
+  }
+}
+
+// Remove a build; `parts` is "spare" (move them out) or "delete" (remove them too).
+async function removeHardwareBuild(build, parts) {
+  hwDialog?.close();
+  try {
+    hardwareApply(await fetchJSON(`api/hardware/builds/${encodeURIComponent(build.id)}?parts=${parts}`,
+                                  { method: "DELETE" }));
+    showToast(`Removed ${build.name}`, "i-trash");
   } catch (err) {
     showToast(apiErrorMessage(err, "Couldn't remove it."), "i-alert");
   }

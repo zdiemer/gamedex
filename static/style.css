@@ -7248,3 +7248,38 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .hw-d-img { max-width: 220px; }
   .hw-dialog .ed-search { flex-wrap: wrap; }
 }
+
+/* ---- PC hardware (#143): builds as the shared panel, parts as rows ------------------ */
+.hw-pc .hw-group-h { flex-wrap: wrap; }
+.hw-pc .hw-group-h .pc-acts { margin-left: auto; }
+.pc-acts { display: inline-flex; gap: 6px; }
+.pc-acts .btn { padding: 5px 10px; font-size: 12px; }
+.pc-builds { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.pc-build { margin: 0; }
+.pc-build .hltb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 10px; margin-bottom: 4px;
+  font: inherit; text-transform: none; letter-spacing: 0; color: var(--text); }
+.pc-build-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 140px; }
+.pc-build-t b { font: 700 14px var(--display); }
+.pc-build-t em, .pc-est { font-style: normal; font-size: 11.5px; color: var(--dim); }
+.pc-build .pc-acts { flex: none; }
+.pc-parts { display: flex; flex-direction: column; margin-top: 6px; }
+.pc-part { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: baseline; width: 100%;
+  padding: 7px 4px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+.pc-part:first-child { border-top: 0; }
+.pc-part:hover, .pc-part:focus-visible { background: var(--surface); }
+.pc-part-k { font: 600 10.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.pc-part-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc-part-n b { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.pc-part-n em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.pc-part-v { font-variant-numeric: tabular-nums; font-size: 13px; }
+.pc-none { margin: 8px 0 2px; font-size: 12.5px; }
+.pc-moves { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.pc-moves span { color: var(--dim); }
+.pc-move { flex-direction: row; align-items: center; gap: 8px; }
+.pc-remove { margin: 4px 0 8px; font-size: 13.5px; line-height: 1.5; }
+@media (max-width: 640px) {
+  .pc-builds { grid-template-columns: 1fr; }
+  .pc-part { grid-template-columns: 74px 1fr auto; }
+  .hw-pc .hw-group-h .pc-acts { margin-left: 0; width: 100%; }
+}
