@@ -63,6 +63,7 @@ import steam_user as steam_user_mod
 import xbox_user as xbox_user_mod
 import gamerankings as gr_mod
 import hardware as hardware_mod
+import pcprice as pcprice_mod
 import og as og_mod
 import screenscraper as screenscraper_mod
 import shelf as shelf_mod
@@ -1634,8 +1635,11 @@ def api_upc_learn(code: str, body: UpcLearn, user: dict = Depends(require_admin)
 # Public to read, like the games; owner-only to change. Gameye lookups are owner-only
 # too, since they spend the 500/hour budget game pricing runs on.
 HARDWARE = hardware_mod.Hardware(os.environ.get("HARDWARE_DB", "/data/hardware.sqlite"))
+# eBay sold medians for PC parts (#149). Keyless and CC BY-NC; see pcprice.py.
+PCPRICE = pcprice_mod.PcPriceClient() if _on("PCPRICE_ENABLED") else None
 if enricher:
     enricher.hardware = HARDWARE
+    enricher.pcprice = PCPRICE
 
 _HwText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
@@ -1663,6 +1667,8 @@ class HardwareBody(BaseModel):
     make: _HwText | None = None
     specs: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
     buildId: int | None = Field(None, ge=1)
+    # The pcprice.watch model a part is priced from (#149), or null to value it by hand.
+    marketId: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,64}$")] | None = None
 
 
 class HardwareBuildBody(BaseModel):
@@ -1696,11 +1702,62 @@ def _gameye_hardware(gid: int) -> dict:
     return rec
 
 
+def _pcprice():
+    if PCPRICE is None:
+        raise HTTPException(status_code=503, detail="pcprice.watch is turned off on this server.")
+    return PCPRICE
+
+
+def _market_models() -> list[dict]:
+    """pcprice.watch's tracked models, from the cache, refetched when it is a week old.
+    A failed refetch serves the old list when there is one."""
+    models, stale = HARDWARE.market_models()
+    if stale and PCPRICE is not None:
+        try:
+            if HARDWARE.set_market_models(_pcprice().models()):
+                models, _ = HARDWARE.market_models()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            log.warning("pcprice models: %s", exc)
+            if not models:
+                raise HTTPException(status_code=502, detail="pcprice.watch didn't answer. Try again in a minute.")
+    return models
+
+
+def _market_model(body: HardwareBody) -> dict:
+    """The tracked model a part is linked to, checked against the part's kind."""
+    types = pcprice_mod.PART_TYPES.get(body.partKind)
+    if not types:
+        raise HTTPException(status_code=400, detail="pcprice.watch doesn't price that kind of part.")
+    model = next((m for m in _market_models() if m["id"] == body.marketId), None)
+    if model is None:
+        raise HTTPException(status_code=404, detail="pcprice.watch doesn't track that model.")
+    if model["partType"] not in types:
+        raise HTTPException(status_code=400, detail="That model is a different kind of part.")
+    return model
+
+
+def _market_link(model: dict) -> dict:
+    """The model with its prices, fetched now rather than trusted from the browser."""
+    try:
+        prices = _pcprice().price(model["id"])
+    except HTTPException:
+        raise
+    except pcprice_mod.PcPriceError as exc:
+        log.warning("pcprice %s: %s", model["id"], exc)
+        raise HTTPException(status_code=404, detail="pcprice.watch doesn't track that model.")
+    except Exception as exc:
+        log.warning("pcprice %s: %s", model["id"], exc)
+        raise HTTPException(status_code=502, detail="pcprice.watch didn't answer. Try again in a minute.")
+    return {"model": model, "prices": prices}
+
+
 def _hardware_fields(body: HardwareBody) -> dict:
     """The body as store fields, with the rules for PC parts applied: a part has a part
     kind and an existing build (or none), and is never on Gameye; anything else carries
     no part fields at all."""
-    fields = body.model_dump(exclude={"gameyeId", "manualValue"})
+    fields = body.model_dump(exclude={"gameyeId", "manualValue", "marketId"})
     fields = {k: (v or None) if isinstance(v, str) else v for k, v in fields.items()}
     if body.kind == "part":
         if body.gameyeId:
@@ -1718,7 +1775,7 @@ def _hardware_payload():
     items = HARDWARE.items()
     builds = HARDWARE.builds(items)
     return {"items": items, "builds": builds, "totals": HARDWARE.totals(items, builds),
-            "gameye": _secondary.get("gameye") is not None}
+            "gameye": _secondary.get("gameye") is not None, "market": PCPRICE is not None}
 
 
 @app.get("/api/hardware")
@@ -1746,11 +1803,21 @@ def api_hardware_gameye(q: Annotated[str, StringConstraints(strip_whitespace=Tru
         raise HTTPException(status_code=502, detail="Gameye didn't answer. Try again in a minute.")
 
 
+@app.get("/api/hardware/market/models")
+def api_hardware_market_models(user: dict = Depends(require_admin)):
+    """The models a PC part can be priced from, and which part kinds take which types."""
+    _pcprice()
+    return {"models": _market_models(), "kinds": pcprice_mod.PART_TYPES,
+            "attribution": pcprice_mod.ATTRIBUTION, "site": pcprice_mod.SITE}
+
+
 @app.post("/api/hardware")
 def api_hardware_create(body: HardwareBody, user: dict = Depends(require_admin)):
     fields = _hardware_fields(body)
     link = _gameye_hardware(body.gameyeId) if body.gameyeId else None
-    item = HARDWARE.create(fields, link=link, manual_value=body.manualValue)
+    wanted = body.marketId if body.kind == "part" else None
+    market = _market_link(_market_model(body)) if wanted else None
+    item = HARDWARE.create(fields, link=link, manual_value=body.manualValue, market=market)
     return {"item": item, **_hardware_payload()}
 
 
@@ -1766,6 +1833,11 @@ def api_hardware_update(item_id: int, body: HardwareBody, user: dict = Depends(r
         kw["link"] = _gameye_hardware(body.gameyeId) if body.gameyeId else None
     if body.gameyeId is None or body.manualValue is not None:
         kw["manual_value"] = body.manualValue
+    wanted = body.marketId if body.kind == "part" else None
+    if wanted != (current["market"] or {}).get("id"):
+        kw["market"] = _market_link(_market_model(body)) if wanted else None
+    elif wanted and PCPRICE is not None:
+        _market_model(body)          # the same link, still checked against the part's kind
     item = HARDWARE.update(item_id, fields, **kw)
     return {"item": item, **_hardware_payload()}
 

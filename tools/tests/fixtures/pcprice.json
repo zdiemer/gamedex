@@ -1,0 +1,82 @@
+{
+ "_note": "Captured from https://www.pcprice.watch/check/mcp (CC BY-NC 4.0, pcprice.watch) and the ECB daily reference rates on 2026-12-24; models list trimmed.",
+ "list_tracked_models": {
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+   "content": [
+    {
+     "type": "text",
+     "text": "{\"models\": [{\"id\": \"gtx1660super\", \"name\": \"GTX 1660 Super\", \"part_type\": \"GPU\"}, {\"id\": \"rx6800xt\", \"name\": \"RX 6800 XT\", \"part_type\": \"GPU\"}, {\"id\": \"ryzen_7_5800x3d\", \"name\": \"Ryzen 7 5800X3D\", \"part_type\": \"CPU\"}, {\"id\": \"core_i5_12600k\", \"name\": \"Core i5-12600K\", \"part_type\": \"CPU\"}, {\"id\": \"z790\", \"name\": \"Z790\", \"part_type\": \"MOTHERBOARD\"}, {\"id\": \"b550\", \"name\": \"B550\", \"part_type\": \"MOTHERBOARD\"}, {\"id\": \"ddr4_32gb_2x16\", \"name\": \"DDR4 32GB (2x16GB)\", \"part_type\": \"RAM\"}, {\"id\": \"rtx3070\", \"name\": \"RTX 3070\", \"part_type\": \"GPU\"}, {\"id\": \"rtx3080\", \"name\": \"RTX 3080\", \"part_type\": \"GPU\"}, {\"id\": \"iphone_15_pro\", \"name\": \"iPhone 15 Pro\", \"part_type\": \"IPHONE\"}, {\"id\": \"psu_corsair_rm850x\", \"name\": \"Corsair RM850x\", \"part_type\": \"PSU\"}, {\"id\": \"tesla_p40\", \"name\": \"Tesla P40 24GB\", \"part_type\": \"AIGPU\"}, {\"id\": \"monitor_u2720q\", \"name\": \"Dell U2720Q\", \"part_type\": \"MONITOR\"}]}"
+    }
+   ]
+  }
+ },
+ "get_used_price_rtx3080_us": {
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+   "content": [
+    {
+     "type": "text",
+     "text": "{\"all_conditions_30d\":{\"median_eur\":460,\"p25_eur\":428.5,\"p75_eur\":503.79,\"sales\":236},\"attribution\":\"pcprice.watch used-price data, CC BY-NC 4.0. Credit it with a visible, clickable link to the source page: attribution_html is ready to paste. Commercial reuse needs written permission: contact@pcprice.watch.\",\"attribution_html\":\"Price data: \\u003ca href=\\\"https://www.pcprice.watch/search/RTX3080/US/GPU\\\"\\u003epcprice.watch\\u003c/a\\u003e (CC BY-NC 4.0)\",\"data_as_of\":\"2026-12-24T08:27:44Z\",\"model\":\"RTX 3080\",\"model_id\":\"rtx3080\",\"msrp_usd\":699,\"note\":\"Sold prices on eBay, item price only (shipping not included), converted to EUR. Sales = number of sold listings in the window.\",\"page_url\":\"https://www.pcprice.watch/search/RTX3080/US/GPU?utm_medium=get_used_price\\u0026utm_source=mcp\",\"part_type\":\"GPU\",\"scope\":\"EBAY_US\",\"used_30d\":{\"median_eur\":459.49,\"p25_eur\":427.43,\"p75_eur\":502.7,\"sales\":230},\"used_90d\":{\"median_eur\":435.41,\"p25_eur\":391.66,\"p75_eur\":467.75,\"sales\":483}}"
+    }
+   ],
+   "structuredContent": {
+    "all_conditions_30d": {
+     "median_eur": 460,
+     "p25_eur": 428.5,
+     "p75_eur": 503.79,
+     "sales": 236
+    },
+    "attribution": "pcprice.watch used-price data, CC BY-NC 4.0. Credit it with a visible, clickable link to the source page: attribution_html is ready to paste. Commercial reuse needs written permission: contact@pcprice.watch.",
+    "attribution_html": "Price data: <a href=\"https://www.pcprice.watch/search/RTX3080/US/GPU\">pcprice.watch</a> (CC BY-NC 4.0)",
+    "data_as_of": "2026-12-24T08:27:44Z",
+    "model": "RTX 3080",
+    "model_id": "rtx3080",
+    "msrp_usd": 699,
+    "note": "Sold prices on eBay, item price only (shipping not included), converted to EUR. Sales = number of sold listings in the window.",
+    "page_url": "https://www.pcprice.watch/search/RTX3080/US/GPU?utm_medium=get_used_price&utm_source=mcp",
+    "part_type": "GPU",
+    "scope": "EBAY_US",
+    "used_30d": {
+     "median_eur": 459.49,
+     "p25_eur": 427.43,
+     "p75_eur": 502.7,
+     "sales": 230
+    },
+    "used_90d": {
+     "median_eur": 435.41,
+     "p25_eur": 391.66,
+     "p75_eur": 467.75,
+     "sales": 483
+    }
+   }
+  }
+ },
+ "get_used_price_unknown": {
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+   "content": [
+    {
+     "type": "text",
+     "text": "\"gtx1070\" is not a tracked model. Closest tracked models: GTX 1650, GTX 1660, RTX 2070, RTX 3070, RTX 4070. list_tracked_models has the full list."
+    }
+   ],
+   "structuredContent": {
+    "attribution": "",
+    "attribution_html": "",
+    "data_as_of": "",
+    "model": "",
+    "model_id": "",
+    "note": "",
+    "page_url": "",
+    "part_type": "",
+    "scope": ""
+   },
+   "isError": true
+  }
+ },
+ "ecb_daily": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gesmes:Envelope xmlns:gesmes=\"http://www.gesmes.org/xml/2002-08-01\" xmlns=\"http://www.ecb.int/vocabulary/2002-08-01/eurofxref\">\n\t<gesmes:subject>Reference rates</gesmes:subject>\n\t<gesmes:Sender>\n\t\t<gesmes:name>European Central Bank</gesmes:name>\n\t</gesmes:Sender>\n\t<Cube><Cube time='2026-12-24'>\n\t\t\t<Cube currency='USD' rate='1.0695'/>\n\t\t\t<Cube currency='JPY' rate='173.21'/>\n\t\t\t<Cube currency='GBP' rate='0.83718'/>\n</Cube></Cube>\n</gesmes:Envelope>\n"
+}

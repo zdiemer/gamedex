@@ -266,12 +266,27 @@ parts' manual values, shown as a manual estimate with how many parts are unvalue
 Removing a build asks whether its parts move to spares (each move logged) or are
 removed with it.
 
+**Market prices** (#149, `src/pcprice.py`): a part can be linked to one of
+[pcprice.watch](https://www.pcprice.watch/methodology)'s ~250 tracked models, picked
+from a list filtered by its kind (GPU, CPU, motherboard chipset, RAM, PSU, monitor).
+Nothing is matched automatically. The part is then valued at the model's eBay **sold**
+median in the US over 30 days (90 days when 30 has fewer than 5 sales), times its
+quantity, converted from EUR at the ECB's daily reference rate. Linked parts are
+re-priced weekly after the Gameye hardware pass. A model with no recent sales, or an
+unlinked part, falls back to the value set by hand. The data is CC BY-NC 4.0, so
+every market value on the page carries the "Price data: pcprice.watch" credit link,
+and the part's detail links to its model's page. Market values are still PC
+estimates: shown on the part and summed per build, split from the by-hand figures,
+and never counted in a total or the value history. `igdb.pcprice: false`
+(`PCPRICE_ENABLED`) turns the client off. The research behind the choice is on #144.
+
 Endpoints: `GET /api/hardware` (public; returns `items`, `builds` and `totals`, with
 the PC figures under `totals.pc`), `GET /api/hardware/gameye?q=&kind=`,
 `POST /api/hardware`, `PUT/DELETE /api/hardware/{id}`, `POST /api/hardware/{id}/move`,
-`POST /api/hardware/builds`, `PUT /api/hardware/builds/{id}` and
-`DELETE /api/hardware/builds/{id}?parts=spare|delete` (admin). Tests:
-`tools/tests/hardware_tracking.py`.
+`POST /api/hardware/builds`, `PUT /api/hardware/builds/{id}`,
+`DELETE /api/hardware/builds/{id}?parts=spare|delete` and
+`GET /api/hardware/market/models` (admin). Tests: `tools/tests/hardware_tracking.py`,
+`tools/tests/pc_market_prices.py`.
 
 ## The IGDB catalogue
 

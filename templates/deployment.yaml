@@ -151,6 +151,8 @@ spec:
               value: {{ .Values.igdb.fallback | quote }}
             - name: GAMEEYE_ENABLED
               value: {{ .Values.igdb.gameye | quote }}
+            - name: PCPRICE_ENABLED
+              value: {{ .Values.igdb.pcprice | quote }}
             - name: VALUE_RESCRAPE_DAYS
               value: {{ .Values.igdb.valueRescrapeDays | default 7 | quote }}
             - name: ARCADEDB_ENABLED

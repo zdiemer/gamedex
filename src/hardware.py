@@ -25,6 +25,11 @@ part is valued by hand, and none of it is counted in the totals or the value his
 Moving a part between builds or out to spares is one write, logged on the part
 (`build_log`), so its history goes where it goes.
 
+A part can also be linked to a pcprice.watch model (#149, pcprice.py), which prices it
+at the model's eBay sold median. That market value takes the place of its manual one
+while there is one, but it is still a PC part's value: shown, summed per build, and
+never counted, since a model's median is an estimate of this card's worth, not a price.
+
 Built for one owner. Every read and write goes through this class, so the owner column
 per-user libraries will need (#52) is one ALTER TABLE and a WHERE clause here.
 """
@@ -61,7 +66,10 @@ _FIELDS = (
 )
 # Added for PC parts (#143), migrated onto tables made before it.
 _PART_COLUMNS = {"make": "TEXT", "specs": "TEXT", "part_kind": "TEXT",
-                 "build_id": "INTEGER", "build_log": "TEXT"}
+                 "build_id": "INTEGER", "build_log": "TEXT",
+                 # The pcprice.watch link (#149): the model id, the model as picked
+                 # ({id, name, partType}), its latest prices and when they were fetched.
+                 "pcw_id": "TEXT", "pcw": "TEXT", "pcw_prices": "TEXT", "pcw_at": "TEXT"}
 
 
 def gameye_value(condition, has_box, has_manual, quantity, prices) -> float | None:
@@ -85,6 +93,14 @@ def gameye_value(condition, has_box, has_manual, quantity, prices) -> float | No
     if each is None:
         return None
     return round(each * max(1, int(quantity or 1)), 2)
+
+
+def _split(parts: list[dict]) -> dict:
+    """A set of valued PC parts' sum split by where the values came from."""
+    market = [i for i in parts if i["valueSource"] == "market"]
+    manual = [i for i in parts if i["valueSource"] == "manual"]
+    return {"marketValue": round(sum(i["value"] for i in market), 2), "marketParts": len(market),
+            "manualValue": round(sum(i["value"] for i in manual), 2), "manualParts": len(manual)}
 
 
 class Hardware:
@@ -116,24 +132,34 @@ class Hardware:
             " type TEXT NOT NULL DEFAULT 'desktop', built TEXT, notes TEXT,"
             " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
         )
+        # pcprice.watch's tracked models, for the part editor's picker (#149).
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS pcprice_models("
+            " id TEXT PRIMARY KEY, name TEXT NOT NULL, part_type TEXT NOT NULL, fetched_at TEXT NOT NULL)"
+        )
         self._db.commit()
 
     # -- reads -------------------------------------------------------------------
     def _item(self, r: sqlite3.Row) -> dict:
         link = json.loads(r["gameye"]) if r["gameye"] else None
         prices = json.loads(r["prices"]) if r["prices"] else None
-        value = None
+        qty = max(1, r["quantity"] or 1)
+        value, source = None, None
         if r["gameye_id"] is not None:
             value = gameye_value(r["condition"], r["has_box"], r["has_manual"], r["quantity"], prices)
+            source = "gameye" if value is not None else None
+        model = json.loads(r["pcw"]) if r["pcw_id"] and r["pcw"] else None
+        market = json.loads(r["pcw_prices"]) if r["pcw_id"] and r["pcw_prices"] else None
+        if value is None and market and market.get("median") is not None:
+            # A pcprice.watch median (#149): a PC part's market estimate, never counted.
+            value, source = round(market["median"] * qty, 2), "market"
         manual = r["manual_value"]
         if value is not None:
-            source = "gameye"
+            pass
         elif manual is not None:
             # A custom item, or a linked one Gameye hasn't priced: still worth showing,
             # still labelled as the owner's own number, still never added in.
-            source, value = "manual", round(manual * max(1, r["quantity"] or 1), 2)
-        else:
-            source = None
+            source, value = "manual", round(manual * qty, 2)
         return {
             "id": r["id"], "kind": r["kind"], "name": r["name"], "platform": r["platform"],
             "variant": r["variant"], "region": r["region"], "condition": r["condition"],
@@ -143,6 +169,7 @@ class Hardware:
             "moves": json.loads(r["build_log"]) if r["build_log"] else [],
             "gameye": link, "image": image_url((link or {}).get("image")),
             "prices": prices, "pricedAt": r["priced_at"],
+            "market": model, "marketPrices": market, "marketAt": r["pcw_at"],
             "manualValue": manual, "manualAt": r["manual_at"],
             "value": value, "valueSource": source,
             "createdAt": r["created_at"], "updatedAt": r["updated_at"],
@@ -163,7 +190,8 @@ class Hardware:
     @staticmethod
     def totals(items: list[dict], builds: list[dict] | None = None) -> dict:
         """The hardware figure (Gameye-valued items only), the manual one beside it, and
-        PC hardware's own manual estimate, which is counted in neither."""
+        PC hardware's own estimate (eBay sold medians plus values set by hand), which is
+        counted in neither."""
         kit = [i for i in items if i["kind"] != "part"]
         parts = [i for i in items if i["kind"] == "part"]
         priced = [i for i in kit if i["valueSource"] == "gameye"]
@@ -180,8 +208,9 @@ class Hardware:
                 "builds": len(builds or []),
                 "parts": len(parts),
                 "spares": sum(1 for i in parts if i["buildId"] is None),
-                "manualValue": round(sum(i["value"] for i in valued_parts), 2),
+                "value": round(sum(i["value"] for i in valued_parts), 2),
                 "valued": len(valued_parts),
+                **_split(valued_parts),
             },
         }
 
@@ -230,9 +259,20 @@ class Hardware:
             out["has_box"] = out["has_manual"] = 1         # complete means both are there
         return out
 
-    def create(self, fields: dict, link: dict | None = None, manual_value=None) -> dict:
+    @staticmethod
+    def _market_cols(market: dict | None) -> dict:
+        """The pcprice.watch columns for `market` = {"model": model_record, "prices":
+        price_record or None}, or None to unlink."""
+        if market is None:
+            return {"pcw_id": None, "pcw": None, "pcw_prices": None, "pcw_at": None}
+        m = market["model"]
+        return {"pcw_id": m["id"], "pcw": json.dumps({k: m.get(k) for k in ("id", "name", "partType")}),
+                "pcw_prices": json.dumps(market["prices"]) if market.get("prices") else None,
+                "pcw_at": _now()}
+
+    def create(self, fields: dict, link: dict | None = None, manual_value=None, market=None) -> dict:
         cols = {**self._plain_cols(fields), **self._link_cols(link),
-                **self._manual_cols(None, manual_value)}
+                **self._manual_cols(None, manual_value), **self._market_cols(market)}
         if fields.get("buildId") is not None:
             cols["build_id"] = fields["buildId"]
         cols["created_at"] = cols["updated_at"] = _now()
@@ -246,9 +286,11 @@ class Hardware:
 
     _UNCHANGED = object()
 
-    def update(self, item_id: int, fields: dict, link=_UNCHANGED, manual_value=_UNCHANGED) -> dict | None:
+    def update(self, item_id: int, fields: dict, link=_UNCHANGED, manual_value=_UNCHANGED,
+               market=_UNCHANGED) -> dict | None:
         """Change an item. `link` is a fresh Gameye record, None to unlink, or omitted to
-        keep the current link (and its prices) as they are."""
+        keep the current link (and its prices) as they are; `market` the same for a PC
+        part's pcprice.watch model."""
         with self._lock:
             current = self._db.execute("SELECT * FROM hardware WHERE id=?", (item_id,)).fetchone()
             if not current:
@@ -258,6 +300,8 @@ class Hardware:
                 cols.update(self._link_cols(link))
             if manual_value is not self._UNCHANGED:
                 cols.update(self._manual_cols(current, manual_value))
+            if market is not self._UNCHANGED:
+                cols.update(self._market_cols(market))
             if "buildId" in fields:
                 cols.update(self._move_cols(current, fields["buildId"]))
             cols["updated_at"] = _now()
@@ -290,7 +334,7 @@ class Hardware:
             return self._db.execute("SELECT 1 FROM hardware_builds WHERE id=?", (build_id,)).fetchone() is not None
 
     def builds(self, items: list[dict] | None = None) -> list[dict]:
-        """Every build with its parts' manual-estimate sum."""
+        """Every build with its parts' estimate: the sum, and how much of it is market."""
         items = self.items() if items is None else items
         with self._lock:
             rows = self._db.execute(
@@ -302,7 +346,7 @@ class Hardware:
             out.append({
                 "id": r["id"], "name": r["name"], "type": r["type"], "built": r["built"],
                 "notes": r["notes"], "parts": len(parts), "valued": len(valued),
-                "value": round(sum(i["value"] for i in valued), 2),
+                "value": round(sum(i["value"] for i in valued), 2), **_split(valued),
                 "createdAt": r["created_at"], "updatedAt": r["updated_at"],
             })
         return out
@@ -397,4 +441,66 @@ class Hardware:
             if self.set_prices(item_id, gid, rec.get("prices")):
                 n += 1
         log.info("hardware: re-priced %d linked items", n)
+        return n
+
+    # -- pcprice.watch market prices (#149) -----------------------------------------
+    def market_models(self, max_age_days: int = 7) -> tuple[list[dict], bool]:
+        """The cached tracked models, and whether the list is due a refetch (never
+        fetched, or fetched `max_age_days` or more ago)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, name, part_type, fetched_at FROM pcprice_models ORDER BY part_type, name").fetchall()
+        at = min((r[3] for r in rows), default=None)
+        stale = at is None or (datetime.now(timezone.utc) - datetime.fromisoformat(at)).days >= max_age_days
+        return [{"id": r[0], "name": r[1], "partType": r[2]} for r in rows], stale
+
+    def set_market_models(self, models: list[dict]) -> int:
+        """Replace the cached list, unless the fetch came back empty."""
+        if not models:
+            return 0
+        now = _now()
+        with self._lock:
+            self._db.execute("DELETE FROM pcprice_models")
+            self._db.executemany("INSERT OR REPLACE INTO pcprice_models VALUES(?,?,?,?)",
+                                 [(m["id"], m["name"], m["partType"], now) for m in models])
+            self._db.commit()
+        return len(models)
+
+    def market_linked(self) -> list[tuple[int, str]]:
+        """(item id, model id) for every part linked to pcprice.watch."""
+        with self._lock:
+            return [tuple(r) for r in self._db.execute(
+                "SELECT id, pcw_id FROM hardware WHERE pcw_id IS NOT NULL AND kind='part' ORDER BY id")]
+
+    def set_market_prices(self, item_id: int, model_id: str, prices: dict | None) -> bool:
+        """Store fresh prices, unless the part was re-linked or unlinked meanwhile. A
+        model with too few sales this week (None) clears its old price rather than
+        keeping a stale one; the part shows its manual value until it sells again."""
+        with self._lock:
+            n = self._db.execute(
+                "UPDATE hardware SET pcw_prices=?, pcw_at=? WHERE id=? AND pcw_id=?",
+                (json.dumps(prices) if prices else None, _now(), item_id, model_id)).rowcount
+            self._db.commit()
+        return n > 0
+
+    def refresh_market(self, client, stop=None) -> int:
+        """Refresh the model list, then re-price every linked part, one request each
+        through the client's limiter. A failed lookup keeps the last prices. Returns
+        how many parts were updated."""
+        try:
+            self.set_market_models(client.models())
+        except Exception as exc:
+            log.warning("pcprice: model list failed: %s", exc)
+        n = 0
+        for item_id, mid in self.market_linked():
+            if stop is not None and stop.is_set():
+                break
+            try:
+                prices = client.price(mid)
+            except Exception as exc:              # keep the old price; try again next week
+                log.warning("hardware %s: pcprice %s lookup failed: %s", item_id, mid, exc)
+                continue
+            if self.set_market_prices(item_id, mid, prices):
+                n += 1
+        log.info("hardware: re-priced %d parts from pcprice.watch", n)
         return n

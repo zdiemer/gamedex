@@ -323,6 +323,7 @@ class Enricher(EnricherStore, EnricherBackfills):
         # Set by app.py to the Hardware store (#142): the value loop re-prices linked
         # consoles and accessories after the game scrape, and the snapshot records them.
         self.hardware = None
+        self.pcprice = None        # pcprice.PcPriceClient, set by app.py (#149)
         self._sources = ["igdb"] + list(self._secondary)
 
         self._lock = threading.Lock()
@@ -493,6 +494,10 @@ class Enricher(EnricherStore, EnricherBackfills):
                     # client and limiter, so it can never hold up a game's price.
                     if self.hardware is not None and "gameye" in self._secondary:
                         self.hardware.refresh_prices(self._secondary["gameye"], stop=self._stop)
+                    # PC parts' eBay sold medians (#149): a separate keyless service, so
+                    # it doesn't need Gameye, but rides the same weekly schedule.
+                    if self.hardware is not None and self.pcprice is not None:
+                        self.hardware.refresh_market(self.pcprice, stop=self._stop)
                     self._kv_set("gameye_scraped", datetime.now(timezone.utc).date().isoformat())
                 self.snapshot_value()
             except Exception as exc:
