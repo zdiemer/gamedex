@@ -4327,20 +4327,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(0,0,0,.40)), var(--plastic); }
 
 /* CARDBOARD: printed and matte. No sleeve, so only a faint varnish sheen; a paper grain over the
-   print; corners worn a shade lighter. Its edges are the same printed board, in the box's colour. */
+   print; corners worn a shade lighter. Its edges are the same printed board, in the box's colour
+   (their folds and wear are baked, below — grain on top of that read as felt). */
 .sh-case[data-mat="card"] .f-front::after { opacity:calc(var(--sheen, .3) * .35); }
 .sh-case[data-mat="card"] .f-front::before, .sh-case[data-mat="card"] .f-back::before {
-  inset:0; border-radius:1px; opacity:.5;                 /* print on board is nearly smooth */
+  inset:0; border-radius:1px; opacity:.3;                 /* print on board is nearly smooth */
   background: var(--grain) 0 0 / 140px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 7px rgba(0,0,0,.30); }
 .sh-case[data-mat="card"] .f-right {
-  background: var(--grain) 0 0 / 140px, linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.40)),
+  background: linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.40)),
     color-mix(in srgb, var(--hue) 70%, #101010); }
 .sh-case[data-mat="card"] .f-top {
-  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(255,255,255,.18), rgba(0,0,0,.25)),
+  background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(0,0,0,.25)),
     color-mix(in srgb, var(--hue) 70%, #101010); }
 .sh-case[data-mat="card"] .f-bottom {
-  background: var(--grain) 0 0 / 140px, linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.1)),
+  background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.1)),
     color-mix(in srgb, var(--hue) 70%, #101010); }
 
 /* JEWEL CASE: clear, square-cornered, the light caught hard on its lid; the edges are clear
@@ -4352,8 +4353,48 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .sh-case[data-mat="jewel"] .f-right {
   background: linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,.05) 40%, rgba(0,0,0,.35)), #59606a; }
 .sh-case[data-mat="jewel"] .f-top, .sh-case[data-mat="jewel"] .f-bottom {
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255,255,255,.28), rgba(0,0,0,.30)), #5d646e; }
+  background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(0,0,0,.30)), #5d646e; }
+
+/* ---- the baked shape (tools/shelf_bake) ---------------------------------------------------
+   Each kind of case modelled in Blender and every face rendered against a flat plane in the
+   same light; what's left is the shape alone — the rounded shell, the seam round the sides,
+   the hinge lines, the thumb notch, a box's worn folds, a jewel case's lid break and grip ribs —
+   as black-and-white alpha laid straight over the face (no blend mode: see .md-disc).
+
+   NINE-SLICED, in real millimetres: the corners and the detail near the ends keep their size on
+   every platform's case and only the plain middle stretches. Slice numbers are image pixels at
+   4/mm (bake.py PPM); widths are the same millimetres at the shelf's scale. A zero-width border
+   and an explicit border-image-width, so it never moves a face's content. */
+.sh-case { --pxmm: 1.28px; }                       /* must match PX_MM (shelf.js) */
+.sh-case .f-left::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:2; }
+.sh-case .f-front::before, .sh-case .f-back::before,
+.sh-case .f-left::after, .sh-case .f-right, .sh-case .f-top, .sh-case .f-bottom {
+  border:0 solid transparent; }
+.sh-case .f-back::before { transform:scaleX(-1); }   /* the back's spine is on its right */
+.sh-case[data-mat="keep"] .f-front::before, .sh-case[data-mat="keep"] .f-back::before {
+  border-image:url(shelf-mats/keep-front.webp) 24 24 24 40 fill /
+    calc(6 * var(--pxmm)) calc(6 * var(--pxmm)) calc(6 * var(--pxmm)) calc(10 * var(--pxmm)); }
+.sh-case[data-mat="keep"] .f-right { border-image:url(shelf-mats/keep-right.webp) 24 0 fill / calc(6 * var(--pxmm)) 0; }
+.sh-case[data-mat="keep"] .f-left::after { border-image:url(shelf-mats/keep-left.webp) 24 0 fill / calc(6 * var(--pxmm)) 0; }
+.sh-case[data-mat="keep"] .f-top { border-image:url(shelf-mats/keep-top.webp) 0 24 0 40 fill /
+  0 calc(6 * var(--pxmm)) 0 calc(10 * var(--pxmm)); }
+.sh-case[data-mat="keep"] .f-bottom { border-image:url(shelf-mats/keep-bottom.webp) 0 24 0 40 fill /
+  0 calc(6 * var(--pxmm)) 0 calc(10 * var(--pxmm)); }
+.sh-case[data-mat="card"] .f-front::before, .sh-case[data-mat="card"] .f-back::before {
+  border-image:url(shelf-mats/card-front.webp) 20 fill / calc(5 * var(--pxmm)); }
+.sh-case[data-mat="card"] .f-right { border-image:url(shelf-mats/card-right.webp) 20 0 fill / calc(5 * var(--pxmm)) 0; }
+.sh-case[data-mat="card"] .f-left::after { border-image:url(shelf-mats/card-left.webp) 20 0 fill / calc(5 * var(--pxmm)) 0; }
+.sh-case[data-mat="card"] .f-top { border-image:url(shelf-mats/card-top.webp) 0 20 fill / 0 calc(5 * var(--pxmm)); }
+.sh-case[data-mat="card"] .f-bottom { border-image:url(shelf-mats/card-bottom.webp) 0 20 fill / 0 calc(5 * var(--pxmm)); }
+.sh-case[data-mat="jewel"] .f-front::before, .sh-case[data-mat="jewel"] .f-back::before {
+  border-image:url(shelf-mats/jewel-front.webp) 20 20 20 36 fill /
+    calc(5 * var(--pxmm)) calc(5 * var(--pxmm)) calc(5 * var(--pxmm)) calc(9 * var(--pxmm)); }
+.sh-case[data-mat="jewel"] .f-right { border-image:url(shelf-mats/jewel-right.webp) 20 0 fill / calc(5 * var(--pxmm)) 0; }
+.sh-case[data-mat="jewel"] .f-left::after { border-image:url(shelf-mats/jewel-left.webp) 20 0 fill / calc(5 * var(--pxmm)) 0; }
+.sh-case[data-mat="jewel"] .f-top { border-image:url(shelf-mats/jewel-top.webp) 0 136 0 20 fill /
+  0 calc(34 * var(--pxmm)) 0 calc(5 * var(--pxmm)); }
+.sh-case[data-mat="jewel"] .f-bottom { border-image:url(shelf-mats/jewel-bottom.webp) 0 136 0 20 fill /
+  0 calc(34 * var(--pxmm)) 0 calc(5 * var(--pxmm)); }
 /* the blur belongs to the FAKE back, not to backs — never blur a real scan */
 .sh-case .f-back:not(.wrapped) img { filter:blur(9px) saturate(.5) brightness(.4); transform:scale(1.15); }
 .sh-blurb { position:absolute; inset:0; padding:14px 12px; display:flex; flex-direction:column;
@@ -5162,6 +5203,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .md-obj.sized .md-hull { visibility: inherit; }
 .md-wall { position: absolute; display: block;
   background: linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28)), var(--edge, #34363c); }
+/* …and the shell's own shape across that thickness, baked (tools/shelf_bake): a cartridge's
+   rounded halves and the seam where they meet, a game card's rounded edge. Stretched whole —
+   the wall is the bar's length one way and exactly its depth the other. */
+.md-obj.cart .md-wall.w-t, .md-obj.cart .md-wall.w-b {
+  background-image: url(shelf-mats/cart-wall-h.webp), linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+  background-size: 100% 100%; }
+.md-obj.cart .md-wall.w-l, .md-obj.cart .md-wall.w-r {
+  background-image: url(shelf-mats/cart-wall-v.webp), linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+  background-size: 100% 100%; }
+.md-obj.gcard .md-wall.w-t, .md-obj.gcard .md-wall.w-b {
+  background-image: url(shelf-mats/gcard-wall-h.webp), linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+  background-size: 100% 100%; }
+.md-obj.gcard .md-wall.w-l, .md-obj.gcard .md-wall.w-r {
+  background-image: url(shelf-mats/gcard-wall-v.webp), linear-gradient(90deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+  background-size: 100% 100%; }
 .md-wall.w-t, .md-wall.w-b { left: 4%; right: 4%; height: var(--depth); }
 .md-wall.w-l, .md-wall.w-r { top: 4%; bottom: 4%; width: var(--depth); }
 .md-wall.w-t { top: 0; transform-origin: top; transform: translateZ(calc(var(--depth) / -2)) rotateX(90deg); }

@@ -159,3 +159,35 @@ function openManual(g) {
   skeletonTimer = setTimeout(() => skel.classList.add("gone"), 12000);      // never shimmer forever
   host.querySelector("#mdClose").onclick = () => close();
 }
+
+/* The average colour of the object's outermost opaque pixels: for each row and column of a
+   small copy, the first and last pixel that is really there. That's the shell's moulded edge
+   on nearly every scan; the label is further in. Null if the canvas can't be read. */
+function mediaRimColour(img) {
+  const N = 40;
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = N; cv.height = N;
+    const cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, N, N);
+    const d = cx.getImageData(0, 0, N, N).data;
+    const on = (x, y) => d[(y * N + x) * 4 + 3] > 200;
+    let r = 0, g = 0, b = 0, n = 0;
+    const take = (x, y) => { const i = (y * N + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; };
+    for (let y = 0; y < N; y++) {
+      let x0 = 0; while (x0 < N && !on(x0, y)) x0++;
+      let x1 = N - 1; while (x1 > x0 && !on(x1, y)) x1--;
+      if (x0 < N) { take(x0, y); if (x1 > x0) take(x1, y); }
+    }
+    for (let x = 0; x < N; x++) {
+      let y0 = 0; while (y0 < N && !on(x, y0)) y0++;
+      let y1 = N - 1; while (y1 > y0 && !on(x, y1)) y1--;
+      if (y0 < N) { take(x, y0); if (y1 > y0) take(x, y1); }
+    }
+    if (n < 8) return null;
+    const hex = (k) => "#" + [r, g, b].map((v) => Math.round(Math.min(255, (v / n) * k))
+      .toString(16).padStart(2, "0")).join("");
+    // The sides a shade under the rim (the rim is lit, the wall faces away), the back darker.
+    return { edge: hex(0.86), plate: hex(0.7) };
+  } catch (_) { return null; }
+}

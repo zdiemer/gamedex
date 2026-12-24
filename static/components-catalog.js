@@ -4236,6 +4236,16 @@ const COMPONENT_SOURCES = [
     "tab": "shelf"
   },
   {
+    "id": "components-shelf-media-js-mediaRimColour-0b96f8c8b9",
+    "legacyId": "media-mediaRimColour",
+    "name": "mediaRimColour",
+    "symbol": "mediaRimColour",
+    "file": "components/shelf/media.js",
+    "line": 166,
+    "category": "Shelf & physical media",
+    "tab": "shelf"
+  },
+  {
     "id": "components-shelf-pc-builds-js-PC_PART_LABEL-79660b483a",
     "legacyId": "pc-builds-PC_PART_LABEL",
     "name": "PC_PART_LABEL",

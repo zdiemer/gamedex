@@ -14,7 +14,7 @@
    Media is the opposite: URL-keyed and immutable, so its caches are NOT
    versioned and survive deploys. Without a deploy to reset them they would grow
    forever, so each is capped by entry count and trimmed oldest-first. */
-const VERSION = "v1.92.29";
+const VERSION = "v1.92.30";
 const SHELL = `gamedex-shell-${VERSION}`;
 const DATA = `gamedex-data-${VERSION}`;
 // Covers and screenshots run tens of KB each; manuals are whole PDFs, often MBs.
@@ -28,6 +28,14 @@ const KEEP = new Set([SHELL, DATA, MEDIA.name, MANUALS.name]);
 const SHELL_URLS = [
   "./", "./index.html", "./style.css",
   "./manifest.webmanifest", "./icon.svg", "./vendor/web-vitals-5.1.0.iife.js",
+  // The cases' baked shape (tools/shelf_bake), laid over every box by style.css.
+  "./shelf-mats/card-bottom.webp", "./shelf-mats/card-front.webp", "./shelf-mats/card-left.webp",
+  "./shelf-mats/card-right.webp", "./shelf-mats/card-top.webp", "./shelf-mats/cart-wall-h.webp",
+  "./shelf-mats/cart-wall-v.webp", "./shelf-mats/gcard-wall-h.webp",
+  "./shelf-mats/gcard-wall-v.webp", "./shelf-mats/jewel-bottom.webp",
+  "./shelf-mats/jewel-front.webp", "./shelf-mats/jewel-left.webp", "./shelf-mats/jewel-right.webp",
+  "./shelf-mats/jewel-top.webp", "./shelf-mats/keep-bottom.webp", "./shelf-mats/keep-front.webp",
+  "./shelf-mats/keep-left.webp", "./shelf-mats/keep-right.webp", "./shelf-mats/keep-top.webp",
   "./performance.js", "./textnorm.js", "./components/foundations/core.js", "./core.js",
   "./components/controls/primitives.js", "./components/controls/pager.js", "./components/panels/panel.js", "./components/panels/sources.js",
   "./components/media/media-carousel.js", "./components/drawer/drawer-detail.js", "./components/drawer/age-badge.js",

@@ -193,9 +193,17 @@ document.addEventListener("load", (e) => {
   const obj = img.parentElement;
   if (!obj || !img.naturalWidth || !img.naturalHeight) return;
   obj.style.setProperty("--ar", (img.naturalWidth / img.naturalHeight).toFixed(4));
+  // A cartridge's sides and back are its own plastic — a grey SNES cart has grey sides, not
+  // the dark-grey default — so they take the colour round the scan's outline.
+  if (obj.classList.contains("cart") || obj.classList.contains("gcard")) {
+    const c = mediaRimColour(img);
+    if (c) {
+      obj.style.setProperty("--edge", c.edge);
+      obj.style.setProperty("--plate", c.plate);
+    }
+  }
   obj.classList.add("sized");
 }, true);
-
 /* How big a medium is INSIDE a case, as a scale factor of OBJ_BASE.
 
    Drawn at a fixed element size and scaled DOWN to its real millimetres, never sized down and
