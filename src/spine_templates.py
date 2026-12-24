@@ -74,6 +74,77 @@ def usable(im: Image.Image) -> bool:
     return h >= 2 * w and w >= 6
 
 
+# Scans are not all cut alike. Some keep the printer's bleed and some are trimmed to the
+# box, so the same logo sits at 3% of one spine and 14% of the next (the Series X archive
+# is half and half), and the median prints it twice. _register slides each scan to where
+# the others agree before the median is taken: a shift for its top and one for its bottom,
+# so a trimmed scan is stretched back into register as well as moved.
+_REG_REACH = 0.12        # how far a scan may be moved, as a fraction of its height
+_REG_GAIN = 0.7          # …and only when that cuts its mismatch to this fraction
+# Only for a stack that borrows (learn(register=True)). Your own boxes for a platform agree
+# already, and there it does harm: a PS3 title starts right under the logo, the window
+# matches on the titles, and the logo comes out doubled where it was sharp. Measured on the
+# shelf's own spines, 2026-12-24: sharper on Wii, softer on PS3, no change elsewhere.
+_REG_END = 0.22          # the window at each end it is matched on: the printing, not the title
+_REG_STRETCH = 0.12      # a trimmed scan is a few % short, never more than this
+
+
+def _profile(px: list, w: int, h: int) -> list:
+    """Each row's mean colour: what a scan looks like down its length."""
+    return [tuple(sum(px[y * w + x][k] for x in range(w)) / w for k in range(3)) for y in range(h)]
+
+
+def _best_shift(prof: list, ref: list, rows: range, reach: int) -> int:
+    def cost(s):
+        d = n = 0
+        for y in rows:
+            if 0 <= y + s < len(prof):
+                d += sum(abs(prof[y + s][k] - ref[y][k]) for k in range(3))
+                n += 1
+        return d / n if n else 1e9
+    still = cost(0)
+    best = min(range(-reach, reach + 1), key=lambda s: (cost(s), abs(s)))
+    return best if cost(best) < still * _REG_GAIN else 0
+
+
+def _register(coarse: list) -> list[tuple[float, float]]:
+    """Per scan, the row map (a, b) that lines it up with the rest: output row fraction f
+    reads source row fraction a*f + b. Two rounds against the median of the others."""
+    h = _AH
+    reach = int(h * _REG_REACH)
+    profs = [_profile(px, _AW, h) for px in coarse]
+    maps = [(1.0, 0.0)] * len(profs)
+    top, bot = range(0, int(h * _REG_END)), range(int(h * (1 - _REG_END)), h)
+    mt, mb = _REG_END / 2, 1 - _REG_END / 2             # the windows' middles
+    for _ in range(2):
+        moved = [_remap(p, 1, h, a, b) for p, (a, b) in zip(profs, maps)]
+        ref = [tuple(sorted(p[y][k] for p in moved)[len(moved) // 2] for k in range(3)) for y in range(h)]
+        out = []
+        for p in profs:
+            st = _best_shift(p, ref, top, reach)
+            sb = _best_shift(p, ref, bot, reach)
+            if not sb:
+                sb = st                    # nothing agrees at the bottom: just move it
+            # the middles of the two windows land st and sb rows lower
+            y1, y2 = mt + st / h, mb + sb / h
+            a = (y2 - y1) / (mb - mt)
+            if abs(a - 1) > _REG_STRETCH:    # not a trim: trust the top, just move it
+                a, y2 = 1.0, mb + st / h
+            out.append((a, y1 - a * mt))
+        maps = out
+    return maps
+
+
+def _remap(px: list, w: int, h: int, a: float, b: float) -> list:
+    if a == 1.0 and b == 0.0:
+        return px
+    out = []
+    for y in range(h):
+        sy = min(h - 1, max(0, int((a * (y + 0.5) / h + b) * h)))
+        out.extend(px[sy * w:(sy + 1) * w])
+    return out
+
+
 def _median_image(stack: list, w: int, h: int) -> list:
     n = len(stack)
     out = []
@@ -163,13 +234,18 @@ def _print_band(printed: list[bool]) -> float:
     return frac if frac >= _MIN_BAND else 0.0
 
 
-def learn(images: list[Image.Image]) -> tuple[Image.Image, dict] | None:
-    """The template for one platform from its real spines, or None without enough of them."""
+def learn(images: list[Image.Image], register: bool = False) -> tuple[Image.Image, dict] | None:
+    """The template for one platform from its real spines, or None without enough of them.
+    `register` lines the scans up first (_register): for a stack mixing in borrowed scans."""
     ims = [im for im in images if usable(im)][:MAX_SCANS]
     if len(ims) < MIN_SCANS:
         return None
     full = [_pixels(im, W, H) for im in ims]
     coarse = [_pixels(im, _AW, _AH) for im in ims]
+    if register:
+        maps = _register(coarse)
+        full = [_remap(px, W, H, a, b) for px, (a, b) in zip(full, maps)]
+        coarse = [_remap(px, _AW, _AH, a, b) for px, (a, b) in zip(coarse, maps)]
 
     med = _median_image(full, W, H)
     cmed = _median_image(coarse, _AW, _AH)

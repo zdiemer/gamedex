@@ -99,6 +99,14 @@ const SPINE_LOGOS = {
   dreamcast:{ base:"linear-gradient(90deg,#eef1f5,#f7f9fb)", band:"#e35205", bandInk:"#ffffff", ink:"#16181d", label:"DREAMCAST", mark:"font-size:7.5px;" },
   saturn:   { base:"linear-gradient(90deg,#101014,#1a1a20)", band:"#101014", bandInk:"#e8e8ee", ink:"#eef0f6", label:"SEGA SATURN", mark:"font-size:7.5px;letter-spacing:.06em;" },
 };
+// An Evercade box is printed in its line's colour: red for the console carts, purple for
+// arcade, blue for home computer (sampled off the box renders). Which line a game is, and
+// its number, comes from the server (src/evercade.py) as `cart`.
+const EVERCADE_LINES = {
+  console:  "linear-gradient(90deg,#b81d28,#cc2530)",
+  arcade:   "linear-gradient(90deg,#55308a,#63399b)",
+  computer: "linear-gradient(90deg,#2f5895,#3864a6)",
+};
 // Which spine each platform wears, keyed by the sheet's platform name: the shelf payload's
 // `p` is already that name (src/platforms.py folds any other spelling server-side), so
 // this is one row per platform and a plain lookup. A DSi box looks like a DS box.

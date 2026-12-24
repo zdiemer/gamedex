@@ -96,6 +96,7 @@ PLATFORM_TEMPLATE = {
     "xbox": "dvd", "xbox_360": "dvd", "sega_saturn": "dvd",
     "nintendo_switch": "switch",
     "playstation_4": "bluray", "playstation_5": "bluray", "xbox_one": "bluray",
+    "xbox_series_x": "bluray",
 }
 
 

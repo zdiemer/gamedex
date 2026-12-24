@@ -4210,6 +4210,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   align-items:center; justify-content:center; overflow:hidden;
   writing-mode:horizontal-tb; max-height:none; }
 .std .sp-body .sp-name { flex:0 1 auto; padding:6px 0; letter-spacing:.02em; }
+/* An Evercade cartridge (stdSpineHtml): the line's colour, the number in a white outlined
+   box over a small EVERCADE wordmark, and the title in capitals below. */
+.std .sp-cart { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+  padding-top:7px; writing-mode:horizontal-tb; max-height:none; overflow:hidden; text-shadow:none; }
+.std .sp-cart-no { flex:0 0 auto; writing-mode:horizontal-tb; max-height:none; min-width:58%;
+  box-sizing:border-box; padding:.14em .08em .1em; text-align:center; font-weight:700; line-height:1;
+  letter-spacing:0; border:1px solid rgba(255,255,255,.9); border-radius:2px; text-shadow:none;
+  font-variant-numeric:tabular-nums; }
+.std .sp-cart-mark { flex:0 0 auto; writing-mode:horizontal-tb; max-height:none; margin-top:2px;
+  font-weight:600; line-height:1; letter-spacing:.06em; color:rgba(255,255,255,.82); text-shadow:none; }
+.std .sp-cart .sp-name { text-transform:uppercase; letter-spacing:.07em; font-weight:600;
+  padding:8px 0 10px; text-shadow:none; }
+/* The cartridge number is where the beaten sticker goes; stick it at the foot instead. */
+.sh-spine:has(.sp-cart) > .sh-check,
+.sh-spine:has(.sp-cart):hover > .sh-check, .sh-spine:has(.sp-cart):focus-visible > .sh-check { top:auto; bottom:6px; }
 .std .sp-name { flex:1 1 auto; display:flex; align-items:center; justify-content:center;
   writing-mode:vertical-rl; text-orientation:mixed; font:700 9px/1.05 var(--font);
   letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
