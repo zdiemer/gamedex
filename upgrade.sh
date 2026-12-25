@@ -56,7 +56,9 @@ echo "==> helm upgrade --install ${RELEASE} ${HERE} -n ${NAMESPACE}"
 helm upgrade --install "$RELEASE" "$HERE" -n "$NAMESPACE" "${VALUE_ARGS[@]}"
 
 echo "==> Waiting for ${RELEASE} rollout"
-$K rollout status "deployment/${RELEASE}" --timeout=180s
+# Ready means the workbook is loaded: about two minutes on a quiet node, and the
+# startup probe allows five before liveness takes over.
+$K rollout status "deployment/${RELEASE}" --timeout=360s
 
 echo "==> Pods"
 $K get pods -l app.kubernetes.io/instance="${RELEASE}"
