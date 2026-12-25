@@ -130,6 +130,9 @@ function historyOf(row) {
 // silent=true just tears down the DOM without touching history — for callers that immediately
 // drive their own navigation (a facet-link jump), so we don't fight them for the URL.
 function closeDrawer(silent) {
+  // Unsaved edits in the drawer's edit mode: ask before throwing them away (edits.js).
+  if (silent !== true && !restoringDrawer && typeof deConfirmLeave === "function"
+      && !$("#overlay").hidden && !deConfirmLeave()) return;
   // A user close (Esc / ✕ / scrim) with a drawer history entry steps Back instead, so the
   // address bar returns to the list and Forward can reopen. The popstate then runs the real
   // teardown (restoringDrawer). Deep-link opens have no drawer entry to pop — fall through and

@@ -277,6 +277,40 @@ def fields_from_igdb(record: dict, platform: str | None = None) -> dict:
     return {k: v for k, v in out.items() if v not in (None, "")}
 
 
+# ---- the Completed sheet's identity ---------------------------------------
+def completed_year(release, submitted=None):
+    """The year a Completed row's match key is built from.
+
+    The Finished Games sheet stores only a full release date, and parse derives
+    Release Year from it (_inject_release_year). A playthrough logged from the
+    web has to land on the SAME key as its All Games row, or it joins nothing:
+    no review in the drawer, no play time, no challenge credit. So the year comes
+    from the release date when there is one, and otherwise from the game's own
+    year as the form submits it — an All Games row often knows only the year.
+    """
+    if isinstance(release, str) and len(release) >= 4 and release[:4].isdigit():
+        return int(release[:4])
+    try:
+        year = int(submitted)
+    except (TypeError, ValueError):
+        return None
+    return year if 1950 <= year <= 2100 else None
+
+
+def same_entry(sheet: str, real: dict, staged: dict) -> bool:
+    """Is a sheet row the entry this staged row describes?
+
+    On All Games and On Order the match key is the whole identity. A Finished
+    Games row is one PLAYTHROUGH, and a game finished twice has two rows under
+    one key — so a staged playthrough is only "in the sheet now" once a row with
+    its finish date is. Keying it on the match key alone retired a replay the
+    moment it was logged, because the first playthrough already had that key.
+    """
+    if sheet != "completed":
+        return True
+    return (real.get("date") or None) == (staged.get("date") or None)
+
+
 # ---- the store -----------------------------------------------------------
 def index_rows(parsed: dict) -> dict:
     """{(sheet, match_key): [rows]} for a whole dataset, built in one pass.
@@ -474,6 +508,10 @@ class Edits:
             self._db.commit()
             return cur.rowcount > 0
 
+    def clean_row(self, sheet: str, fields: dict) -> dict:
+        """The cells a submitted row would be staged with (see _clean_row)."""
+        return self._clean_row(sheet, fields)
+
     def key_for_fields(self, sheet: str, fields: dict) -> str | None:
         """The match key a submitted row WILL have once it's staged.
 
@@ -530,6 +568,10 @@ class Edits:
             coerced = _coerce_for(sheet, key, value)
             if coerced is not None:
                 out[key] = coerced
+        if sheet == "completed":
+            year = completed_year(out.get("release"), (fields or {}).get("releaseYear"))
+            if year is not None:
+                out["releaseYear"] = year
         return out
 
     # -- reads --------------------------------------------------------------
@@ -706,7 +748,8 @@ class Edits:
             # Only a REAL sheet row retires a staged one. On the write-through path
             # the dataset already holds rows we injected earlier, and counting those
             # as "the sheet has it now" would retire every staged row on first write.
-            if any(not r.get("_rowId") for r in idx.get((sheet, key)) or []):
+            if any(not r.get("_rowId") and same_entry(sheet, r, f)
+                   for r in idx.get((sheet, key)) or []):
                 if retire:
                     self._retire_added(row_id)
                     log.info("edits: staged row %s is in the sheet now — retired", row_id)
