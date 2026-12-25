@@ -202,7 +202,7 @@ const COMPONENT_SOURCES = [
     "name": "paintArtSlots",
     "symbol": "paintArtSlots",
     "file": "components/admin/art-slots.js",
-    "line": 132,
+    "line": 131,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -232,7 +232,7 @@ const COMPONENT_SOURCES = [
     "name": "artSectionHtml",
     "symbol": "artSectionHtml",
     "file": "components/admin/art-slots.js",
-    "line": 147,
+    "line": 146,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -408,7 +408,7 @@ const COMPONENT_SOURCES = [
     "name": "paintDeProv",
     "symbol": "paintDeProv",
     "file": "components/admin/drawer-edit.js",
-    "line": 182,
+    "line": 181,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -439,7 +439,7 @@ const COMPONENT_SOURCES = [
     "name": "playthroughId",
     "symbol": "playthroughId",
     "file": "components/admin/drawer-edit.js",
-    "line": 189,
+    "line": 188,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -449,7 +449,7 @@ const COMPONENT_SOURCES = [
     "name": "playthroughRowHtml",
     "symbol": "playthroughRowHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 191,
+    "line": 190,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -459,7 +459,7 @@ const COMPONENT_SOURCES = [
     "name": "playthroughListHtml",
     "symbol": "playthroughListHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 217,
+    "line": 216,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -487,7 +487,7 @@ const COMPONENT_SOURCES = [
     "name": "playthroughFormHtml",
     "symbol": "playthroughFormHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 241,
+    "line": 240,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -518,7 +518,7 @@ const COMPONENT_SOURCES = [
     "name": "orderEditHtml",
     "symbol": "orderEditHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 308,
+    "line": 305,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -546,7 +546,7 @@ const COMPONENT_SOURCES = [
     "name": "drawerEditHtml",
     "symbol": "drawerEditHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 341,
+    "line": 336,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -578,7 +578,7 @@ const COMPONENT_SOURCES = [
     "name": "logButtonHtml",
     "symbol": "logButtonHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 376,
+    "line": 370,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -588,7 +588,7 @@ const COMPONENT_SOURCES = [
     "name": "mountDrawerEdit",
     "symbol": "mountDrawerEdit",
     "file": "components/admin/drawer-edit.js",
-    "line": 395,
+    "line": 389,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -619,7 +619,7 @@ const COMPONENT_SOURCES = [
     "name": "paintPlaythroughs",
     "symbol": "paintPlaythroughs",
     "file": "components/admin/drawer-edit.js",
-    "line": 412,
+    "line": 406,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -648,7 +648,7 @@ const COMPONENT_SOURCES = [
     "name": "paintLogHost",
     "symbol": "paintLogHost",
     "file": "components/admin/drawer-edit.js",
-    "line": 431,
+    "line": 425,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -705,12 +705,22 @@ const COMPONENT_SOURCES = [
     "tab": "health"
   },
   {
-    "id": "components-admin-edits-js-AG_OTHERS-56eb3ab075",
-    "legacyId": "edits-AG_OTHERS",
-    "name": "AG_OTHERS",
-    "symbol": "AG_OTHERS",
+    "id": "components-admin-edits-js-AG_SOURCES-eaeb3ff726",
+    "legacyId": "edits-AG_SOURCES",
+    "name": "AG_SOURCES",
+    "symbol": "AG_SOURCES",
     "file": "components/admin/edits.js",
-    "line": 86,
+    "line": 87,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-edits-js-AG_PER_SOURCE-913cc8a7fe",
+    "legacyId": "edits-AG_PER_SOURCE",
+    "name": "AG_PER_SOURCE",
+    "symbol": "AG_PER_SOURCE",
+    "file": "components/admin/edits.js",
+    "line": 89,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -720,7 +730,7 @@ const COMPONENT_SOURCES = [
     "name": "agProvHtml",
     "symbol": "agProvHtml",
     "file": "components/admin/edits.js",
-    "line": 89,
+    "line": 91,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -730,7 +740,7 @@ const COMPONENT_SOURCES = [
     "name": "addGameFieldsHtml",
     "symbol": "addGameFieldsHtml",
     "file": "components/admin/edits.js",
-    "line": 112,
+    "line": 114,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -761,14 +771,16 @@ const COMPONENT_SOURCES = [
     "name": "addHitHtml",
     "symbol": "addHitHtml",
     "file": "components/admin/edits.js",
-    "line": 137,
+    "line": 142,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
       "summary": "Render one add-form candidate (a search hit or a resolved link).",
       "params": [
-        "{Object} hit - A candidate from /api/igdb/search or /api/games/resolve-link.",
-        "{number} i - Its index, written to data-i."
+        "{Object} hit - A candidate from /api/games/search or /api/games/resolve-link\n  (`busy` while its page is being read, `err` if that failed).",
+        "{number} i - Its index, written to data-i.",
+        "{Object} [opts={}] - Display state.",
+        "{boolean} [opts.on=false] - The picked result."
       ],
       "returns": "{string} A result button.",
       "requires": [
@@ -790,7 +802,7 @@ const COMPONENT_SOURCES = [
     "name": "openAddOrder",
     "symbol": "openAddOrder",
     "file": "components/admin/edits.js",
-    "line": 151,
+    "line": 158,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -800,7 +812,7 @@ const COMPONENT_SOURCES = [
     "name": "openAddGame",
     "symbol": "openAddGame",
     "file": "components/admin/edits.js",
-    "line": 153,
+    "line": 160,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -810,7 +822,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 463,
+    "line": 459,
     "category": "Admin & editing",
     "tab": "health"
   },

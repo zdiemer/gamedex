@@ -1572,20 +1572,19 @@ class Shelf:
             if ss and (((ss.get("faces") or {}).get(face)) or ss.get("texture")):
                 ref = (ss.get("faces") or {}).get(face)
                 options.append({"from": "ss", "label": "ScreenScraper",
-                                "hint": (_region_code(ref.get("region")) + " printing") if ref
-                                else "cut from their wrap", "img": opt(face, "ss")})
+                                "hint": _region_code(ref.get("region")) if ref else "wrap", "img": opt(face, "ss")})
             if w:
                 options.append({"from": "wrap", "label": "The Cover Project",
-                                "hint": f"{_region_code(w.get('region'))} wrap", "img": opt(face, "wrap")})
+                                "hint": _region_code(w.get("region")), "img": opt(face, "wrap")})
             if face == "front" and cover:
-                options.append({"from": "cover", "label": cover["label"], "hint": "the game's cover",
+                options.append({"from": "cover", "label": cover["label"], "hint": "",
                                 "img": cover["url"]})
             if face == "spine":
                 options.append({"from": "synth", "label": "Standard spine",
-                                "hint": "the platform's printed style, with the title", "img": None})
+                                "hint": "", "img": None})
             if face == "back" and has_front:
                 options.append({"from": "synth", "label": "Blurred front",
-                                "hint": "a stand-in made from the front", "img": opt(face, "synth")})
+                                "hint": "", "img": opt(face, "synth")})
             now = self._now(key, face, cover)
             url = f"api/shelf/face?key={k}&face={face}" + (f"&v={uv}" if uv else "")
             if now["from"] == "cover" and not now.get("picked"):

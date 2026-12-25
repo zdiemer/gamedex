@@ -75,6 +75,11 @@ class _Ign:
             "year": years[0] if years else None, "confidence": 0,
         }
 
+    def search_hits(self, title, limit=8) -> list[dict]:
+        """Search results for the add form's one search box: records, unvalidated —
+        the person picks, so nothing is ruled out by a title score."""
+        return [r for r in (self._to_record(o) for o in self._search(title)[:limit]) if r.get("url")]
+
     def match(self, game) -> dict | None:
         for o in self._search(game.title):
             names = [o.get("slug")]
@@ -171,6 +176,18 @@ class _Steam:
             return None
         data = self._appdetails(m.group(1))
         return self._to_record(m.group(1), data) if data else None
+
+    def search_hits(self, title, limit=8) -> list[dict]:
+        """Store search, as add-form results. Name, link and capsule only: the full
+        record (appdetails) is one request per app, so it waits until one is picked."""
+        self._limiter.wait()
+        s = requests.get("https://store.steampowered.com/api/storesearch/",
+                         params={"term": title, "cc": "us", "l": "en"},
+                         headers={"User-Agent": BROWSER_UA}, timeout=HTTP_TIMEOUT).json()
+        return [{"source": "Steam", "name": it.get("name"),
+                 "url": f"https://store.steampowered.com/app/{it['id']}/",
+                 "coverUrl": it.get("tiny_image"), "platforms": ["PC (Microsoft Windows)"]}
+                for it in (s.get("items") or [])[:limit] if it.get("id")]
 
     def match(self, game) -> dict | None:
         if not game.platform or game.platform.value != "PC":   # Steam = PC only
@@ -282,6 +299,28 @@ class _LaunchBox:
     def override_from_url(self, title, url) -> dict | None:
         g = self._payload(self._get(url))
         return self._to_record(g, url) if g else None
+
+    CARD = re.compile(r'href="(/games/details/[^"]+)".*?<img[^>]+src="([^"]+)".*?<h3[^>]*>(.*?)</h3>'
+                      r'\s*<p[^>]*>(.*?)</p>', re.S)
+
+    def search_hits(self, title, limit=8) -> list[dict]:
+        """The results page's cards (name, platform, box front) as add-form results —
+        one request, where a full record costs one more per game."""
+        import html as _html
+        doc = self._get(f"{self.SEARCH}/{urllib.parse.quote(title.replace('/', '').replace(':', ''))}")
+        out, seen = [], set()
+        for href, img, name, plat in self.CARD.findall(doc):
+            if href in seen:
+                continue
+            seen.add(href)
+            plat = _html.unescape(re.sub(r"<[^>]+>", "", plat)).strip()
+            out.append({"source": "LaunchBox", "name": _html.unescape(re.sub(r"<[^>]+>", "", name)).strip(),
+                        "url": f"https://gamesdb.launchbox-app.com{href}",
+                        "coverUrl": img if img.startswith("https://") else None,
+                        "platforms": [plat] if plat else []})
+            if len(out) >= limit:
+                break
+        return out
 
     def match(self, game) -> dict | None:
         doc = self._get(f"{self.SEARCH}/{urllib.parse.quote(game.title.replace('/', '').replace(':', ''))}")

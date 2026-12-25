@@ -152,8 +152,7 @@ function deGameHtml(row, game) {
   const g = game || {}, base = g.base || {}, label = g.label || "", copies = g.copies || [];
   const plats = [...new Set(copies.map((r) => r.platform).filter(Boolean))];
   const dot = (col) => (row._edited || []).includes(col) ? ` <i class="ql-dot" title="Not in the spreadsheet yet"></i>` : "";
-  return `<section class="de-sec de-game"><h3>The game${label
-      ? ` <span class="muted">· your word sits on top of ${esc(label)}</span>` : ""}</h3>
+  return `<section class="de-sec de-game"><h3>The game</h3>
     <div class="ed-grid">${DE_GAME.map(([col, text]) => `<label class="ed-f"><span>${esc(text)}${dot(col)}</span>
       <span class="ag-in"><input data-de="${col}" data-kind="text" data-de-game list="de-${col}"
         value="${esc(row[col] ?? "")}" autocomplete="off">
@@ -161,7 +160,7 @@ function deGameHtml(row, game) {
       ${dlist(`de-${col}`, sheetValues(col, 200))}</label>`).join("")}</div>
     <div class="ed-grid de-game-more">${DE_GAME_MORE.map((f) => deFieldHtml(row, f)).join("")}</div>
     ${copies.length ? `<label class="de-copies"><input type="checkbox" data-de-copies checked>
-      Change these on your ${esc(plats.length ? plats.join(", ") : "other")} cop${copies.length === 1 ? "y" : "ies"} too</label>` : ""}
+      Also change on ${esc(plats.length ? plats.join(", ") : "your other copies")}</label>` : ""}
   </section>`;
 }
 
@@ -218,7 +217,7 @@ function playthroughListHtml(rows) {
   const pts = (rows || []).slice()
     .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   return pts.length ? `<div class="de-pts">${pts.map(playthroughRowHtml).join("")}</div>`
-    : `<p class="muted de-hint">No finished playthroughs logged yet.</p>`;
+    : `<p class="muted de-hint">None yet.</p>`;
 }
 
 /**
@@ -281,14 +280,12 @@ function playthroughFormHtml(row, hints, pt) {
       ${dlist("de-coll", collections)}
     </span></div>
     <label class="ed-f ed-wide-f"><span>Review</span>
-      <textarea data-pt="notes" rows="4" placeholder="What did you make of it? Long reviews are fine.">${esc(
+      <textarea data-pt="notes" rows="4" placeholder="Review">${esc(
         editing ? src.notes ?? "" : "")}</textarea></label>
     ${more}
-    ${editing ? "" : `<label class="de-also"><input type="checkbox" data-pt-mark checked> Also mark this copy completed, finished on that date</label>`}
+    ${editing ? "" : `<label class="de-also"><input type="checkbox" data-pt-mark checked> Mark completed</label>`}
     <p class="ed-err" id="ptErr" hidden></p>
-    <div class="ce-acts"><span class="muted ed-foot">${editing
-      ? (src._rowId ? "Not in the spreadsheet yet: every field can change." : "Staged until the spreadsheet has it, like any edit.")
-      : "Adds a row to Finished Games. A second playthrough of the same game is fine."}</span>
+    <div class="ce-acts"><span class="muted ed-foot"></span>
       <div class="ce-right"><button type="button" class="sh-btn" data-pt-cancel>Cancel</button>
       <button type="button" class="btn" data-pt-save>Save playthrough</button></div></div>
   </div>`;
@@ -307,11 +304,9 @@ function playthroughFormHtml(row, hints, pt) {
  */
 function orderEditHtml(row) {
   return `<div class="de" id="drawerEdit">
-    ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Added here — not in the spreadsheet yet.</p>` : ""}
+    ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Not in the spreadsheet yet.</p>` : ""}
     <section class="de-sec"><h3>The order</h3>
       <div class="ed-grid">${DE_ORDER.map((f) => deFieldHtml(row, f, "onOrder")).join("")}</div>
-      <p class="de-hint muted">When it arrives, add it to your library with Add a game; the order row
-        stays until it leaves the spreadsheet's On Order sheet.</p>
     </section>
     <div class="de-bar">
       <span class="de-count muted" id="deCount">No changes</span>
@@ -344,7 +339,7 @@ function drawerEditHtml(row, ctx) {
   const facts = DE_NOTE_FACTS.filter(([k]) => row[k] !== undefined && row[k] !== null && row[k] !== false)
     .map(([k, label]) => `<span class="pill">${esc(label)}${row[k] === true ? "" : `: ${esc(row[k])}`}</span>`).join("");
   return `<div class="de" id="drawerEdit">
-    ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Added here — not in the spreadsheet yet.</p>` : ""}
+    ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Not in the spreadsheet yet.</p>` : ""}
     ${row._k && typeof artSectionHtml === "function" ? artSectionHtml(row) : ""}
     ${DE_GROUPS.map((g) => `${g.title === "Your copy" ? deGameHtml(row, c.game) : ""}<section class="de-sec"><h3>${esc(g.title)}</h3>
       <div class="ed-grid">${g.fields.map((f) => deFieldHtml(row, f)).join("")}</div>
@@ -357,10 +352,9 @@ function drawerEditHtml(row, ctx) {
         <input data-de="notes" data-kind="text" list="de-notes" value="${esc(row.notes ?? "")}" autocomplete="off"
           placeholder="Steam, Limited Run Games, Collector's Edition, Two copies owned…"></label>
       ${dlist("de-notes", sheetValues("notes", 150))}
-      <p class="de-hint muted">The sheet's Notes cell also records the storefront, limited print, edition,
-        accessory and the rest. ${facts ? `It reads as: ${facts}` : "This one reads as plain notes."}</p>
+      ${facts ? `<p class="de-hint muted">${facts}</p>` : ""}
     </section>
-    <section class="de-sec"><h3>Playthroughs <span class="muted">· rows on Finished Games</span></h3>
+    <section class="de-sec"><h3>Playthroughs</h3>
       <div id="dePtsHost">${playthroughListHtml(pts)}</div>
       <div id="deLogHost">${c.logOpen ? playthroughFormHtml(row, { hours: c.hours })
         : logButtonHtml()}</div>

@@ -203,7 +203,9 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
             igdbPinned: true, counts: { fields: 0, conflicts: 0, orphans: 0, added: 1 },
           }) };
         }
-        return { ok: true, status: 200, json: async () => payload };
+        // One search box, five sources: only IGDB has this one.
+        if (String(url).includes('source=igdb')) return { ok: true, status: 200, json: async () => payload };
+        return { ok: true, status: 200, json: async () => ({ results: [] }) };
       },
     });
 
@@ -257,7 +259,7 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
 
   // ---- 2b. "Add a game" from a pasted link ------------------------------
   {
-    PRESEED = { '#agUrl': { value: 'https://store.steampowered.com/app/367520/' } };
+    PRESEED = { '#agQ': { value: 'https://store.steampowered.com/app/367520/' } };
     const posted = [];
     const { ctx } = load({
       fetch: async (url, opts) => {
@@ -278,7 +280,7 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     });
     vm.runInContext('openAddGame', ctx)();
     const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
-    edBody.querySelector('#agLookup').onclick();
+    edBody.querySelector('#agGo').onclick();   // a link in the search box is looked up, not searched
     await flush(); await flush();
     const results = edBody.querySelector('#agResults');
     assert.ok(results.innerHTML.includes('Hollow Knight') && results.innerHTML.includes('Steam'), 'the resolved page is listed');
@@ -296,6 +298,43 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     ok('a pasted Steam link resolves, fills the form and is pinned on save');
   }
 
+  // ---- 2c. a hit from another source is read when picked -----------------
+  {
+    const hit = makeEl('hit0'); hit.dataset = { i: '0' };
+    PRESEED = { '#agQ': { value: 'hollow knight' }, '#agResults': { _all: { '.ed-hit': [hit] } } };
+    const calls = [];
+    const { ctx } = load({
+      fetch: async (url, opts) => {
+        calls.push(String(url));
+        if (String(url).includes('resolve-link')) {
+          return { ok: true, status: 200, json: async () => ({ result: {
+            source: 'launchbox', sourceLabel: 'LaunchBox', igdbId: null, name: 'Hollow Knight',
+            url: 'https://gamesdb.launchbox-app.com/games/details/1-hollow-knight', year: 2017,
+            platforms: [{ igdb: 'Nintendo Switch', sheet: 'Nintendo Switch' }],
+            fields: { title: 'Hollow Knight', releaseYear: 2017 } } }) };
+        }
+        if (String(url).includes('source=launchbox')) {
+          return { ok: true, status: 200, json: async () => ({ results: [{ source: 'launchbox',
+            sourceLabel: 'LaunchBox', name: 'Hollow Knight', resolve: true,
+            linkUrl: 'https://gamesdb.launchbox-app.com/games/details/1-hollow-knight',
+            platforms: [], fields: { title: 'Hollow Knight' } }] }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ results: [] }) };
+      },
+    });
+    vm.runInContext('openAddGame', ctx)('hollow knight');
+    await flush();
+    assert.equal(['igdb', 'steam', 'launchbox', 'ign', 'keitai'].filter((s) => calls.some((c) => c.includes(`source=${s}`))).length, 5,
+      'one search asks every source');
+    const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
+    assert.ok(edBody.querySelector('#agResults').innerHTML.includes('LaunchBox'), 'the hit names its source');
+    hit.onclick();
+    await flush(); await flush();
+    assert.ok(calls.some((c) => c.includes('resolve-link')), 'picking it reads its page');
+    assert.equal(edBody.querySelector('[name="platform"]').value, 'Nintendo Switch', 'its one platform is filled in');
+    ok('one search box asks every source; a non-IGDB pick is resolved on demand');
+  }
+
   // ---- 3. "Add a game" with no IGDB hits ------------------------------
   {
     PRESEED = { '#agQ': { value: 'zzzznothing' } };
@@ -306,7 +345,7 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     await flush();
     const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
     const results = edBody.querySelector('#agResults');
-    assert.ok(results.innerHTML.includes('add it by hand'), 'offers the manual path');
+    assert.ok(results.innerHTML.includes('agManual') && results.innerHTML.includes('No results'), 'offers the manual path');
     assert.ok(!results.innerHTML.includes('skel'), 'the skeleton is cleared');
     ok('an empty IGDB search offers to add the game by hand');
   }
@@ -318,8 +357,9 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     vm.runInContext('openAddGame', ctx)('anything');
     await flush();
     const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
-    assert.ok(edBody.querySelector('#agResults').innerHTML.includes('offline'),
-      'the error is shown where the skeleton was');
+    const html = edBody.querySelector('#agResults').innerHTML;
+    assert.ok(html.includes('didn’t answer') && html.includes('IGDB') && html.includes('Keitai Wiki'),
+      'every source that failed is named');
     ok('a failed search replaces the skeleton with the error');
   }
 
@@ -447,11 +487,11 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
 
     const open = editHtml(row, { playthroughs: [], logOpen: true, hours: 27.5 });
     assert.ok(open.includes('id="deLog"') && open.includes('HowLongToBeat: 28'), 'log form opens with the hint');
-    assert.ok(open.includes('No finished playthroughs'), 'empty list says so');
+    assert.ok(open.includes('None yet'), 'empty list says so');
     ok('edit mode opens straight into the log form');
 
     const bare = editHtml({ _k: 'k2', title: 'Wall World', platform: 'PC' }, {});
-    assert.ok(bare.includes('plain notes'), 'a row with nothing filled in still renders');
+    assert.ok(bare.includes('data-de="notes"') && bare.includes('Playthroughs'), 'a row with nothing filled in still renders');
     const form = formHtml({ _k: 'k2', title: 'X', platform: 'PC', rating: 0.8, vr: true }, {});
     assert.ok(form.includes('data-pt="rating" value="80"'), 'the game rating prefills the playthrough');
     assert.ok(form.includes('data-pt="vr" checked'), 'a VR game prefills VR');
@@ -496,8 +536,8 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     assert.ok(sec.includes('data-ag-undo="genre"'), 'a genre that differs from IGDB is yours, with an undo');
     assert.ok(/data-de-prov="developer">\s*<span class="ag-prov src">/.test(sec), 'a developer equal to IGDB is tagged IGDB');
     assert.ok(/data-de-prov="publisher">\s*<span class="ag-prov src">/.test(sec), 'case and spacing do not make it yours');
-    assert.ok(sec.includes('on top of IGDB'), 'the section names the source');
-    assert.ok(sec.includes('PC, PlayStation 4 copies too'), 'it offers to change the other copies');
+    assert.ok(sec.includes('ag-prov src') && sec.includes('IGDB'), 'the tags name the source');
+    assert.ok(sec.includes('Also change on PC, PlayStation 4'), 'it offers to change the other copies');
     assert.ok(html.indexOf('de-game') < html.indexOf('<h3>Your copy'), 'it sits above Your copy');
     ok('The game section tags each field against IGDB and offers the other copies');
 
