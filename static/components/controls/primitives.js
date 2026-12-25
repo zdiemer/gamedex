@@ -93,3 +93,79 @@ function emptyState(title, hint, action, { actionId = "emptyAction" } = {}) {
     ${action ? buttonHtml(action, { id: actionId }) : ""}
   </div>`;
 }
+
+// The value a pick-or-type dropdown's "Other…" option carries; never a real value.
+const PICK_OTHER = "__pick-other__";
+
+/**
+ * @component Render a dropdown of known values that can switch to a text box for a new one.
+ * @param {string} name - The form name; the select holds it, or the text box once "Other…" is picked.
+ * @param {Array<string|{label:string,values:string[]}>} values - Options in order; an object is an optgroup.
+ *   Blanks and repeats are dropped (the first occurrence wins).
+ * @param {Object} [options={}] - Display state.
+ * @param {string} [options.value=""] - Selected value; one not in the list is added as the first option.
+ * @param {boolean} [options.blank=true] - Start with an empty option.
+ * @param {string} [options.placeholder=""] - Placeholder for the text box.
+ * @returns {string} A select and a hidden text box, to sit inside the field's label.
+ * @requires escapeHtml from foundations/core.js; wirePickOrType on the inserted DOM; .ed-f styles.
+ * @events wirePickOrType swaps the name to the text box on "Other…" and back when it is left empty.
+ * @cleanup No resources are allocated; listeners live on the inserted nodes.
+ * @escaping Values, labels and the placeholder are escaped.
+ * @example
+ * host.innerHTML = `<label class="ed-f"><span>Vendor</span>${pickOrTypeHtml("vendor", vendors)}</label>`;
+ * wirePickOrType(host, () => validate());
+ */
+function pickOrTypeHtml(name, values, { value = "", blank = true, placeholder = "" } = {}) {
+  const seen = new Set(value ? [] : [""]);
+  const opt = (v) => {
+    const s = String(v ?? "");
+    if (!s || seen.has(s)) return "";
+    seen.add(s);
+    return `<option value="${escapeHtml(s)}"${s === value ? " selected" : ""}>${escapeHtml(s)}</option>`;
+  };
+  const known = values.flatMap((v) => (v && typeof v === "object" ? v.values : [v])).map(String);
+  const body = (value && !known.includes(value) ? opt(value) : "") + values.map((v) => {
+    if (!v || typeof v !== "object") return opt(v);
+    const inner = v.values.map(opt).join("");
+    return inner ? `<optgroup label="${escapeHtml(v.label)}">${inner}</optgroup>` : "";
+  }).join("");
+  const n = escapeHtml(name);
+  return `<select name="${n}" data-pot="${n}">${blank ? `<option value=""${value ? "" : " selected"}></option>` : ""}${body}
+      <option value="${PICK_OTHER}">Other…</option></select>
+    <input data-pot-text="${n}" hidden autocomplete="off" placeholder="${escapeHtml(placeholder)}">`;
+}
+
+/**
+ * @component Wire every pick-or-type dropdown under a root.
+ * @param {Element} root - Holds controls rendered by pickOrTypeHtml.
+ * @param {Function} [onChange] - Called with the form name after any pick or edit.
+ * @returns {void}
+ * @requires Markup from pickOrTypeHtml.
+ * @events "Other…" hides the select, names and focuses the text box; leaving it empty goes back to the list.
+ * @cleanup Listeners are on the controls and go with them.
+ * @escaping Reads values only; writes no markup.
+ * @example
+ * wirePickOrType(dialog.body, (name) => name === "platform" && checkDup());
+ */
+function wirePickOrType(root, onChange) {
+  root.querySelectorAll("select[data-pot]").forEach((sel) => {
+    const name = sel.dataset.pot;
+    const text = root.querySelector(`[data-pot-text="${name}"]`);
+    if (!text) return;
+    const toList = () => {
+      text.hidden = true; text.removeAttribute("name"); text.value = "";
+      sel.hidden = false; sel.name = name; sel.value = "";
+      if (onChange) onChange(name);
+    };
+    sel.onchange = () => {
+      if (sel.value === PICK_OTHER) {
+        sel.hidden = true; sel.removeAttribute("name");
+        text.hidden = false; text.name = name; text.focus();
+      }
+      if (onChange) onChange(name);
+    };
+    text.oninput = () => { if (onChange) onChange(name); };
+    text.onblur = () => { if (!text.value.trim()) toList(); };
+    text.onkeydown = (e) => { if (e.key === "Escape" && !text.value) { e.stopPropagation(); toList(); sel.focus(); } };
+  });
+}

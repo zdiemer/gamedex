@@ -822,7 +822,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 459,
+    "line": 469,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -1549,6 +1549,78 @@ const COMPONENT_SOURCES = [
       "escaping": "Text and attribute values are escaped; do not pass markup as labels.",
       "examples": [
         "host.innerHTML = emptyState(\"No games\", \"Try another filter.\", \"Reset\", { actionId: \"resetFilters\" });\nhost.querySelector(\"#resetFilters\").onclick = resetFilters;"
+      ]
+    }
+  },
+  {
+    "id": "components-controls-primitives-js-PICK_OTHER-f789697faf",
+    "legacyId": "primitives-PICK_OTHER",
+    "name": "PICK_OTHER",
+    "symbol": "PICK_OTHER",
+    "file": "components/controls/primitives.js",
+    "line": 98,
+    "category": "Controls & dialogs",
+    "tab": "home"
+  },
+  {
+    "id": "components-controls-primitives-js-pickOrTypeHtml-5e22bb4d86",
+    "legacyId": "primitives-pickOrTypeHtml",
+    "name": "pickOrTypeHtml",
+    "symbol": "pickOrTypeHtml",
+    "file": "components/controls/primitives.js",
+    "line": 118,
+    "category": "Controls & dialogs",
+    "tab": "home",
+    "contract": {
+      "summary": "Render a dropdown of known values that can switch to a text box for a new one.",
+      "params": [
+        "{string} name - The form name; the select holds it, or the text box once \"Other\u2026\" is picked.",
+        "{Array<string|{label:string,values:string[]}>} values - Options in order; an object is an optgroup.\n  Blanks and repeats are dropped (the first occurrence wins).",
+        "{Object} [options={}] - Display state.",
+        "{string} [options.value=\"\"] - Selected value; one not in the list is added as the first option.",
+        "{boolean} [options.blank=true] - Start with an empty option.",
+        "{string} [options.placeholder=\"\"] - Placeholder for the text box."
+      ],
+      "returns": "{string} A select and a hidden text box, to sit inside the field's label.",
+      "requires": [
+        "escapeHtml from foundations/core.js; wirePickOrType on the inserted DOM; .ed-f styles."
+      ],
+      "events": [
+        "wirePickOrType swaps the name to the text box on \"Other\u2026\" and back when it is left empty."
+      ],
+      "cleanup": "No resources are allocated; listeners live on the inserted nodes.",
+      "escaping": "Values, labels and the placeholder are escaped.",
+      "examples": [
+        "host.innerHTML = `<label class=\"ed-f\"><span>Vendor</span>${pickOrTypeHtml(\"vendor\", vendors)}</label>`;\nwirePickOrType(host, () => validate());"
+      ]
+    }
+  },
+  {
+    "id": "components-controls-primitives-js-wirePickOrType-b02c982231",
+    "legacyId": "primitives-wirePickOrType",
+    "name": "wirePickOrType",
+    "symbol": "wirePickOrType",
+    "file": "components/controls/primitives.js",
+    "line": 150,
+    "category": "Controls & dialogs",
+    "tab": "home",
+    "contract": {
+      "summary": "Wire every pick-or-type dropdown under a root.",
+      "params": [
+        "{Element} root - Holds controls rendered by pickOrTypeHtml.",
+        "{Function} [onChange] - Called with the form name after any pick or edit."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "Markup from pickOrTypeHtml."
+      ],
+      "events": [
+        "\"Other\u2026\" hides the select, names and focuses the text box; leaving it empty goes back to the list."
+      ],
+      "cleanup": "Listeners are on the controls and go with them.",
+      "escaping": "Reads values only; writes no markup.",
+      "examples": [
+        "wirePickOrType(dialog.body, (name) => name === \"platform\" && checkDup());"
       ]
     }
   },
