@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import logging
 import secrets
-import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
+
+from dbfile import open_db
 
 log = logging.getLogger("gamedex.accounts")
 
@@ -45,7 +46,7 @@ def _iso(dt: datetime) -> str:
 class Accounts:
     def __init__(self, db_path: str):
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS users("
             " id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,"

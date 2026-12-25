@@ -85,11 +85,11 @@ from __future__ import annotations
 import json
 import logging
 import re
-import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
 
+from dbfile import open_db
 from excel_game import ExcelGame, ExcelPlatform
 from igdb import platform_from_str
 from match_validator import MatchValidator
@@ -334,7 +334,7 @@ class TranslationWatch:
         self._wake = threading.Event()
         self._db_lock = threading.Lock()
         self._payload_memo = None
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         self._init_db()
         self._backfill_seed_stamps()
 

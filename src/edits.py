@@ -40,13 +40,13 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-import sqlite3
 import threading
 from datetime import datetime, timezone
 
 import notes as notes_mod
 import parse as parse_mod
 from constants import PLATFORM_NAMES
+from dbfile import open_db
 from excel_game import ExcelPlatform
 from matchkey import SHEET_TITLE, match_key_for
 
@@ -336,7 +336,7 @@ def rederive(sheet: str, column: str, row: dict) -> dict | None:
 class Edits:
     def __init__(self, db_path: str):
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS field_edits("
             " sheet TEXT NOT NULL, match_key TEXT NOT NULL, column_key TEXT NOT NULL,"

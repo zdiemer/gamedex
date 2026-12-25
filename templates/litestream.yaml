@@ -1,0 +1,50 @@
+{{- $ls := .Values.backup.litestream -}}
+{{- if $ls.enabled }}
+{{/*
+Litestream: continuous replication of the SQLite databases to their own volume.
+See values.yaml (backup.litestream) and docs/backups.md.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gamedex.fullname" . }}-litestream
+  labels:
+    {{- include "gamedex.labels" . | nindent 4 }}
+data:
+  litestream.yml: |
+    # Rendered by the gamedex chart (templates/litestream.yaml). Do not edit in place.
+    snapshot:
+      interval: {{ $ls.snapshotInterval }}
+      retention: {{ $ls.retention }}
+    # Check the replica's files for gaps and overlaps every few hours; a problem is
+    # logged loudly, where `kubectl logs -c litestream` and docs/backups.md look.
+    validation:
+      interval: 6h
+    dbs:
+      {{- range $ls.databases }}
+      - path: /data/{{ . }}
+        replica:
+          type: file
+          path: /backup/{{ . }}
+      {{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gamedex.fullname" . }}-backup
+  labels:
+    {{- include "gamedex.labels" . | nindent 4 }}
+  annotations:
+    # Survives `helm uninstall`: the replica is the thing you restore FROM after
+    # the release, or its data volume, is gone.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    # ReadWriteMany so a restore drill or a recovery pod can mount the replica while
+    # gamedex itself keeps running (docs/backups.md).
+    - ReadWriteMany
+  storageClassName: {{ $ls.replica.storageClass | quote }}
+  resources:
+    requests:
+      storage: {{ $ls.replica.size }}
+{{- end }}

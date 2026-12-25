@@ -2,7 +2,7 @@ image:
   # Built + pushed to the in-cluster registry by build.sh, so every node
   # pulls it anonymously (the cluster is multi-node, so side-loading doesn't fit).
   repository: registry.zachd.duckdns.org/zdiemer/gamedex
-  tag: "v1.92.32"
+  tag: "v1.92.33"
   pullPolicy: IfNotPresent
 
 service:
@@ -176,6 +176,56 @@ persistence:
   storageClass: truenas-iscsi
   accessMode: ReadWriteOnce
 
+# Continuous backup of the SQLite databases (docs/backups.md).
+#
+# A Litestream sidecar streams every committed write of the databases below to a
+# second volume, an NFS dataset on the TrueNAS, separate from the iSCSI zvol above.
+# From it any database can be restored to any moment in the last `retention`. If a
+# database file is missing when the pod starts (a lost or re-created data volume),
+# the init container restores it from the replica before the server opens it.
+#
+# The k8up weekly backup still copies both volumes to restic, so the replica's
+# history also lands in the weekly snapshots. That copy is now the clean one: the
+# live files on the data volume can be caught mid-write; the replica's files cannot.
+backup:
+  litestream:
+    enabled: true
+    image:
+      repository: litestream/litestream
+      tag: "0.5.20"
+      pullPolicy: IfNotPresent
+    # A full snapshot of every database once a night; the writes in between are kept
+    # as Litestream's incremental files, so a restore can land on any point in time
+    # inside the retention window. Hours only: Litestream takes no "d" unit.
+    snapshotInterval: 24h
+    retention: 168h
+    # What to replicate, by file name under /data. Everything you typed in or that
+    # cost weeks of polite crawling. Not catalogue.sqlite: it is IGDB's whole games
+    # table, rebuilt by the weekly sync in about seven minutes, and replicating it
+    # would mostly store the churn of that sync.
+    databases:
+      - accounts.sqlite       # logins and sessions
+      - edits.sqlite          # writes from the web not yet in the spreadsheet
+      - hardware.sqlite       # consoles, accessories and PC builds (typed in by hand)
+      - prefs.sqlite          # synced views, Plan, pins, events, theme
+      - platforms.sqlite      # linked platforms and their playtime history
+      - upc.sqlite            # barcodes you taught it
+      - enrichment.sqlite     # every match, including the ones fixed by hand
+      - translations.sqlite   # the translation crawl
+    replica:
+      # NFS, not iSCSI: it is a different dataset from the data volume, it can be
+      # mounted by a second pod for a restore while gamedex runs, and it has a real
+      # quota. Kept on `helm uninstall` (resource-policy: keep), because a backup
+      # that is deleted with the app it backs up is not a backup.
+      storageClass: truenas-nfs
+      size: 20Gi
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
 ingress:
   enabled: true
   className: traefik
@@ -218,9 +268,11 @@ nas:
 # uploading box art, refreshing) and a couple of sensitive reads (the NAS index,
 # the RomM play links) require this account. ONE account is seeded on first boot,
 # only when the accounts DB is empty — changing initialPassword afterward does
-# nothing. Change the password in-app (there's a change-password screen), or reset
-# by deleting /data/accounts.sqlite to re-seed. Leave initialPassword blank and
-# login is disabled (fails shut). Set both in values.local.yaml.
+# nothing. Change the password in-app (there's a change-password screen). Deleting
+# /data/accounts.sqlite no longer re-seeds it: with backup.litestream on, the next
+# start restores it from the replica (see docs/backups.md for a deliberate reset).
+# Leave initialPassword blank and login is disabled (fails shut). Set both in
+# values.local.yaml.
 admin:
   username: "zachd"
   initialPassword: ""

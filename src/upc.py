@@ -27,12 +27,12 @@ import difflib
 import json
 import logging
 import re
-import sqlite3
 import threading
 import time
 
 import platforms
 import textnorm
+from dbfile import open_db
 
 log = logging.getLogger("gamedex.upc")
 
@@ -212,7 +212,7 @@ class Barcodes:
     """Product names from UPCitemdb, cached for good, and the barcodes the owner taught."""
 
     def __init__(self, path, session=None, now=time.time):
-        self._db = sqlite3.connect(str(path), check_same_thread=False)
+        self._db = open_db(str(path))
         self._db.execute("CREATE TABLE IF NOT EXISTS lookups (code TEXT PRIMARY KEY, found INTEGER NOT NULL,"
                          " title TEXT, brand TEXT, raw TEXT, at REAL NOT NULL)")
         self._db.execute("CREATE TABLE IF NOT EXISTS learned (code TEXT PRIMARY KEY, mk TEXT NOT NULL,"
