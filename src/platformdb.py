@@ -27,9 +27,10 @@ from __future__ import annotations
 
 import json
 import logging
-import sqlite3
 import threading
 from datetime import datetime, timezone
+
+from dbfile import open_db
 
 log = logging.getLogger("gamedex.platformdb")
 
@@ -47,7 +48,7 @@ def _today() -> str:
 class PlatformDB:
     def __init__(self, db_path: str):
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         c = self._db
         c.execute(
             "CREATE TABLE IF NOT EXISTS linked_accounts("

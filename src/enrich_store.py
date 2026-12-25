@@ -9,9 +9,10 @@ one object. Nothing here touches the queues.
 from __future__ import annotations
 
 import json
-import sqlite3
 import threading
 from datetime import datetime, timezone
+
+from dbfile import open_db
 
 _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -20,7 +21,7 @@ class EnricherStore:
     def _open_store(self, db_path):
         """Open the cache database and create or migrate its tables. Needs `_secondary` set."""
         self._db_lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS enrichment(match_key TEXT PRIMARY KEY, igdb_id INTEGER,"
             " status TEXT, score INTEGER, data TEXT, updated_at TEXT, manual INTEGER DEFAULT 0)"

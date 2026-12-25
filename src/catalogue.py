@@ -38,11 +38,11 @@ from __future__ import annotations
 
 import json
 import logging
-import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
 
+from dbfile import open_db
 from match_validator import MatchValidator
 
 log = logging.getLogger("gamedex.catalogue")
@@ -124,7 +124,7 @@ class Catalogue:
         self._validator = MatchValidator()
         self._stop = threading.Event()
         self._db_lock = threading.Lock()
-        self._db = sqlite3.connect(db_path, check_same_thread=False)
+        self._db = open_db(db_path)
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS catalogue("
             " igdb_id INTEGER PRIMARY KEY, name TEXT NOT NULL, norm_name TEXT,"
