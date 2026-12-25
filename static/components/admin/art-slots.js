@@ -95,7 +95,7 @@ function artPickerHtml(face, slot, ui) {
   const opts = (slot.options || []).map((o) => card(o, picked ? now.from === o.from : !picked && now.from === o.from && o.from !== "printing"));
   // The printing chosen automatically is already the ScreenScraper card above.
   const prints = (u.printings || []).filter((p) => !p.current).map((p) => card({ from: p.from,
-    label: p.label, hint: "another printing", img: p.img },
+    label: p.label, hint: "", img: p.img },
     picked && now.from === "printing" && now.label === p.label));
   const name = { front: "front", spine: "spine", back: "back" }[face] || face;
   return `<div class="as-pick" id="asPick" role="region" aria-label="Replace the ${esc(name)}">
@@ -105,13 +105,12 @@ function artPickerHtml(face, slot, ui) {
       ${opts.join("")}${prints.join("")}
       <label class="as-opt as-up${u.busy ? " busy" : ""}"><input type="file" accept="image/*" data-as-upload hidden${dis}>
         <span class="as-thumb"><span class="as-none">${icon("i-plus", 18)}</span></span>
-        <b>Upload a picture</b><small>just this ${esc(name)}</small></label>
+        <b>Upload</b><small></small></label>
     </div>
     <div class="as-pick-f">
-      ${slot.printings && !u.printings ? `<button type="button" class="sh-btn" data-as-printings${dis}>Other printings on ScreenScraper</button>` : ""}
-      ${picked ? `<button type="button" class="sh-btn" data-as-auto${dis}>Back to automatic</button>` : ""}
-      <span class="as-msg muted" role="status">${esc(u.msg || (face === "front"
-        ? "Need to crop it, or line up a whole wrap? Use Full scan." : ""))}</span>
+      ${slot.printings && !u.printings ? `<button type="button" class="sh-btn" data-as-printings${dis}>Other printings</button>` : ""}
+      ${picked ? `<button type="button" class="sh-btn" data-as-auto${dis}>Reset</button>` : ""}
+      <span class="as-msg muted" role="status">${esc(u.msg || "")}</span>
     </div>
   </div>`;
 }
@@ -147,7 +146,7 @@ function paintArtSlots(host, art, ui) {
 function artSectionHtml(row) {
   const physical = /^(physical|both)$/i.test(String((row && row.format) || "").trim());
   return `<section class="de-sec de-art" id="deArt" data-physical="${physical}">
-    <h3>${physical ? "Box art" : "Cover"} <span class="muted">· a pick saves straight away</span></h3>
+    <h3>${physical ? "Box art" : "Cover"}</h3>
     <div id="deArtHost"><p class="muted as-load">Loading the art…</p></div>
   </section>`;
 }

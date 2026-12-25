@@ -237,6 +237,11 @@ class KeitaiClient:
             "confidence": score,
         }
 
+    def search_hits(self, title: str, limit: int = 5) -> list[dict]:
+        """Page titles for the add form's search box; the page itself is read on pick."""
+        return [{"source": "Keitai Wiki", "name": t, "url": WIKI + urllib.parse.quote(t.replace(" ", "_")),
+                 "platforms": []} for t in self._search(title)[:limit]]
+
     def override_from_url(self, title: str, url: str) -> dict | None:
         """Manual mapping: take the page straight from a pasted Keitai Wiki URL.
 

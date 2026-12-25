@@ -678,6 +678,50 @@ def api_library(user: dict = Depends(require_admin)):
     return {"enabled": True, "mode": "shadow", **LIBRARY.status()}
 
 
+# The add form's one search box asks each of these, in parallel, as you search. IGDB
+# answers with full records; the rest answer with name, link and picture, and the full
+# record is fetched (resolve-link) only for the one you pick.
+SEARCH_SOURCES = ("igdb", "steam", "launchbox", "ign", "keitai")
+
+
+def _fold(text) -> str:
+    from unidecode import unidecode
+    return re.sub(r"[^a-z0-9]+", " ", unidecode(str(text or "")).lower()).strip()
+
+
+def _relevant(hits: list[dict], q: str) -> list[dict]:
+    """Drop full-text noise ("Trinity Trigger" for chrono trigger): every word of the
+    query must be in the name. If that leaves nothing, the top three stand."""
+    words = [w for w in _fold(q).split() if len(w) > 1]
+    keep = [h for h in hits if all(w in _fold(h.get("name")).split() for w in words)]
+    return keep or hits[:3]
+
+
+@app.get("/api/games/search")
+def api_games_search(q: str, source: str = "igdb", user: dict = Depends(require_admin)):
+    """One source's answer to the add form's search box: candidates in the shape
+    /api/igdb/search returns, so the form lists them together."""
+    source = (source or "").lower()
+    if source not in SEARCH_SOURCES:
+        raise HTTPException(status_code=400, detail="unknown source")
+    if source == "igdb":
+        return {**api_igdb_search(q, user), "source": "igdb"}
+    q = (q or "").strip()
+    if len(q) < 2:
+        return {"query": q, "source": source, "results": []}
+    client = _fallback.client_for(source) if _fallback else None
+    if client is None or not hasattr(client, "search_hits"):
+        return {"query": q, "source": source, "results": []}
+    try:
+        hits = _relevant(client.search_hits(q), q)
+    except Exception as exc:
+        edits_log.warning("%s search %r failed: %s", source, q, exc)
+        raise HTTPException(status_code=502, detail=f"{source} search failed")
+    return {"query": q, "source": source, "results": [
+        {**edits_mod.candidate_from_record(source, h), "linkUrl": h["url"], "resolve": True}
+        for h in hits if h.get("url")]}
+
+
 @app.get("/api/igdb/search")
 def api_igdb_search(q: str, user: dict = Depends(require_admin)):
     """IGDB candidates for a title, each with the sheet cells it would fill in.

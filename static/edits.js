@@ -314,7 +314,7 @@ function wireArtSlots(body, row, title) {
     ui.busy = true; ui.msg = "Saving…"; paint();
     try {
       art = await artSend(`${base}&face=${ui.open}${src ? `&src=${encodeURIComponent(src)}` : ""}`, method, file);
-      ui.msg = method === "DELETE" ? "Back on automatic." : "Saved.";
+      ui.msg = "";
       artChanged();
     } catch (e) {
       ui.msg = `Couldn't save: ${e.message}`;
@@ -335,12 +335,11 @@ function wireArtSlots(body, row, title) {
     } else if (t.hasAttribute("data-as-auto")) {
       change("DELETE");
     } else if (t.hasAttribute("data-as-printings")) {
-      ui.msg = "Asking ScreenScraper…"; ui.busy = true; paint();
+      ui.msg = "Loading…"; ui.busy = true; paint();
       fetchJSON(`api/shelf/art/printings?key=${encodeURIComponent(key)}&face=${ui.open}`)
         .then((d) => {
           ui.printings = d.printings || [];
-          ui.msg = ui.printings.some((p) => !p.current) ? "Pictures can take a few seconds each: ScreenScraper sends one a second."
-            : "ScreenScraper has no other printings of this.";
+          ui.msg = ui.printings.some((p) => !p.current) ? "" : "No other printings.";
         })
         .catch((err) => { ui.msg = `ScreenScraper: ${err.message}`; })
         .finally(() => { ui.busy = false; paint(); });

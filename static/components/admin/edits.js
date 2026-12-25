@@ -81,10 +81,12 @@ const AG_GAME_FIELDS = [
   ["franchise", "Franchise", 'list="agFran"', "franchise"], ["publisher", "Publisher", 'list="agPub"', "publisher"],
   ["developer", "Developer", 'list="agDev"', "developer"], ["releaseRegion", "Release region", 'list="agRegion"', "releaseRegion"],
 ];
-// Who tries to match after the row exists (enrich.py's providers). Named, not
-// predicted: what each finds is only known once it has looked.
-const AG_OTHERS = ["HowLongToBeat", "Metacritic", "Gameye prices", "ScreenScraper box art",
-  "PCGamingWiki", "speedrun.com", "Co-Optimus", "Wikidata"];
+// The sources the add form's one search box asks, in the order their results list
+// (GET /api/games/search?source=…). IGDB answers with full records; the rest are
+// resolved (POST /api/games/resolve-link) only when picked.
+const AG_SOURCES = [["igdb", "IGDB"], ["steam", "Steam"], ["launchbox", "LaunchBox"],
+  ["ign", "IGN"], ["keitai", "Keitai Wiki"]];
+const AG_PER_SOURCE = 6;
 
 function agProvHtml(name, value, base, label) {
   const has = (v) => v !== undefined && v !== null && String(v) !== "";
@@ -124,8 +126,11 @@ function addGameFieldsHtml(values, base, label, names) {
 
 /**
  * @component Render one add-form candidate (a search hit or a resolved link).
- * @param {Object} hit - A candidate from /api/igdb/search or /api/games/resolve-link.
+ * @param {Object} hit - A candidate from /api/games/search or /api/games/resolve-link
+ *   (`busy` while its page is being read, `err` if that failed).
  * @param {number} i - Its index, written to data-i.
+ * @param {Object} [opts={}] - Display state.
+ * @param {boolean} [opts.on=false] - The picked result.
  * @returns {string} A result button.
  * @requires esc, icon, IMG and the .ed-hit styles.
  * @events The caller wires clicks on .ed-hit.
@@ -134,13 +139,15 @@ function addGameFieldsHtml(values, base, label, names) {
  * @example
  * results.innerHTML = body.results.map(addHitHtml).join("");
  */
-function addHitHtml(hit, i) {
+function addHitHtml(hit, i, opts) {
   const cover = hit.cover ? IMG(hit.cover, "cover_small") : (hit.coverUrl || "");
-  return `<button type="button" class="ed-hit" data-i="${i}">
+  const on = !!(opts && opts.on);
+  return `<button type="button" class="ed-hit${on ? " on" : ""}${hit.busy ? " busy" : ""}" data-i="${i}" aria-pressed="${on}"
+    ${hit.busy ? "disabled" : ""}>
     ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : `<span class="ed-nocover">${icon("i-library", 16)}</span>`}
     <span class="ed-hit-t"><b>${esc(hit.name || "")}</b>
       <em>${[hit.year, hit.status, (hit.platforms || []).map((p) => p.sheet || p.igdb).slice(0, 4).join(", ")]
-        .filter(Boolean).map(esc).join(" · ")}</em></span>
+        .filter(Boolean).map(esc).join(" · ")}${hit.err ? ` · <span class="ag-warn">${esc(hit.err)}</span>` : ""}</em></span>
     <span class="ag-hit-src">${esc(hit.sourceLabel || "IGDB")}</span>
   </button>`;
 }
@@ -161,7 +168,6 @@ function openAddGame(prefill, opts) {
     `<label class="ed-f"><span>${esc(label)}</span><input name="${name}" value="${esc(value ?? "")}" ${extra || ""}></label>`;
   const copyCol = order ? `
         <h4 class="ed-h">The order</h4>
-        <p class="muted ag-hint">Where it’s coming from and what you paid.</p>
         <div class="ed-grid">
           <label class="ed-f"><span>Platform *</span>
             <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1, "onOrder")[0] || "PC")}" autocomplete="off"></label>
@@ -175,7 +181,6 @@ function openAddGame(prefill, opts) {
           ${textRow("Estimated release", "estimatedRelease", "", 'type="date"')}
         </div>` : `
         <h4 class="ed-h">Your copy</h4>
-        <p class="muted ag-hint">What’s true of the one on your shelf.</p>
         <div class="ed-grid">
           <label class="ed-f"><span>Platform *</span>
             <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1)[0] || "PC")}" autocomplete="off"></label>
@@ -199,45 +204,23 @@ function openAddGame(prefill, opts) {
           <input name="notes" list="agNotes" autocomplete="off" placeholder="Steam, Limited Run Games, Collector’s Edition…"></label>
         ${dlist("agNotes", sheetValues("notes", 150))}`;
   const m = editsModal(order ? "Add an order" : "Add a game", `
-    <p class="ce-sub">${order
-      ? "Link it to a source so the order shows its cover, or just type the title. It lands on On Order straight away, staged until the spreadsheet has it."
-      : "Link it to a source and its covers, prices and playtimes follow it. Or fill it in yourself. Either way it lands in the collection straight away, staged until the spreadsheet has it."}</p>
     <div class="ag">
       <div class="ag-game">
         <div class="de-seg ag-mode" role="group" aria-label="How to add it">
-          <button type="button" data-ag-mode="link" aria-pressed="true">Link a source</button>
+          <button type="button" data-ag-mode="link" aria-pressed="true">Search</button>
           <button type="button" data-ag-mode="custom" aria-pressed="false">Fill in myself</button>
         </div>
         <div id="agLink">
-          <div class="ag-via" role="group" aria-label="Find it by">
-            <button type="button" class="chip" data-ag-via="igdb" aria-pressed="true">Search IGDB</button>
-            <button type="button" class="chip" data-ag-via="url" aria-pressed="false">Paste a link</button>
-          </div>
           <div class="ed-search" id="agSearchBox">
             <span class="field field-inline">${icon("i-search", 14)}
-              <input id="agQ" type="search" placeholder="Title…" autocomplete="off" spellcheck="false"
-                     aria-label="Search IGDB" value="${esc(prefill || "")}"></span>
+              <input id="agQ" type="search" placeholder="Title or link" autocomplete="off" spellcheck="false"
+                     aria-label="Search by title, or paste a game page" value="${esc(prefill || "")}"></span>
             <button type="button" class="btn" id="agGo">Search</button>
           </div>
-          <div class="ed-search" id="agUrlBox" hidden>
-            <span class="field field-inline">${icon("i-external", 14)}
-              <input id="agUrl" type="url" placeholder="https://www.igdb.com/games/…" autocomplete="off"
-                     spellcheck="false" aria-label="Game page link"></span>
-            <button type="button" class="btn" id="agLookup">Look up</button>
-          </div>
-          <p class="ag-hint muted" id="agUrlHint" hidden>A game page from IGDB, Steam, LaunchBox, IGN or Keitai Wiki.</p>
-          <div id="agResults" class="ed-results"></div>
+          <div id="agResults" class="ed-results" aria-live="polite"></div>
         </div>
-        <p class="ag-note" id="agCustomNote" hidden>${order
-          ? `${icon("i-package", 13)} <b>Just type it.</b> An order keeps only its title and platform;
-          the sources still try to match it by title for its cover.`
-          : `${icon("i-alert", 13)} <b>A game no source knows.</b>
-          Keitai, bootlegs, prototypes. The other sources still try to match it by title once it’s added,
-          and you can link it properly from its drawer later.`}</p>
-        <h4 class="ed-h" id="agGameH">The game</h4>
-        <div id="agForm"><p class="muted ag-hint">Pick a result and its details fill in here.</p></div>
-        <div class="ag-others" id="agOthers" hidden><span>After you add it, these try to match it on their own:</span>
-          <div class="chips">${AG_OTHERS.map((n) => `<span class="chip">${esc(n)}</span>`).join("")}</div></div>
+        <h4 class="ed-h" id="agGameH" hidden>The game</h4>
+        <div id="agForm"></div>
       </div>
       <div class="ag-copy">${copyCol}
       </div>
@@ -248,9 +231,9 @@ function openAddGame(prefill, opts) {
       <button type="button" class="btn" id="agSave">${order ? "Add the order" : "Add to library"}</button></div></div>`, "ed-wide ag-dialog");
 
   const $m = (sel) => m.body.querySelector(sel);
-  const q = $m("#agQ"), url = $m("#agUrl"), results = $m("#agResults"), formHost = $m("#agForm");
+  const q = $m("#agQ"), results = $m("#agResults"), formHost = $m("#agForm");
   const err = $m("#agErr"), dup = $m("#agDup");
-  const st = { mode: "link", via: "igdb", hits: [], hit: null };
+  const st = { mode: "link", hits: [], hit: null, groups: null, term: "" };
   let seq = 0;
 
   const fail = (msg) => { err.hidden = false; err.textContent = msg; };
@@ -268,16 +251,16 @@ function openAddGame(prefill, opts) {
       dup.className = `muted ed-foot ${onOrder.length || owned.length ? "ag-warn" : "ag-ok"}`;
       dup.textContent = onOrder.some((r) => r.platform === plat) ? `Already on order for ${plat}.`
         : owned.length ? `You already own it on ${[...new Set(owned.map((r) => r.platform))].slice(0, 3).join(", ")}.`
-        : onOrder.length ? `On order for ${onOrder[0].platform} already.` : "Not on order or in your library.";
+        : onOrder.length ? `On order for ${onOrder[0].platform} already.` : "";
       return;
     }
     const same = (((DATA.sheets.games || {}).rows) || []).filter((r) => fold(r.title) === t);
-    if (!same.length) { dup.textContent = "Not in your library yet."; dup.className = "muted ed-foot ag-ok"; return; }
+    if (!same.length) { dup.textContent = ""; return; }
     const onPlat = same.filter((r) => r.platform === plat);
     dup.className = "muted ed-foot ag-warn";
     dup.textContent = onPlat.length
-      ? `You already have this on ${plat}. A second copy of the same release goes in the spreadsheet.`
-      : `You have it on ${[...new Set(same.map((r) => r.platform))].slice(0, 3).join(", ")}. This adds another copy.`;
+      ? `Already in your library on ${plat}.`
+      : `Also on ${[...new Set(same.map((r) => r.platform))].slice(0, 3).join(", ")}.`;
   };
 
   const paintFields = (values, base, label) => {
@@ -302,12 +285,12 @@ function openAddGame(prefill, opts) {
     checkDup();
   };
 
-  const pick = (hit) => {
+  const choose = (hit) => {
     st.hit = hit;
-    results.querySelectorAll(".ed-hit").forEach((x) => x.classList.toggle("on", +x.dataset.i === st.hits.indexOf(hit)));
-    $m("#agGameH").textContent = `What ${hit.sourceLabel || "IGDB"} fills in`;
+    paintResults();
+    const gh = $m("#agGameH");
+    gh.hidden = false; gh.textContent = "The game";
     paintFields(hit.fields || {}, hit.fields || {}, hit.sourceLabel || "IGDB");
-    $m("#agOthers").hidden = order;
     // The platforms this game shipped on, in the sheet's own words, go first.
     const offered = (hit.platforms || []).map((p) => p.sheet).filter(Boolean);
     $m("#agPlatList").innerHTML = dlist("agPlat", [...new Set([...offered, ...sheetValues("platform", 200)])]);
@@ -318,42 +301,67 @@ function openAddGame(prefill, opts) {
     checkDup();
   };
 
-  const listHits = (hits) => {
-    st.hits = hits;
-    results.innerHTML = hits.map(addHitHtml).join("");
-    results.querySelectorAll(".ed-hit").forEach((b) => { b.onclick = () => pick(st.hits[+b.dataset.i]); });
-  };
-
-  const search = async () => {
-    const term = q.value.trim();
-    if (term.length < 2) return;
-    const mine = ++seq;
-    results.innerHTML = `<div class="skel skel-line"></div><div class="skel skel-line"></div>`;
+  // A hit from anywhere but IGDB is a name and a link until picked; its full record
+  // (fields, platforms) is read now, once, and kept in place of the stub.
+  const pick = async (hit) => {
+    if (!hit.resolve) return choose(hit);
+    const mine = seq;
+    hit.busy = true; paintResults();
     let body;
     try {
-      body = await fetchJSON(`api/igdb/search?q=${encodeURIComponent(term)}`);
+      body = await fetchJSON("api/games/resolve-link", { json: { url: hit.linkUrl } });
     } catch (e) {
-      if (mine === seq) results.innerHTML = `<div class="muted">${esc(apiErrorMessage(e, e.status ? "search failed" : String(e.message || e)))}</div>`;
+      hit.busy = false; hit.err = apiErrorMessage(e, "couldn’t read that page");
+      if (mine === seq) paintResults();
       return;
     }
-    if (mine !== seq) return;                       // a later search already answered
-    if (!body.results.length) {
-      results.innerHTML = `<div class="muted">Nothing on IGDB for “${esc(term)}”. Try
-        <button type="button" class="linkbtn" id="agToUrl">pasting a link</button> from another site, or
-        <button type="button" class="linkbtn" id="agManual">add it by hand</button>.</div>`;
-      const manual = results.querySelector("#agManual");
-      if (manual) manual.onclick = () => setMode("custom", { title: term });
-      const toUrl = results.querySelector("#agToUrl");
-      if (toUrl) toUrl.onclick = () => setVia("url");
-      return;
-    }
-    listHits(body.results.map((r) => ({ ...r, source: "igdb", sourceLabel: "IGDB" })));
+    if (mine !== seq) return;
+    const full = { ...body.result, linkUrl: hit.linkUrl };
+    Object.keys(hit).forEach((k) => delete hit[k]);
+    Object.assign(hit, full);
+    choose(hit);
   };
 
-  const lookup = async () => {
-    const link = url.value.trim();
-    if (!link) return;
+  const paintResults = () => {
+    const g = st.groups;
+    if (!g) { results.innerHTML = ""; return; }
+    st.hits = AG_SOURCES.flatMap(([src]) => g[src].hits);
+    const pending = AG_SOURCES.filter(([src]) => g[src].state === "loading").map(([, label]) => label);
+    const failed = AG_SOURCES.filter(([src]) => g[src].state === "error").map(([, label]) => label);
+    const tail = pending.length ? `<div class="muted ag-pending">${icon("i-search", 12)} ${esc(pending.join(", "))}…</div>`
+      : !st.hits.length ? `<div class="muted">No results.
+          <button type="button" class="linkbtn" id="agManual">Fill in myself</button></div>` : "";
+    results.innerHTML = st.hits.map((h, i) => addHitHtml(h, i, { on: h === st.hit })).join("") + tail
+      + (failed.length ? `<div class="muted ag-pending">${esc(failed.join(", "))} didn’t answer.</div>` : "");
+    results.querySelectorAll(".ed-hit").forEach((b) => { b.onclick = () => pick(st.hits[+b.dataset.i]); });
+    const manual = results.querySelector("#agManual");
+    if (manual) manual.onclick = () => setMode("custom", { title: st.term });
+  };
+
+  const search = () => {
+    const term = q.value.trim();
+    if (term.length < 2) return;
+    if (/^https?:\/\//i.test(term)) return lookup(term);
     const mine = ++seq;
+    st.term = term; st.hit = null;
+    st.groups = Object.fromEntries(AG_SOURCES.map(([src]) => [src, { state: "loading", hits: [] }]));
+    paintResults();
+    AG_SOURCES.forEach(([src, label]) => {
+      fetchJSON(`api/games/search?q=${encodeURIComponent(term)}&source=${src}`)
+        .then((body) => {
+          if (mine !== seq) return;
+          st.groups[src] = { state: "done", hits: (body.results || []).slice(0, src === "igdb" ? 10 : AG_PER_SOURCE)
+            .map((r) => ({ ...r, source: src, sourceLabel: r.sourceLabel || label })) };
+          paintResults();
+        })
+        .catch(() => { if (mine === seq) { st.groups[src] = { state: "error", hits: [] }; paintResults(); } });
+    });
+  };
+
+  // A pasted game page: resolved straight away, and picked.
+  const lookup = async (link) => {
+    const mine = ++seq;
+    st.groups = null; st.hit = null;
     results.innerHTML = `<div class="skel skel-line"></div>`;
     let body;
     try {
@@ -363,52 +371,41 @@ function openAddGame(prefill, opts) {
       return;
     }
     if (mine !== seq) return;
-    listHits([{ ...body.result, linkUrl: link }]);
-    pick(st.hits[0]);
-  };
-
-  const setVia = (via) => {
-    st.via = via;
-    m.body.querySelectorAll("[data-ag-via]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agVia === via)));
-    $m("#agSearchBox").hidden = via !== "igdb";
-    $m("#agUrlBox").hidden = via !== "url";
-    $m("#agUrlHint").hidden = via !== "url";
-    (via === "url" ? url : q).focus();
+    const hit = { ...body.result, linkUrl: link };
+    st.groups = Object.fromEntries(AG_SOURCES.map(([src]) => [src, { state: "done", hits: [] }]));
+    (st.groups[hit.source] || st.groups.igdb).hits.push(hit);
+    choose(hit);
   };
 
   const setMode = (mode, seed) => {
     st.mode = mode;
     m.body.querySelectorAll("[data-ag-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agMode === mode)));
     $m("#agLink").hidden = mode !== "link";
-    $m("#agCustomNote").hidden = mode !== "custom";
-    $m("#agOthers").hidden = order || mode !== "link" || !st.hit;
+    const gh = $m("#agGameH");
     if (mode === "custom") {
-      $m("#agGameH").textContent = "The game";
+      gh.hidden = false; gh.textContent = "The game";
       const keep = {};
       formHost.querySelectorAll("[data-ag-field]").forEach((i) => { if (i.value) keep[i.name] = i.value; });
       paintFields({ ...keep, ...(seed || {}) }, {}, "");
     } else if (st.hit) {
-      pick(st.hit);
+      choose(st.hit);
     } else {
-      $m("#agGameH").textContent = "The game";
-      formHost.innerHTML = `<p class="muted ag-hint">Pick a result and its details fill in here.</p>`;
+      gh.hidden = true;
+      formHost.innerHTML = "";
     }
   };
 
   m.body.querySelectorAll("[data-ag-mode]").forEach((b) => { b.onclick = () => setMode(b.dataset.agMode); });
-  m.body.querySelectorAll("[data-ag-via]").forEach((b) => { b.onclick = () => setVia(b.dataset.agVia); });
   $m('[name="platform"]').oninput = checkDup;
   $m("#agCancel").onclick = m.close;
   $m("#agGo").onclick = search;
-  $m("#agLookup").onclick = lookup;
   q.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } };
-  url.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); lookup(); } };
 
   $m("#agSave").onclick = async () => {
     err.hidden = true;
     const platform = val("platform");
     if (!val("title")) return fail("Give it a title.");
-    if (!platform) return fail("Pick a platform — the sheet keeps one row per copy.");
+    if (!platform) return fail("Pick a platform.");
     const num = (n) => { const v = val(n); return v === "" ? null : +v; };
     const text = (n) => val(n) || null;
     const checked = (n) => !!($m(`[name="${n}"]`) || {}).checked;
@@ -449,8 +446,7 @@ function openAddGame(prefill, opts) {
     if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
     m.close();
     renderAll();
-    showToast(order ? "Order added" : body.pinnedSource
-      ? `Added — ${body.pinnedSource} linked, other sources matching` : "Added", "i-check");
+    showToast(order ? "Order added" : "Added", "i-check");
     // Straight into its drawer: the next thing you want is to see what came back.
     openDrawer(row, sheet);
   };

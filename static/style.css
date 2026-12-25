@@ -7114,7 +7114,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ed-body { margin-top: 4px; }
 .ed-search { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .ed-search .field { flex: 1; }
-.ed-results { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; }
+.ed-results { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
+.ed-hit.busy { opacity: .6; cursor: progress; }
+.ag-pending { display: flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 12px; }
 .ed-hit { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 7px 9px; border: 1px solid transparent; border-radius: 10px; cursor: pointer;
   background: none; color: var(--text); font-family: inherit; }
