@@ -45,6 +45,20 @@ class PerformanceTest(unittest.IsolatedAsyncioTestCase):
                 await PerformanceMiddleware(app)({"type": "http", "method": "GET"}, None, None)
         self.assertEqual(log.call_args.args[4], 500)
 
+    async def test_a_client_that_gave_up_is_not_a_server_error(self):
+        # Cancelled (uvicorn on disconnect) or returned without a response: 499, still logged.
+        async def cancelled(*args):
+            raise asyncio.CancelledError
+        async def silent(*args):
+            return None
+        for app in (cancelled, silent):
+            with patch("performance.log.info") as log:
+                try:
+                    await PerformanceMiddleware(app)({"type": "http", "method": "GET"}, None, None)
+                except asyncio.CancelledError:
+                    pass
+            self.assertEqual(log.call_args.args[4], 499, app.__name__)
+
     async def test_non_http_passthrough(self):
         calls = []
         async def app(*args):

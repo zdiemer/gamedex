@@ -320,14 +320,25 @@ spec:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
+          # Startup loads caches and parses the workbook with every thread busy. On a
+          # crowded node a static file can take seconds to come back, and a liveness
+          # probe then kills a pod that was only slow (1.92.40's first start). Liveness
+          # waits until the server has answered once, for up to five minutes.
+          startupProbe:
+            httpGet:
+              path: /style.css
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
           livenessProbe:
             # Liveness hits a static asset so a transient Dropbox outage (which
             # keeps serving last-good data) doesn't trigger a pointless restart.
             httpGet:
               path: /style.css
               port: http
-            initialDelaySeconds: 10
             periodSeconds: 30
+            timeoutSeconds: 5
           volumeMounts:
             # readOnlyRootFilesystem is on; give libraries a small writable
             # scratch dir. The games data itself stays in memory.
