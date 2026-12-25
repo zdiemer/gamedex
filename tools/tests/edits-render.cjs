@@ -464,6 +464,64 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     ok('the View / Edit switch is gated like the quick log');
   }
 
+  // ---- 8. edit mode's "The game": your word on top of IGDB's ------------
+  {
+    PRESEED = {};
+    const rec = { igdbId: 14593, genres: ['Platform', 'Adventure'], developers: ['Team Cherry'],
+      publishers: ['Team Cherry'], franchises: [] };
+    const sw = { _k: 'hk|sw', title: 'Hollow Knight', platform: 'Nintendo Switch', genre: 'Metroidvania',
+      developer: 'Team Cherry', publisher: 'team cherry ' };
+    const pc = { _k: 'hk|pc', title: 'Hollow Knight', platform: 'PC', genre: 'Metroidvania', developer: 'Team Cherry' };
+    const own = { _k: 'hk|ps4', title: 'Hollow Knight', platform: 'PlayStation 4', genre: 'Action' };
+    const posted = [];
+    const data = JSON.parse(JSON.stringify(SHEET));
+    data.sheets.games.rows = [sw, pc, own];
+    const { ctx } = load({
+      DATA: data,
+      igdbRecOf: (r) => (r && r._k && r._k.startsWith('hk|') ? rec : {}),
+      fetch: async (url, opts) => {
+        const body = JSON.parse(opts.body);
+        posted.push(body);
+        return { ok: true, status: 200, json: async () => ({ ok: true, value: body.value,
+          counts: { fields: posted.length, conflicts: 0, orphans: 0, added: 0 } }) };
+      },
+    });
+    const game = vm.runInContext('deGameCtx', ctx)(sw);
+    assert.equal(game.label, 'IGDB');
+    assert.equal(game.base.genre, 'Platform', "IGDB's first genre is the suggestion");
+    assert.equal(game.base.franchise, undefined, 'an empty IGDB list suggests nothing');
+    assert.equal(game.copies.length, 2, 'the other copies of the same IGDB game');
+    const html = vm.runInContext('drawerEditHtml', ctx)(sw, { game });
+    const sec = html.slice(html.indexOf('de-game'), html.indexOf('</section>', html.indexOf('de-game')));
+    assert.ok(sec.includes('data-ag-undo="genre"'), 'a genre that differs from IGDB is yours, with an undo');
+    assert.ok(/data-de-prov="developer">\s*<span class="ag-prov src">/.test(sec), 'a developer equal to IGDB is tagged IGDB');
+    assert.ok(/data-de-prov="publisher">\s*<span class="ag-prov src">/.test(sec), 'case and spacing do not make it yours');
+    assert.ok(sec.includes('on top of IGDB'), 'the section names the source');
+    assert.ok(sec.includes('PC, PlayStation 4 copies too'), 'it offers to change the other copies');
+    assert.ok(html.indexOf('de-game') < html.indexOf('<h3>Your copy'), 'it sits above Your copy');
+    ok('The game section tags each field against IGDB and offers the other copies');
+
+    const unlinked = vm.runInContext('deGameCtx', ctx)({ _k: 'x', title: 'Bootleg', platform: 'NES', genre: 'Action' });
+    const bare = vm.runInContext('drawerEditHtml', ctx)({ _k: 'x', title: 'Bootleg', genre: 'Action' }, { game: unlinked });
+    assert.ok(bare.includes('data-de="genre"') && bare.includes('value="Action"'), 'unlinked: the field is still editable');
+    assert.ok(!bare.includes('class="ag-prov ') && !bare.includes('data-de-copies') && !bare.includes('on top of'),
+      'unlinked: no source tags and no copies offer');
+    ok('an unlinked game still edits its game fields');
+
+    // Saving a new genre carries to the copy that said the same thing, not the one with its own word.
+    const box = { checked: true };
+    const body = { querySelector: (sel) => (sel === '[data-de-copies]' ? box : null) };
+    const n = await vm.runInContext('deWriteCopies', ctx)(body, sw, [{ col: 'genre', value: 'Soulslike' },
+      { col: 'rating', value: 0.9 }], game);
+    assert.equal(n, 1, 'one other copy changed');
+    assert.deepEqual(posted.map((p) => [p.key, p.column, p.value]), [['hk|pc', 'genre', 'Soulslike']],
+      'only the matching copy, only the game column');
+    box.checked = false;
+    assert.equal(await vm.runInContext('deWriteCopies', ctx)(body, sw, [{ col: 'genre', value: 'X' }], game), 0,
+      'unticked: this copy only');
+    ok('a game-column edit carries to copies that agreed, and only when asked');
+  }
+
   process.stdout.write('\nall render checks passed\n');
 })().catch((err) => {
   process.stdout.write(`\nFAILED: ${err.message}\n${err.stack}\n`);

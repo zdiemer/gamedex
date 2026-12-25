@@ -191,8 +191,13 @@ Two kinds of write:
 
 - **Quick log** (the drawer): status, priority, owned/completed/wishlisted,
   rating, hours, started/finished dates. One cell at a time, from the allowlist in
-  `edits.py` — all personal facts about your copy. Universal metadata (genre,
-  publisher) isn't editable this way; it comes from IGDB.
+  `edits.py` — all personal facts about your copy.
+- **Edit mode** (the drawer's Edit switch): every column the quick log has, plus the
+  game's genre, developer, publisher and franchise. The sheet's cell for those is
+  your word on top of IGDB's (facets read both), so each field says whether it
+  matches IGDB or is yours, with an undo back to IGDB's value. The change can carry to
+  your other copies of the same game. All of it is staged like any other edit until
+  the spreadsheet agrees.
 - **Add a game** (nav → Admin, or the command palette): searches IGDB, fills the
   release date, genre, franchise, publisher and developer from the record you pick,
   and asks you only for the columns that are yours (platform, format, condition,

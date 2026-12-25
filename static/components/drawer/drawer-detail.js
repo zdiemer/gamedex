@@ -37,7 +37,7 @@ function tagChipsHtml(items) {
     `<button class="chip tag-more" type="button">+${items.length - TAG_CAP} more</button></div>`;
 }
 
-function detailHtml(d) {
+function detailHtml(d, row) {
   if (!d) return "";
   const cs = coverSrc(d, "cover_big");
   const cover = cs ? `<img class="cover-big" src="${cs}" alt="">` : "";
@@ -48,9 +48,14 @@ function detailHtml(d) {
     `<a class="facet-link" data-fk="${fk}" data-fv="${escapeHtml(String(x))}">${escapeHtml(String(x))}</a>`).join(", ");
   const meta = [];
   const uniq = (a) => [...new Set(a)];
-  if (d.developers && d.developers.length) meta.push(`<div class="detail-row"><div class="k">Developer</div><div class="v">${linkList(uniq(d.developers.map(canonDev)), "developer")}</div></div>`);
-  if (d.publishers && d.publishers.length) meta.push(`<div class="detail-row"><div class="k">Publisher</div><div class="v">${linkList(uniq(d.publishers.map(canonPub)), "publisher")}</div></div>`);
-  if (d.franchises && d.franchises.length) meta.push(`<div class="detail-row"><div class="k">Franchise</div><div class="v">${linkList(uniq(d.franchises.map(canonFran)), "franchise")}</div></div>`);
+  // Your word first (the sheet's cell, or an edit of it), then IGDB's, deduplicated
+  // through the same canonical names the facets use.
+  const yoursThen = (col, list, canon) => uniq([row && row[col], ...(list || [])].filter(Boolean).map(canon));
+  for (const [col, label, list, canon] of [["developer", "Developer", d.developers, canonDev],
+    ["publisher", "Publisher", d.publishers, canonPub], ["franchise", "Franchise", d.franchises, canonFran]]) {
+    const vals = yoursThen(col, list, canon);
+    if (vals.length) meta.push(`<div class="detail-row"><div class="k">${label}</div><div class="v">${linkList(vals, col)}</div></div>`);
+  }
   if (d.engines && d.engines.length) meta.push(`<div class="detail-row"><div class="k">Engine</div><div class="v">${linkList(uniq(d.engines), "__igdb_engine")}</div></div>`);
   if (d.ageRating) meta.push(`<div class="detail-row"><div class="k">Rated</div><div class="v age-v">${ageBadgeHtml(d.ageRating)}<a class="facet-link" data-fk="__igdb_age" data-fv="${escapeHtml(d.ageRating)}">${escapeHtml(d.ageRating)}</a></div></div>`);
   const nShots = mediaOf(d).length;

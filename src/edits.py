@@ -58,15 +58,19 @@ _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 # Which columns a web write may touch, per sheet. An allowlist, like prefs.KEYS:
 # everything here is a personal fact about YOUR copy — status, progress, rating,
 # dates, what you paid, your notes — which is exactly the set the quick-log verbs
-# and the add form need. Universal metadata (genre, publisher, developer) is not
-# editable through a field edit: it comes from IGDB, and phase 2 makes those
-# per-user overrides on the IGDB record rather than cell writes.
+# and the add form need — plus the four descriptive columns where the sheet keeps
+# YOUR word on top of IGDB's (genre, franchise, publisher, developer). The app
+# already reads those two together: facets union the sheet's value with IGDB's list,
+# so the sheet cell is your override and a staged edit of it is the same override,
+# waiting for the spreadsheet. The database rewrite moves these to per-game
+# overrides on the IGDB record; until then the sheet stays the import source.
+GAME_FIELDS = ("genre", "franchise", "publisher", "developer")
 EDITABLE = {
     "games": {
         "rating", "playingStatus", "playingProgress", "priority", "owned", "completed",
         "wishlisted", "playable", "vr", "dlc", "english", "format", "condition",
         "datePurchased", "purchasePrice", "dateStarted", "dateCompleted",
-        "completionTime", "estimatedTime", "dateAdded", "notes",
+        "completionTime", "estimatedTime", "dateAdded", "notes", *GAME_FIELDS,
     },
     "completed": {
         "rating", "date", "started", "playTime", "steamDeck", "emulated", "vr",

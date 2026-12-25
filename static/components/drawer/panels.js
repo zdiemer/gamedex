@@ -18,7 +18,7 @@ function renderIgdbSection(key, el, status, detail) {
     }
   }
   let content;
-  if (status === "matched" && detail) { content = detailHtml(detail); fillHero(detail); }
+  if (status === "matched" && detail) { content = detailHtml(detail, drawerRow && drawerRow._k === key ? drawerRow : null); fillHero(detail); }
   else if (status === "no_match") content = `<div class="igdb-loading muted">No IGDB match for this title.</div>`;
   else {
     // Loading / pending / error. The hero already carries the cover and title,

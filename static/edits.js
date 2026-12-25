@@ -220,6 +220,22 @@ function wireDrawerMode(body, row) {
   });
 }
 
+// What the linked source says for the four game columns (its first entry: the sheet
+// keeps one value where IGDB keeps a list), and the other copies of the same game.
+function deGameCtx(row) {
+  const rec = igdbRecOf(row);
+  const label = rec.igdbId ? "IGDB" : (rec.source || "");
+  const base = {};
+  if (label) for (const [col, , list] of DE_GAME) {
+    const first = (rec[list] || []).find(Boolean);
+    if (first) base[col] = first;
+  }
+  const copies = rec.igdbId
+    ? (((DATA.sheets.games || {}).rows) || []).filter((r) => r !== row && igdbRecOf(r).igdbId === rec.igdbId)
+    : [];
+  return { base, label, copies };
+}
+
 function openDrawerEdit(row, opts) {
   if (!IS_ADMIN || !row) return;
   const o = opts || {};
@@ -227,9 +243,11 @@ function openDrawerEdit(row, opts) {
   const cols = ((DATA.sheets.games || {}).columns) || [];
   const title = String(row[(cols[0] || {}).key || "title"] ?? row.title ?? "Untitled");
   const hours = typeof playtimeOf === "function" ? playtimeOf(row) : null;
-  mountDrawerEdit(body, row, title, { playthroughs: playthroughsOf(row), logOpen: !!o.logOpen, hours });
+  const game = deGameCtx(row);
+  mountDrawerEdit(body, row, title, { playthroughs: playthroughsOf(row), logOpen: !!o.logOpen, hours, game });
   DE_ROW = row;
-  wireDrawerEdit(body, row, hours);
+  wireDrawerEdit(body, row, hours, game);
+  wireDeGame(body, game);
   if (o.logOpen) {
     const log = body.querySelector("#deLog");
     if (log && log.scrollIntoView) log.scrollIntoView({ block: "start" });
@@ -293,7 +311,7 @@ async function deWrite(row, changes) {
   return true;
 }
 
-function wireDrawerEdit(body, row, hours) {
+function wireDrawerEdit(body, row, hours, game) {
   const form = body.querySelector("#drawerEdit");
   if (!form) return;
   const save = form.querySelector("[data-de-save]");
@@ -316,13 +334,51 @@ function wireDrawerEdit(body, row, hours) {
   save.onclick = async () => {
     const changes = deChanges(body, row);
     save.disabled = true; save.textContent = "Saving…";
+    // Copies first: they are matched on what THIS row says before its own write lands.
+    const copies = await deWriteCopies(body, row, changes, game || deGameCtx(row));
     const ok = await deWrite(row, changes);
     renderAll();
     if (!ok) { save.textContent = "Save changes"; recount(); return; }
-    showToast(`Saved ${changes.length} change${changes.length === 1 ? "" : "s"}`, "i-check");
+    showToast(`Saved ${changes.length} change${changes.length === 1 ? "" : "s"}${
+      copies ? ` · ${copies} other cop${copies === 1 ? "y" : "ies"}` : ""}`, "i-check");
     leave();
   };
   wirePlaythroughs(body, row, hours, recount);
+}
+
+// The provenance tags follow what you type; "Yours · undo" puts the source's value back.
+function wireDeGame(body, game) {
+  const sec = body.querySelector("#drawerEdit .de-game");
+  if (!sec) return;
+  const retag = (inp) => paintDeProv(sec, inp.dataset.de, inp.value, game);
+  sec.addEventListener("input", (e) => { if (e.target.matches("[data-de-game]")) retag(e.target); });
+  sec.addEventListener("click", (e) => {
+    const undo = e.target.closest("[data-ag-undo]");
+    if (!undo) return;
+    e.preventDefault();
+    const inp = sec.querySelector(`[data-de="${undo.dataset.agUndo}"]`);
+    if (!inp) return;
+    inp.value = game.base[undo.dataset.agUndo] ?? "";
+    retag(inp);
+    inp.dispatchEvent(new Event("input", { bubbles: true }));   // the save bar recounts
+  });
+}
+
+// Your word for a game column belongs to the game, not one copy: carry it to the
+// other copies that still say what this one said before (a copy you gave its own
+// word keeps it).
+async function deWriteCopies(body, row, changes, game) {
+  const box = body.querySelector("[data-de-copies]");
+  if (!box || !box.checked || !game || !game.copies.length) return 0;
+  const cols = new Set(DE_GAME.map(([c]) => c));
+  const mine = changes.filter((c) => cols.has(c.col));
+  let n = 0;
+  for (const copy of game.copies) {
+    const todo = mine.filter((c) => String(copy[c.col] ?? "") === String(row[c.col] ?? "")
+      && String(copy[c.col] ?? "") !== String(c.value ?? ""));
+    if (todo.length && await deWrite(copy, todo)) n++;
+  }
+  return n;
 }
 
 // The guard for leaving edit mode with unsaved changes (View, Done, closing the drawer).
