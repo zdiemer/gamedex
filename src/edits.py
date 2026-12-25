@@ -64,6 +64,11 @@ _now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
 # so the sheet cell is your override and a staged edit of it is the same override,
 # waiting for the spreadsheet. The database rewrite moves these to per-game
 # overrides on the IGDB record; until then the sheet stays the import source.
+#
+# Everything else a row has is editable too, so nothing needs Excel any more (issue
+# #51, per-row parity): the release region, the two critic scores, file size and
+# MAME romset on All Games; the game's cells copied onto a Finished Games row. What
+# stays locked is identity (IDENTITY below) and a playthrough's running number.
 GAME_FIELDS = ("genre", "franchise", "publisher", "developer")
 EDITABLE = {
     "games": {
@@ -71,10 +76,11 @@ EDITABLE = {
         "wishlisted", "playable", "vr", "dlc", "english", "format", "condition",
         "datePurchased", "purchasePrice", "dateStarted", "dateCompleted",
         "completionTime", "estimatedTime", "dateAdded", "notes", *GAME_FIELDS,
+        "releaseRegion", "metacriticRating", "gamefaqsUserRating", "fileSize", "mameRomset",
     },
     "completed": {
-        "rating", "date", "started", "playTime", "steamDeck", "emulated", "vr",
-        "collection", "notes",
+        "rating", "started", "playTime", "steamDeck", "emulated", "vr",
+        "collection", "notes", "region", *GAME_FIELDS, "criticScore",
     },
     "onOrder": {"vendor", "status", "format", "price", "orderedDate", "estimatedRelease"},
 }
@@ -88,8 +94,12 @@ _ADD_ONLY = {
     "games": {"title", "platform", "releaseDate", "releaseYear", "releaseRegion",
               "genre", "franchise", "publisher", "developer", "metacriticRating",
               "gamefaqsUserRating", "mameRomset", "fileSize"},
-    "completed": {"game", "platform", "release", "region", "genre", "franchise",
-                  "publisher", "developer", "criticScore"},
+    # `col` is the sheet's "#": a running number, one per playthrough. The add
+    # endpoint fills it in as the next one; it is never edited afterwards.
+    # `date` (the finish date) is how a playthrough is told apart from another run of
+    # the same game (playthrough_key), so like identity it is set once: on a staged
+    # row it can still be corrected, through update_added.
+    "completed": {"game", "platform", "release", "col", "date"},
     "onOrder": {"title", "platform"},
 }
 
@@ -372,6 +382,25 @@ def same_entry(sheet: str, real: dict, staged: dict) -> bool:
     return (real.get("date") or None) == (staged.get("date") or None)
 
 
+# ---- a playthrough's own key ------------------------------------------------
+# Every playthrough of one copy shares its match key, so a field edit keyed on the
+# match key alone lands on all of them. An edit meant for ONE playthrough is keyed
+# "<match key>@<finish date>" instead; both keys index the row. The finish date is
+# what tells two runs of the same game apart (it is also how an added playthrough
+# retires — same_entry), which is why it can't itself be edited through that key.
+PT_SEP = "@"
+
+
+def playthrough_key(match_key: str, date) -> str:
+    return f"{match_key}{PT_SEP}{date or ''}"
+
+
+def next_playthrough_number(parsed: dict) -> int:
+    """The Finished Games sheet's next "#": one past the highest it (or a staged row) has."""
+    nums = [r.get("col") for r in ((parsed or {}).get("completed") or {}).get("rows") or []]
+    return max([int(n) for n in nums if isinstance(n, (int, float))] or [0]) + 1
+
+
 # ---- the store -----------------------------------------------------------
 def index_rows(parsed: dict) -> dict:
     """{(sheet, match_key): [rows]} for a whole dataset, built in one pass.
@@ -392,6 +421,8 @@ def index_rows(parsed: dict) -> dict:
                     continue
                 key = match_key_for(title, r.get("platform"), r.get("releaseYear"))
             idx.setdefault((sheet, key), []).append(r)
+            if sheet == "completed":
+                idx.setdefault((sheet, playthrough_key(key, r.get("date"))), []).append(r)
     return idx
 
 
@@ -410,7 +441,8 @@ def find_rows(parsed: dict, sheet: str, match_key: str) -> list:
             if not title:
                 continue
             key = match_key_for(title, r.get("platform"), r.get("releaseYear"))
-        if key == match_key:
+        if key == match_key or (sheet == "completed"
+                                and playthrough_key(key, r.get("date")) == match_key):
             out.append(r)
     return out
 
@@ -457,6 +489,9 @@ class Edits:
             raise EditError(f"sheet {sheet!r} is not editable")
         if column in IDENTITY:
             raise EditError(f"{column} is part of a row's identity and can't be edited yet")
+        if sheet == "completed" and column == "date":
+            raise EditError("a playthrough's finish date tells it apart from your other runs"
+                            " of the game; change it in the spreadsheet")
         if column not in EDITABLE[sheet]:
             raise EditError(f"{column} is not editable on the {sheet} sheet")
         coerced = _coerce_for(sheet, column, value)

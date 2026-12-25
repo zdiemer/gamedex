@@ -7169,6 +7169,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Edit mode's "The game" (components/admin/drawer-edit.js) reuses the add form's tags. */
 .de-game .ag-in input { padding-right: 96px; }
 .de-copies { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+/* A playthrough's own copy of the game cells, folded away in its edit form. */
+.de-pt-more { margin-top: 10px; }
+.de-pt-more > summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.de-pt-more .ed-grid { margin-top: 8px; }
+.de-game-more { margin-top: 10px; }
+.de-pt-a { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; }
+
 /* The source tag needs room beside the value: one field per line on a phone. */
 @media (max-width: 640px) { .de .de-game .ed-grid { grid-template-columns: minmax(0, 1fr); } }
 

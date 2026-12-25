@@ -100,6 +100,7 @@ function agProvHtml(name, value, base, label) {
  * @param {Object} values - Field values to show (sheet column keys).
  * @param {Object} [base={}] - The linked source's values; a field equal to its base is tagged with the source.
  * @param {string} [label=""] - The source's name ("IGDB", "Steam"…); "" for a game you fill in yourself.
+ * @param {string[]} [names] - Only these columns (an order takes just the title); all by default.
  * @returns {string} The fields grid with datalists of the sheet's own vocabulary.
  * @requires esc, icon, dlist, sheetValues and the .ag-* / .ed-* styles.
  * @events Inputs carry name="<column>" and data-ag-field; undo buttons carry data-ag-undo="<column>".
@@ -108,9 +109,10 @@ function agProvHtml(name, value, base, label) {
  * @example
  * host.innerHTML = addGameFieldsHtml(hit.fields, hit.fields, "IGDB");
  */
-function addGameFieldsHtml(values, base, label) {
+function addGameFieldsHtml(values, base, label, names) {
   const b = base || {};
-  return `<div class="ed-grid ag-fields">${AG_GAME_FIELDS.map(([name, text, extra]) =>
+  const shown = names ? AG_GAME_FIELDS.filter(([n]) => names.includes(n)) : AG_GAME_FIELDS;
+  return `<div class="ed-grid ag-fields">${shown.map(([name, text, extra]) =>
     `<label class="ed-f"><span>${esc(text)}</span><span class="ag-in">
       <input name="${name}" data-ag-field value="${esc(values[name] ?? "")}" ${extra} autocomplete="off">
       <span class="ag-prov-slot" data-ag-prov="${name}">${agProvHtml(name, values[name], b, label)}</span>
@@ -143,16 +145,63 @@ function addHitHtml(hit, i) {
   </button>`;
 }
 
-function openAddGame(prefill) {
+// An order is the same dialog with an order's columns: the source still finds the
+// game (its cover follows the order), but the sheet keeps only title and platform
+// for it, so the game fields shrink to the title.
+function openAddOrder(prefill) { openAddGame(prefill, { sheet: "onOrder" }); }
+
+function openAddGame(prefill, opts) {
   if (!IS_ADMIN) return;
+  const order = (opts || {}).sheet === "onOrder";
+  const sheet = order ? "onOrder" : "games";
   const selRow = (label, name, values, value) =>
     `<label class="ed-f"><span>${esc(label)}</span><select name="${name}"><option value=""></option>
       ${values.map((v) => `<option${v === value ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
   const textRow = (label, name, value, extra) =>
     `<label class="ed-f"><span>${esc(label)}</span><input name="${name}" value="${esc(value ?? "")}" ${extra || ""}></label>`;
-  const m = editsModal("Add a game", `
-    <p class="ce-sub">Link it to a source and its covers, prices and playtimes follow it. Or fill it in yourself.
-      Either way it lands in the collection straight away, staged until the spreadsheet has it.</p>
+  const copyCol = order ? `
+        <h4 class="ed-h">The order</h4>
+        <p class="muted ag-hint">Where it’s coming from and what you paid.</p>
+        <div class="ed-grid">
+          <label class="ed-f"><span>Platform *</span>
+            <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1, "onOrder")[0] || "PC")}" autocomplete="off"></label>
+          <span id="agPlatList">${dlist("agPlat", sheetValues("platform", 200))}</span>
+          ${textRow("Vendor", "vendor", "", 'list="agVendor" autocomplete="off"')}${dlist("agVendor", sheetValues("vendor", 60, "onOrder"))}
+          ${selRow("Format", "format", ["Physical", "Digital"], "Physical")}
+          ${textRow("Price", "price", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
+          ${textRow("Ordered on", "orderedDate", todayISO(), 'type="date"')}
+          ${textRow("Status", "status", sheetValues("status", 1, "onOrder")[0] || "Pending", 'list="agOStatus" autocomplete="off"')}
+          ${dlist("agOStatus", sheetValues("status", 20, "onOrder"))}
+          ${textRow("Estimated release", "estimatedRelease", "", 'type="date"')}
+        </div>` : `
+        <h4 class="ed-h">Your copy</h4>
+        <p class="muted ag-hint">What’s true of the one on your shelf.</p>
+        <div class="ed-grid">
+          <label class="ed-f"><span>Platform *</span>
+            <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1)[0] || "PC")}" autocomplete="off"></label>
+          <span id="agPlatList">${dlist("agPlat", sheetValues("platform", 200))}</span>
+          ${textRow("Format", "format", "", 'list="agFormat" autocomplete="off"')}${dlist("agFormat", sheetValues("format"))}
+          ${textRow("Condition", "condition", "", 'list="agCond" autocomplete="off"')}${dlist("agCond", sheetValues("condition"))}
+          ${textRow("Paid", "purchasePrice", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
+          ${textRow("Bought on", "datePurchased", "", 'type="date"')}
+          ${textRow("Added on", "dateAdded", todayISO(), 'type="date"')}
+          ${selRow("Status", "playingStatus", STATUS_VALUES)}
+          ${selRow("Priority", "priority", PRIORITY_VALUES)}
+          ${textRow("Rating %", "rating", "", 'type="number" min="0" max="100" step="1" inputmode="numeric"')}
+          ${textRow("Hours", "completionTime", "", 'type="number" min="0" step="0.25" inputmode="decimal"')}
+        </div>
+        <div class="ed-f ed-checks ag-flags"><span>
+          <label><input type="checkbox" name="owned" checked> Owned</label>
+          <label><input type="checkbox" name="completed"> Completed</label>
+          <label><input type="checkbox" name="wishlisted"> Wishlisted</label>
+        </span></div>
+        <label class="ed-f ed-wide-f"><span>Notes</span>
+          <input name="notes" list="agNotes" autocomplete="off" placeholder="Steam, Limited Run Games, Collector’s Edition…"></label>
+        ${dlist("agNotes", sheetValues("notes", 150))}`;
+  const m = editsModal(order ? "Add an order" : "Add a game", `
+    <p class="ce-sub">${order
+      ? "Link it to a source so the order shows its cover, or just type the title. It lands on On Order straight away, staged until the spreadsheet has it."
+      : "Link it to a source and its covers, prices and playtimes follow it. Or fill it in yourself. Either way it lands in the collection straight away, staged until the spreadsheet has it."}</p>
     <div class="ag">
       <div class="ag-game">
         <div class="de-seg ag-mode" role="group" aria-label="How to add it">
@@ -179,45 +228,24 @@ function openAddGame(prefill) {
           <p class="ag-hint muted" id="agUrlHint" hidden>A game page from IGDB, Steam, LaunchBox, IGN or Keitai Wiki.</p>
           <div id="agResults" class="ed-results"></div>
         </div>
-        <p class="ag-note" id="agCustomNote" hidden>${icon("i-alert", 13)} <b>A game no source knows.</b>
+        <p class="ag-note" id="agCustomNote" hidden>${order
+          ? `${icon("i-package", 13)} <b>Just type it.</b> An order keeps only its title and platform;
+          the sources still try to match it by title for its cover.`
+          : `${icon("i-alert", 13)} <b>A game no source knows.</b>
           Keitai, bootlegs, prototypes. The other sources still try to match it by title once it’s added,
-          and you can link it properly from its drawer later.</p>
+          and you can link it properly from its drawer later.`}</p>
         <h4 class="ed-h" id="agGameH">The game</h4>
         <div id="agForm"><p class="muted ag-hint">Pick a result and its details fill in here.</p></div>
         <div class="ag-others" id="agOthers" hidden><span>After you add it, these try to match it on their own:</span>
           <div class="chips">${AG_OTHERS.map((n) => `<span class="chip">${esc(n)}</span>`).join("")}</div></div>
       </div>
-      <div class="ag-copy">
-        <h4 class="ed-h">Your copy</h4>
-        <p class="muted ag-hint">What’s true of the one on your shelf.</p>
-        <div class="ed-grid">
-          <label class="ed-f"><span>Platform *</span>
-            <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1)[0] || "PC")}" autocomplete="off"></label>
-          <span id="agPlatList">${dlist("agPlat", sheetValues("platform", 200))}</span>
-          ${textRow("Format", "format", "", 'list="agFormat" autocomplete="off"')}${dlist("agFormat", sheetValues("format"))}
-          ${textRow("Condition", "condition", "", 'list="agCond" autocomplete="off"')}${dlist("agCond", sheetValues("condition"))}
-          ${textRow("Paid", "purchasePrice", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
-          ${textRow("Bought on", "datePurchased", "", 'type="date"')}
-          ${textRow("Added on", "dateAdded", todayISO(), 'type="date"')}
-          ${selRow("Status", "playingStatus", STATUS_VALUES)}
-          ${selRow("Priority", "priority", PRIORITY_VALUES)}
-          ${textRow("Rating %", "rating", "", 'type="number" min="0" max="100" step="1" inputmode="numeric"')}
-          ${textRow("Hours", "completionTime", "", 'type="number" min="0" step="0.25" inputmode="decimal"')}
-        </div>
-        <div class="ed-f ed-checks ag-flags"><span>
-          <label><input type="checkbox" name="owned" checked> Owned</label>
-          <label><input type="checkbox" name="completed"> Completed</label>
-          <label><input type="checkbox" name="wishlisted"> Wishlisted</label>
-        </span></div>
-        <label class="ed-f ed-wide-f"><span>Notes</span>
-          <input name="notes" list="agNotes" autocomplete="off" placeholder="Steam, Limited Run Games, Collector’s Edition…"></label>
-        ${dlist("agNotes", sheetValues("notes", 150))}
+      <div class="ag-copy">${copyCol}
       </div>
     </div>
     <p class="ed-err" id="agErr" hidden></p>
     <div class="ce-acts ag-foot"><span class="muted ed-foot" id="agDup"></span>
       <div class="ce-right"><button type="button" class="sh-btn" id="agCancel">Cancel</button>
-      <button type="button" class="btn" id="agSave">Add to library</button></div></div>`, "ed-wide ag-dialog");
+      <button type="button" class="btn" id="agSave">${order ? "Add the order" : "Add to library"}</button></div></div>`, "ed-wide ag-dialog");
 
   const $m = (sel) => m.body.querySelector(sel);
   const q = $m("#agQ"), url = $m("#agUrl"), results = $m("#agResults"), formHost = $m("#agForm");
@@ -234,6 +262,15 @@ function openAddGame(prefill) {
   const checkDup = () => {
     const t = fold(val("title")), plat = val("platform");
     if (!t) { dup.textContent = ""; return; }
+    if (order) {
+      const onOrder = (((DATA.sheets.onOrder || {}).rows) || []).filter((r) => fold(r.title) === t);
+      const owned = (((DATA.sheets.games || {}).rows) || []).filter((r) => fold(r.title) === t && r.owned);
+      dup.className = `muted ed-foot ${onOrder.length || owned.length ? "ag-warn" : "ag-ok"}`;
+      dup.textContent = onOrder.some((r) => r.platform === plat) ? `Already on order for ${plat}.`
+        : owned.length ? `You already own it on ${[...new Set(owned.map((r) => r.platform))].slice(0, 3).join(", ")}.`
+        : onOrder.length ? `On order for ${onOrder[0].platform} already.` : "Not on order or in your library.";
+      return;
+    }
     const same = (((DATA.sheets.games || {}).rows) || []).filter((r) => fold(r.title) === t);
     if (!same.length) { dup.textContent = "Not in your library yet."; dup.className = "muted ed-foot ag-ok"; return; }
     const onPlat = same.filter((r) => r.platform === plat);
@@ -244,7 +281,7 @@ function openAddGame(prefill) {
   };
 
   const paintFields = (values, base, label) => {
-    formHost.innerHTML = addGameFieldsHtml(values, base, label);
+    formHost.innerHTML = addGameFieldsHtml(values, base, label, order ? ["title"] : null);
     formHost.querySelectorAll("[data-ag-field]").forEach((inp) => {
       inp.oninput = () => {
         const slot = formHost.querySelector(`[data-ag-prov="${inp.name}"]`);
@@ -270,7 +307,7 @@ function openAddGame(prefill) {
     results.querySelectorAll(".ed-hit").forEach((x) => x.classList.toggle("on", +x.dataset.i === st.hits.indexOf(hit)));
     $m("#agGameH").textContent = `What ${hit.sourceLabel || "IGDB"} fills in`;
     paintFields(hit.fields || {}, hit.fields || {}, hit.sourceLabel || "IGDB");
-    $m("#agOthers").hidden = false;
+    $m("#agOthers").hidden = order;
     // The platforms this game shipped on, in the sheet's own words, go first.
     const offered = (hit.platforms || []).map((p) => p.sheet).filter(Boolean);
     $m("#agPlatList").innerHTML = dlist("agPlat", [...new Set([...offered, ...sheetValues("platform", 200)])]);
@@ -344,7 +381,7 @@ function openAddGame(prefill) {
     m.body.querySelectorAll("[data-ag-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agMode === mode)));
     $m("#agLink").hidden = mode !== "link";
     $m("#agCustomNote").hidden = mode !== "custom";
-    $m("#agOthers").hidden = mode !== "link" || !st.hit;
+    $m("#agOthers").hidden = order || mode !== "link" || !st.hit;
     if (mode === "custom") {
       $m("#agGameH").textContent = "The game";
       const keep = {};
@@ -377,7 +414,10 @@ function openAddGame(prefill) {
     const checked = (n) => !!($m(`[name="${n}"]`) || {}).checked;
     const pct = num("rating");
     if (pct !== null && !(pct >= 0 && pct <= 100)) return fail("A rating is 0 to 100.");
-    const fields = {
+    const fields = order ? {
+      title: text("title"), vendor: text("vendor"), format: text("format"), price: num("price"),
+      orderedDate: text("orderedDate"), status: text("status"), estimatedRelease: text("estimatedRelease"),
+    } : {
       title: text("title"), releaseDate: text("releaseDate"), releaseYear: num("releaseYear"),
       genre: text("genre"), franchise: text("franchise"), publisher: text("publisher"),
       developer: text("developer"), releaseRegion: text("releaseRegion"),
@@ -397,21 +437,22 @@ function openAddGame(prefill) {
       body = await fetchJSON("api/games", { json: {
         igdbId: linked && linked.igdbId ? linked.igdbId : null,
         linkUrl: linked && !linked.igdbId && linked.linkUrl ? linked.linkUrl : null,
-        platform, sheet: "games", fields } });
+        platform, sheet, fields } });
     } catch (e) {
-      save.disabled = false; save.textContent = "Add to library";
+      save.disabled = false; save.textContent = order ? "Add the order" : "Add to library";
       return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "Offline — nothing was saved.");
     }
     // Put it in the live dataset so it's searchable and faceted without a reload,
     // shaped exactly like the row the server injected.
     const row = { ...body.fields, _rowId: body.rowId, _added: true, _k: body.matchKey };
-    ((DATA.sheets.games || {}).rows || []).push(row);
+    (DATA.sheets[sheet] || (DATA.sheets[sheet] = { columns: [], rows: [] })).rows.push(row);
     if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
     m.close();
     renderAll();
-    showToast(body.pinnedSource ? `Added — ${body.pinnedSource} linked, other sources matching` : "Added", "i-check");
+    showToast(order ? "Order added" : body.pinnedSource
+      ? `Added — ${body.pinnedSource} linked, other sources matching` : "Added", "i-check");
     // Straight into its drawer: the next thing you want is to see what came back.
-    openDrawer(row, "games");
+    openDrawer(row, sheet);
   };
 
   q.focus();
@@ -433,11 +474,12 @@ function openPendingEdits() {
     EDIT_COUNTS = body.counts || EDIT_COUNTS;
     editsPaintBadge();
     const titleOf = (sheet, key) => {
-      const rows = ((DATA.sheets[sheet] || {}).rows) || [];
-      const r = rows.find((x) => x._k === key);
+      const r = rowForEditKey(sheet, key);
       if (!r) return key;
       const t = r.title || r.game || key;
-      return [t, r.platform].filter(Boolean).join(" · ");
+      // A playthrough edit says which run: the finish date is in its key.
+      const run = sheet === "completed" && key.includes("@") ? fmtDate(r.date) : null;
+      return [t, r.platform, run].filter(Boolean).join(" · ");
     };
     const labelOf = (sheet, col) => {
       const cols = ((DATA.sheets[sheet] || {}).columns) || [];
@@ -520,12 +562,11 @@ function openPendingEdits() {
       if (keep) keep.onclick = async () => {
         // Re-stage the same value. The server reads the sheet's CURRENT value as the
         // new base, so the conflict is resolved by accepting it as the starting point.
-        const rows = ((DATA.sheets[sheet] || {}).rows) || [];
-        const row = rows.find((r) => r._k === key);
+        const row = rowForEditKey(sheet, key);
         const f = body.fields.find((x) => x.matchKey === key && x.column === col && x.sheet === sheet);
         if (!row || !f) return;
         keep.disabled = true;
-        await editPost(row, col, f.value, sheet);
+        await editPost(row, col, f.value, sheet, { key });
         render();
       };
     });

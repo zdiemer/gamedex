@@ -121,12 +121,32 @@ const COMPONENT_SOURCES = [
     "tab": "health"
   },
   {
+    "id": "components-admin-drawer-edit-js-DE_GAME_MORE-299754431e",
+    "legacyId": "drawer-edit-DE_GAME_MORE",
+    "name": "DE_GAME_MORE",
+    "symbol": "DE_GAME_MORE",
+    "file": "components/admin/drawer-edit.js",
+    "line": 40,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-DE_ORDER-f7f3c40be5",
+    "legacyId": "drawer-edit-DE_ORDER",
+    "name": "DE_ORDER",
+    "symbol": "DE_ORDER",
+    "file": "components/admin/drawer-edit.js",
+    "line": 46,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
     "id": "components-admin-drawer-edit-js-DE_GAME-de07e296cb",
     "legacyId": "drawer-edit-DE_GAME",
     "name": "DE_GAME",
     "symbol": "DE_GAME",
     "file": "components/admin/drawer-edit.js",
-    "line": 39,
+    "line": 56,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -136,7 +156,7 @@ const COMPONENT_SOURCES = [
     "name": "DE_FLAGS",
     "symbol": "DE_FLAGS",
     "file": "components/admin/drawer-edit.js",
-    "line": 43,
+    "line": 60,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -146,7 +166,7 @@ const COMPONENT_SOURCES = [
     "name": "DE_NOTE_FACTS",
     "symbol": "DE_NOTE_FACTS",
     "file": "components/admin/drawer-edit.js",
-    "line": 47,
+    "line": 64,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -156,7 +176,7 @@ const COMPONENT_SOURCES = [
     "name": "deShown",
     "symbol": "deShown",
     "file": "components/admin/drawer-edit.js",
-    "line": 53,
+    "line": 70,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -166,7 +186,7 @@ const COMPONENT_SOURCES = [
     "name": "drawerModeHtml",
     "symbol": "drawerModeHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 74,
+    "line": 91,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -195,7 +215,7 @@ const COMPONENT_SOURCES = [
     "name": "deFieldHtml",
     "symbol": "deFieldHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 88,
+    "line": 106,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -205,7 +225,7 @@ const COMPONENT_SOURCES = [
     "name": "deGameHtml",
     "symbol": "deGameHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 128,
+    "line": 151,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -234,7 +254,7 @@ const COMPONENT_SOURCES = [
     "name": "paintDeProv",
     "symbol": "paintDeProv",
     "file": "components/admin/drawer-edit.js",
-    "line": 158,
+    "line": 182,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -260,12 +280,22 @@ const COMPONENT_SOURCES = [
     }
   },
   {
+    "id": "components-admin-drawer-edit-js-playthroughId-4b014069a3",
+    "legacyId": "drawer-edit-playthroughId",
+    "name": "playthroughId",
+    "symbol": "playthroughId",
+    "file": "components/admin/drawer-edit.js",
+    "line": 189,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
     "id": "components-admin-drawer-edit-js-playthroughRowHtml-7422268e57",
     "legacyId": "drawer-edit-playthroughRowHtml",
     "name": "playthroughRowHtml",
     "symbol": "playthroughRowHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 163,
+    "line": 191,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -275,7 +305,7 @@ const COMPONENT_SOURCES = [
     "name": "playthroughListHtml",
     "symbol": "playthroughListHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 188,
+    "line": 217,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -303,27 +333,56 @@ const COMPONENT_SOURCES = [
     "name": "playthroughFormHtml",
     "symbol": "playthroughFormHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 208,
+    "line": 241,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
-      "summary": "Render the \"Log a finished game\" form for one copy.",
+      "summary": "Render the playthrough form: log a new one for a copy, or edit one already logged.",
       "params": [
         "{Object} row - The Games-sheet row being finished.",
         "{Object} [hints={}] - Optional prefill hints.",
-        "{number} [hints.hours] - A play-time suggestion shown as the placeholder (HowLongToBeat)."
+        "{number} [hints.hours] - A play-time suggestion shown as the placeholder (HowLongToBeat).",
+        "{Object} [pt] - A Finished Games row to edit instead of logging a new one. A sheet\n  row's finish date is shown but locked: it is how the row is told apart from other runs."
       ],
       "returns": "{string} Form HTML with inputs named by data-pt=\"<Finished Games column>\".",
       "requires": [
-        "esc, todayISO, dlist, sheetValues and the .de-log / .ed-f styles."
+        "esc, todayISO, dlist, sheetValues, deShown and the .de-log / .ed-f styles."
       ],
       "events": [
-        "Buttons carry data-pt-save and data-pt-cancel; static/edits.js wires them."
+        "Buttons carry data-pt-save and data-pt-cancel; an edit form carries data-pt-edit\n  with the playthrough's id; static/edits.js wires them."
       ],
       "cleanup": "No listeners or resources are allocated by the builder.",
       "escaping": "Every prefilled value is escaped.",
       "examples": [
-        "host.innerHTML = playthroughFormHtml(row, { hours: 27 });"
+        "host.innerHTML = playthroughFormHtml(row, { hours: 27 });\nhost.innerHTML = playthroughFormHtml(row, {}, playthrough);"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-orderEditHtml-1de096448f",
+    "legacyId": "drawer-edit-orderEditHtml",
+    "name": "orderEditHtml",
+    "symbol": "orderEditHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 308,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the drawer's edit mode for one On Order row.",
+      "params": [
+        "{Object} row - The order row; its cells prefill the form."
+      ],
+      "returns": "{string} The edit panel and its sticky save bar, in the same shape as drawerEditHtml.",
+      "requires": [
+        "esc, icon, deFieldHtml, dlist, sheetValues and the .de-* / .ed-* styles."
+      ],
+      "events": [
+        "Inputs carry data-de=\"<column>\"; the bar has data-de-save and data-de-discard."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Every value is escaped by deFieldHtml.",
+      "examples": [
+        "body.innerHTML = orderEditHtml(orderRow);"
       ]
     }
   },
@@ -333,7 +392,7 @@ const COMPONENT_SOURCES = [
     "name": "drawerEditHtml",
     "symbol": "drawerEditHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 258,
+    "line": 341,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -365,7 +424,7 @@ const COMPONENT_SOURCES = [
     "name": "logButtonHtml",
     "symbol": "logButtonHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 292,
+    "line": 375,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -375,7 +434,7 @@ const COMPONENT_SOURCES = [
     "name": "mountDrawerEdit",
     "symbol": "mountDrawerEdit",
     "file": "components/admin/drawer-edit.js",
-    "line": 310,
+    "line": 394,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -384,7 +443,7 @@ const COMPONENT_SOURCES = [
         "{Element} body - The drawer body (#drawerBody); its content is replaced.",
         "{Object} row - The copy being edited.",
         "{string} title - Its display title, unescaped.",
-        "{Object} [ctx={}] - Passed to drawerEditHtml (playthroughs, logOpen, hours)."
+        "{Object} [ctx={}] - Passed to drawerEditHtml (playthroughs, logOpen, hours, game);\n  `ctx.sheet === \"onOrder\"` paints orderEditHtml instead."
       ],
       "returns": "{void}",
       "requires": [
@@ -406,7 +465,7 @@ const COMPONENT_SOURCES = [
     "name": "paintPlaythroughs",
     "symbol": "paintPlaythroughs",
     "file": "components/admin/drawer-edit.js",
-    "line": 326,
+    "line": 411,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -435,7 +494,7 @@ const COMPONENT_SOURCES = [
     "name": "paintLogHost",
     "symbol": "paintLogHost",
     "file": "components/admin/drawer-edit.js",
-    "line": 344,
+    "line": 430,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -444,7 +503,8 @@ const COMPONENT_SOURCES = [
         "{Element} host - The #deLogHost element.",
         "{Object} row - The copy being finished.",
         "{boolean} open - The form (true) or the button (false).",
-        "{Object} [hints={}] - Passed to playthroughFormHtml."
+        "{Object} [hints={}] - Passed to playthroughFormHtml.",
+        "{Object} [pt] - A playthrough to edit instead of logging a new one."
       ],
       "returns": "{void}",
       "requires": [
@@ -516,7 +576,7 @@ const COMPONENT_SOURCES = [
     "name": "addGameFieldsHtml",
     "symbol": "addGameFieldsHtml",
     "file": "components/admin/edits.js",
-    "line": 111,
+    "line": 112,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -524,7 +584,8 @@ const COMPONENT_SOURCES = [
       "params": [
         "{Object} values - Field values to show (sheet column keys).",
         "{Object} [base={}] - The linked source's values; a field equal to its base is tagged with the source.",
-        "{string} [label=\"\"] - The source's name (\"IGDB\", \"Steam\"\u2026); \"\" for a game you fill in yourself."
+        "{string} [label=\"\"] - The source's name (\"IGDB\", \"Steam\"\u2026); \"\" for a game you fill in yourself.",
+        "{string[]} [names] - Only these columns (an order takes just the title); all by default."
       ],
       "returns": "{string} The fields grid with datalists of the sheet's own vocabulary.",
       "requires": [
@@ -546,7 +607,7 @@ const COMPONENT_SOURCES = [
     "name": "addHitHtml",
     "symbol": "addHitHtml",
     "file": "components/admin/edits.js",
-    "line": 135,
+    "line": 137,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -570,12 +631,22 @@ const COMPONENT_SOURCES = [
     }
   },
   {
+    "id": "components-admin-edits-js-openAddOrder-70e3db765c",
+    "legacyId": "edits-openAddOrder",
+    "name": "openAddOrder",
+    "symbol": "openAddOrder",
+    "file": "components/admin/edits.js",
+    "line": 151,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
     "id": "components-admin-edits-js-openAddGame-04d79d0a2a",
     "legacyId": "edits-openAddGame",
     "name": "openAddGame",
     "symbol": "openAddGame",
     "file": "components/admin/edits.js",
-    "line": 146,
+    "line": 153,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -585,7 +656,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 422,
+    "line": 463,
     "category": "Admin & editing",
     "tab": "health"
   },
