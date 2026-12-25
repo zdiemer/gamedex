@@ -692,9 +692,8 @@ const dlist = (id, values) =>
 /* ---- menu wiring -------------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", () => {
   const add = document.querySelector("#navAddGame");
-  if (add) add.onclick = () => { setNav(false); openAddGame(); };
-  const addOrder = document.querySelector("#navAddOrder");
-  if (addOrder) addOrder.onclick = () => { setNav(false); openAddOrder(); };
+  // One dialog for both: from the On Order screen it opens switched to On order.
+  if (add) add.onclick = () => { setNav(false); openAddGame(null, { sheet: activeTab === "onOrder" ? "onOrder" : "games" }); };
   const pend = document.querySelector("#navPending");
   if (pend) pend.onclick = () => { setNav(false); openPendingEdits(); };
   editsPaintBadge();

@@ -7189,6 +7189,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ag-game, .ag-copy { min-width: 0; }
 .ag-copy { padding-left: 22px; border-left: 1px solid var(--border); }
 .ag-copy .ed-h { margin-top: 0; }
+.ag-kind { margin-bottom: 12px; }
+/* A dropdown keeps its whole width for the value; its source tag sits on the label line. */
+.ag-in-pick select { width: 100%; box-sizing: border-box; }
+.ag-in-pick .ag-prov-slot { top: -19px; right: 0; transform: none; }
 .ag-mode { margin-bottom: 12px; }
 .ag-via { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .ag-via .chip { cursor: pointer; min-height: 32px; font: 600 12px var(--font); }
