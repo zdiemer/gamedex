@@ -345,6 +345,7 @@ function drawerEditHtml(row, ctx) {
     .map(([k, label]) => `<span class="pill">${esc(label)}${row[k] === true ? "" : `: ${esc(row[k])}`}</span>`).join("");
   return `<div class="de" id="drawerEdit">
     ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Added here — not in the spreadsheet yet.</p>` : ""}
+    ${row._k && typeof artSectionHtml === "function" ? artSectionHtml(row) : ""}
     ${DE_GROUPS.map((g) => `${g.title === "Your copy" ? deGameHtml(row, c.game) : ""}<section class="de-sec"><h3>${esc(g.title)}</h3>
       <div class="ed-grid">${g.fields.map((f) => deFieldHtml(row, f)).join("")}</div>
       ${g.title === "Your copy" ? `<div class="ed-f ed-checks de-flags"><span>${DE_FLAGS.map(([col, label]) =>

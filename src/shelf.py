@@ -32,6 +32,7 @@ import io
 import json
 import logging
 import math
+import re
 import pathlib
 import threading
 import time
@@ -44,7 +45,7 @@ import spine_templates
 
 from constants import BOT_UA
 from platforms import platform_key, platform_of_match_key
-from screenscraper import region_matches
+from screenscraper import FACE_MEDIA, region_matches, region_prefs
 
 log = logging.getLogger("gamedex.shelf")
 
@@ -407,6 +408,27 @@ def _front_url(e: dict) -> str:
     return _front(e)[0]
 
 
+def _region_code(region: str | None) -> str:
+    return (region or "").upper()
+
+
+def _ss_label(region: str | None) -> str:
+    return "ScreenScraper" + (f" · {_region_code(region)}" if region else "")
+
+
+def _cp_label(region: str | None) -> str:
+    return "The Cover Project" + (f" · {_region_code(region)}" if region else "")
+
+
+def _media_id(ref: dict) -> str:
+    """A printing's id in a URL: their media name ("box-2D-side(eu)") folded to safe text."""
+    return re.sub(r"[^a-z0-9]+", "-", (ref.get("media") or "").lower()).strip("-")
+
+
+def _release_region_of(key: str) -> str:
+    return key.rsplit("#", 1)[1] if "#" in key else ""
+
+
 class Shelf:
     def __init__(self, resolved: dict, cache_dir: pathlib.Path,
                  screenscraper: dict | None = None, ss_client=None):
@@ -425,6 +447,9 @@ class Shelf:
         self._udir.mkdir(parents=True, exist_ok=True)
         self._umanifest = self._udir / "manifest.json"
         self._uploads = self._load_uploads()
+        # One face at a time, chosen in the drawer's art slots (see set_pick).
+        self._pmanifest = self._udir / "picks.json"
+        self._picks = self._load_picks()
         # ScreenScraper faces get their own directory for the same reason, plus one of
         # their own: every file in it cost a request against a daily quota, so it must
         # survive a change to how Cover Project wraps are cut.
@@ -591,6 +616,7 @@ class Shelf:
             ss = self._ss.get(key)
             w = self._wraps.get(key)
             e = enrichment.get(mk) or {}
+            picks = self.picks(key)
             if up:                            # a manual upload wins over everything
                 case, src = up["case"], "upload"
             # A front is the whole claim: without one there is nothing to show and
@@ -635,11 +661,11 @@ class Shelf:
                 "coverUrl": _front(e)[0],
                 "coverFrom": "IGDB" if e.get("cover") else _front(e)[1],
                 "hue": self._hues.get(key, "#6E6E78"),   # the spine when we have no scan
-                "uv": (up or {}).get("v"),    # upload version, for cache-busting the faces
+                "uv": self._uv(key),          # upload + picks version, for cache-busting the faces
                 # Is the back a real photograph, or the front blurred? A wrap always
                 # carries one; ScreenScraper carries one only when someone scanned it,
                 # or when a full box texture came with the game.
-                "backReal": bool(
+                "backReal": (picks["back"]["from"] != "synth") if "back" in picks else bool(
                     up.get("back_is_real") if up else
                     (w or (ss and ("back" in ss.get("faces", {}) or ss.get("texture"))))),
                 # Is the SPINE a real scan, or a strip of colour made up from the front?
@@ -648,10 +674,13 @@ class Shelf:
                 # on it; the browser draws the system's standard spine instead. Mirrors
                 # face()'s order: the upload, then ScreenScraper's own scan or texture,
                 # then the Cover Project wrap's panel.
-                "spineReal": bool(
+                "spineReal": (picks["spine"]["from"] != "synth") if "spine" in picks else bool(
                     (up.get("kind") == "wrap") if up else
                     (src == "ss" and ("spine" in (ss.get("faces") or {}) or ss.get("texture") or w))
                     or src == "wrap"),
+                # Faces chosen one at a time in the drawer's art slots: {face: source}. Any at
+                # all means /api/shelf/face answers for this box, whatever its tier.
+                "picks": {f: p["from"] for f, p in picks.items()},
                 # Where the box art came from, for the card's badge. Only meaningful for
                 # the real-art tiers; the fallback front reports itself via coverFrom.
                 "artFrom": "ScreenScraper" if src == "ss" else "",
@@ -884,8 +913,17 @@ class Shelf:
         if face not in FACES:
             return None
         safe = key.replace("/", "_")
-        # A manual upload overrides everything auto-resolved, so it's checked first.
-        if key in self._uploads:
+        # A face picked by hand in the art slots beats everything, a whole-box upload too:
+        # it is the most specific correction there is.
+        picked = self._udir / f"{safe}.{face}.pick.jpg"
+        if key in self._picks and picked.exists():
+            return picked.read_bytes()
+        # A manual upload overrides everything auto-resolved, so it's checked first — except
+        # the spine and back a FRONT-only upload made up from its front, once a different
+        # front has been picked: those would be the old front's colour.
+        up_entry = self._uploads.get(key)
+        if up_entry and not (face != "front" and up_entry.get("kind") == "front"
+                             and "front" in self.picks(key)):
             up = self._udir / f"{safe}.{face}.jpg"
             if up.exists():
                 return up.read_bytes()
@@ -917,11 +955,15 @@ class Shelf:
             if path.exists():
                 return path.read_bytes()
 
+        # Made up from a picked front, which beats one made up from the front it replaced.
+        pgen = self._udir / f"{safe}.{face}.pickgen.jpg"
+        if pgen.exists() and "front" in self.picks(key):
+            return pgen.read_bytes()
         return gen.read_bytes() if gen and gen.exists() else None
 
     # ---------- ScreenScraper faces ----------
 
-    def _ss_build(self, key: str, safe: str, blocking: bool = False) -> None:
+    def _ss_build(self, key: str, safe: str, blocking: bool = False, wait: float = 0) -> None:
         """Fetch this game's ScreenScraper faces once, then never again.
 
         Guarded by a `.done` stamp rather than by "does the file exist", because the
@@ -936,7 +978,9 @@ class Shelf:
         done = self._sdir / f"{safe}.done"
         if done.exists() or not (self._ssc and self._ssc.usable()):
             return
-        if not self._ss_demand.acquire(blocking=blocking):
+        got = (self._ss_demand.acquire(timeout=wait) if wait
+               else self._ss_demand.acquire(blocking=blocking))
+        if not got:
             return
         try:
             with self._lock(key):
@@ -1259,7 +1303,7 @@ class Shelf:
     def upload_front(self, mk: str) -> bytes | None:
         """The front of the owner's own upload for a match key (any region, the same one
         uploaded_covers picks), or None. The per-game share card (og.py) draws it."""
-        for key in self._uploads:
+        for key in [*self._uploads, *(k for k in self._picks if "front" in self.picks(k))]:
             if key.rsplit("#", 1)[0] == mk:
                 return self.face(key, "front")
         return None
@@ -1270,11 +1314,14 @@ class Shelf:
         the shelf. Keyed by match key alone (region dropped); first region wins."""
         from urllib.parse import quote
         out = {}
-        for key, up in self._uploads.items():
+        # A front picked in the art slots is the game's cover the same way an upload is,
+        # and comes first: it is the newer, more specific choice.
+        fronts = [k for k in self._picks if "front" in self.picks(k)]
+        for key in [*fronts, *self._uploads]:
             mk = key.rsplit("#", 1)[0]
             if mk in out:
                 continue
-            v = up.get("v", 1)
+            v = self._uv(key) or 1
             # Key in the QUERY string (see api_shelf_face) — a slash in the platform
             # would break a path segment. quote_via keeps it encoded for the value.
             out[mk] = {"url": f"/api/shelf/face?key={quote(key, safe='')}&face=front&v={v}",
@@ -1416,6 +1463,391 @@ class Shelf:
         ct = "image/png" if data[:8] == b"\x89PNG\r\n\x1a\n" else \
              "image/webp" if data[8:12] == b"WEBP" else "image/jpeg"
         return data, ct
+
+    # ---------- art slots: one face at a time, chosen by hand ----------
+    #
+    # A whole-box upload (set_cover) replaces all three faces at once. A PICK replaces one:
+    # this spine from that printing, the front from IGDB, the back left as it was. Picks sit
+    # above everything in face(), because each one is a person saying "not that, this", and
+    # they live beside the uploads in the uploads directory so no cache sweep can touch them.
+    #
+    # picks.json: {box key: {"v": n, "faces": {face: {"from", "label"}}}}. `v` only ever goes
+    # up, and it survives the last pick being removed: it is the cache-buster in every face
+    # URL, and a counter that restarted would hand the browser an old picture it has cached
+    # forever under the same address.
+
+    def _load_picks(self) -> dict:
+        try:
+            return json.loads(self._pmanifest.read_text())
+        except Exception:
+            return {}
+
+    def _save_picks(self) -> None:
+        tmp = self._pmanifest.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._picks))
+        tmp.replace(self._pmanifest)
+
+    def picks(self, key: str) -> dict:
+        """{face: {"from", "label"}} for this box: what was chosen by hand."""
+        return dict((self._picks.get(key) or {}).get("faces") or {})
+
+    def _uv(self, key: str) -> str | None:
+        """The faces' cache-buster: the upload's version and the picks' version together,
+        so either changing gives every face of the box a new address."""
+        up = (self._uploads.get(key) or {}).get("v")
+        pv = (self._picks.get(key) or {}).get("v")
+        if not up and not pv:
+            return None
+        return f"{up or 0}.{pv or 0}" if pv else up
+
+    def _case_for(self, key: str, platform: str = "") -> tuple[float, float, float]:
+        up = self._uploads.get(key)
+        if up and up.get("case"):
+            c = up["case"]
+            return float(c["w"]), float(c["h"]), float(c["d"])
+        mm = case_mm(platform or platform_of_match_key(key))
+        return float(mm[0]), float(mm[1]), float(mm[2])
+
+    def _spine_real(self, key: str) -> bool:
+        """face()'s spine chain, asked without fetching: is there a real spine to show,
+        or does the shelf draw the platform's standard one?"""
+        pick = self.picks(key).get("spine")
+        if pick:
+            return pick["from"] != "synth"
+        up = self._uploads.get(key)
+        if up:
+            return up.get("kind") == "wrap"
+        ss = self._ss.get(key) if key not in self._ss_nofront else None
+        if ss and ("spine" in (ss.get("faces") or {}) or ss.get("texture")):
+            return True
+        return key in self._wraps
+
+    def _now(self, key: str, face: str, cover: dict | None) -> dict:
+        """What this face shows right now and where it came from, for the art slots.
+        Mirrors face()'s chain without fetching anything."""
+        pick = self.picks(key).get(face)
+        if pick:
+            return {"from": pick["from"], "label": pick.get("label") or "Your pick", "picked": True}
+        up = self._uploads.get(key)
+        if up and not (face != "front" and up.get("kind") == "front" and "front" in self.picks(key)):
+            if up.get("kind") == "wrap":
+                return {"from": "upload", "label": "Your full-box upload"}
+            if face == "front":
+                return {"from": "upload", "label": "Your upload"}
+        if face == "spine" and not self._spine_real(key):
+            return {"from": "synth", "label": "Standard spine"}
+        ss = self._ss.get(key) if key not in self._ss_nofront else None
+        if ss:
+            ref = (ss.get("faces") or {}).get(face)
+            if ref:
+                return {"from": "ss", "label": _ss_label(ref.get("region") or ss.get("region"))}
+            if ss.get("texture"):
+                return {"from": "ss", "label": "ScreenScraper wrap"}
+        w = self._wraps.get(key)
+        if w:
+            return {"from": "wrap", "label": _cp_label(w.get("region"))}
+        if face == "front":
+            return ({"from": "cover", "label": cover["label"]} if cover
+                    else {"from": "none", "label": "No art"})
+        return {"from": "synth", "label": "Blurred front" if face == "back" else "Standard spine"}
+
+    def art(self, key: str, platform: str = "", cover: dict | None = None) -> dict:
+        """Everything the art slots show for one box: each face's current source, the
+        sources it could have instead, and the whole-box scan underneath them.
+
+        `cover` is the game's own front from enrichment ({"url", "label"}), which the app
+        knows and the shelf doesn't. Option images are served by option_image(), so the
+        browser never needs to know which cache a candidate is sitting in."""
+        from urllib.parse import quote
+        k = quote(key, safe="")
+        uv = self._uv(key)
+        ss = self._ss.get(key) if key not in self._ss_nofront else None
+        w = self._wraps.get(key)
+        has_front = self.face(key, "front") is not None if (ss or w or key in self._uploads
+                                                            or "front" in self.picks(key)) else False
+        opt = lambda face, src: f"api/shelf/art/option?key={k}&face={face}&src={src}"
+        faces = {}
+        for face in FACES:
+            options = []
+            if ss and (((ss.get("faces") or {}).get(face)) or ss.get("texture")):
+                ref = (ss.get("faces") or {}).get(face)
+                options.append({"from": "ss", "label": "ScreenScraper",
+                                "hint": (_region_code(ref.get("region")) + " printing") if ref
+                                else "cut from their wrap", "img": opt(face, "ss")})
+            if w:
+                options.append({"from": "wrap", "label": "The Cover Project",
+                                "hint": f"{_region_code(w.get('region'))} wrap", "img": opt(face, "wrap")})
+            if face == "front" and cover:
+                options.append({"from": "cover", "label": cover["label"], "hint": "the game's cover",
+                                "img": cover["url"]})
+            if face == "spine":
+                options.append({"from": "synth", "label": "Standard spine",
+                                "hint": "the platform's printed style, with the title", "img": None})
+            if face == "back" and has_front:
+                options.append({"from": "synth", "label": "Blurred front",
+                                "hint": "a stand-in made from the front", "img": opt(face, "synth")})
+            now = self._now(key, face, cover)
+            url = f"api/shelf/face?key={k}&face={face}" + (f"&v={uv}" if uv else "")
+            if now["from"] == "cover" and not now.get("picked"):
+                img = cover["url"]
+            elif now["from"] == "none" or (face == "spine" and not self._spine_real(key)):
+                img = None
+            elif face == "back" and now["from"] == "synth" and not has_front:
+                img = cover["url"] if cover else None     # the shelf blurs the cover itself
+            else:
+                img = url
+            faces[face] = {
+                "now": now,
+                "img": img,
+                # A stand-in back drawn from the plain cover: the slot blurs it, as the shelf does.
+                # (One made from a face file arrives blurred already.)
+                "blur": face == "back" and now["from"] == "synth" and not has_front,
+                "options": options,
+                # Other printings of this face can be listed from ScreenScraper — only for a
+                # box they already matched, since the lookup is by their game id.
+                "printings": bool(ss and ss.get("jeuid") and self._ssc and self._ssc.enabled),
+            }
+        up = self._uploads.get(key)
+        if up:
+            scan = {"from": "upload", "label": "Your upload" if up.get("kind") == "front"
+                    else "Your full-box upload"}
+        elif ss and ss.get("texture"):
+            scan = {"from": "ss", "label": "ScreenScraper wrap"}
+        elif w:
+            scan = {"from": "wrap", "label": _cp_label(w.get("region"))}
+        else:
+            scan = {"from": "none", "label": "None"}
+        scan["upload"] = up and {"kind": up.get("kind"), "rotate": up.get("rotate", 0),
+                                 "faceRot": up.get("faceRot", 0), "x1": up.get("x1"),
+                                 "x2": up.get("x2"), "d": up.get("case", {}).get("d"),
+                                 "crop": up.get("crop")}
+        c = self._case_for(key, platform)
+        return {"key": key, "v": uv, "faces": faces, "scan": scan,
+                "case": {"w": c[0], "h": c[1], "d": c[2]}}
+
+    def option_image(self, key: str, face: str, src: str) -> bytes | None:
+        """One candidate's picture, for the picker: the ScreenScraper face, the Cover Project
+        panel, a blurred stand-in, or another printing (`printing:<id>`). Fetched or cut on
+        first ask exactly as face() would, so looking at a candidate costs what showing it on
+        the shelf would have."""
+        if face not in FACES:
+            return None
+        safe = key.replace("/", "_")
+        if src == "ss" and key in self._ss:
+            real = self._sdir / f"{safe}.{face}.jpg"
+            if not real.exists():
+                self._ss_build(key, safe, wait=SS_DEMAND_WAIT)
+            return real.read_bytes() if real.exists() else None
+        if src == "wrap" and key in self._wraps:
+            path = self._dir / f"{safe}.{face}.jpg"
+            if not path.exists():
+                with self._lock(key):
+                    if not path.exists():
+                        try:
+                            self._cut(key, safe)
+                        except Exception as e:
+                            log.warning("wrap %s: %s", key, e)
+            return path.read_bytes() if path.exists() else None
+        if src == "synth" and face == "back":
+            front = self._front_image(key)
+            if front is None:
+                return None
+            _, ch, cd = self._case_for(key)
+            buf = io.BytesIO()
+            _derive(front, ch, cd)["back"].save(buf, "JPEG", quality=80)
+            return buf.getvalue()
+        if src.startswith("printing:"):
+            return self._printing_image(key, face, src.split(":", 1)[1])
+        return None
+
+    def _front_image(self, key: str) -> Image.Image | None:
+        raw = self.face(key, "front")
+        if not raw:
+            return None
+        try:
+            return _decode(raw, 1000)
+        except Exception:
+            return None
+
+    def printings(self, key: str, face: str) -> list[dict] | None:
+        """Every printing ScreenScraper has of this face: [{id, region, label}], best region
+        first. One API call per box, ever: the list is kept beside the faces. None when the
+        box has no ScreenScraper match to look up."""
+        ss = self._ss.get(key)
+        if face not in FACES or not ss or not ss.get("jeuid") or not self._ssc:
+            return None
+        safe = key.replace("/", "_")
+        path = self._sdir / f"{safe}.printings.json"
+        try:
+            found = json.loads(path.read_text())
+        except Exception:
+            found = None
+        if found is None:
+            jeu = self._ssc.game_by_id(ss.get("systemeid"), ss["jeuid"])   # QuotaExceeded propagates
+            if jeu is None:
+                return []
+            found = []
+            for f, kinds in FACE_MEDIA.items():
+                for m in jeu.get("medias") or []:
+                    if (m.get("type") or "") in kinds:
+                        ref = self._ssc.media_ref(m)
+                        if ref:
+                            found.append({"face": f, "region": (m.get("region") or "").lower(),
+                                          "ref": ref})
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(found))
+            tmp.replace(path)
+        mine = (ss.get("faces") or {}).get(face, {}).get("media")
+        order = list(region_prefs(_release_region_of(key)))
+        rank = lambda r: order.index(r) if r in order else len(order)
+        out = [{"id": _media_id(p["ref"]), "region": p["region"],
+                "label": _ss_label(p["region"]), "current": p["ref"].get("media") == mine}
+               for p in found if p["face"] == face]
+        out.sort(key=lambda p: rank(p["region"]))
+        return out
+
+    def _printing_ref(self, key: str, face: str, pid: str) -> dict | None:
+        path = self._sdir / f"{key.replace('/', '_')}.printings.json"
+        try:
+            found = json.loads(path.read_text())
+        except Exception:
+            return None
+        return next((p["ref"] for p in found if p["face"] == face and _media_id(p["ref"]) == pid), None)
+
+    def _printing_image(self, key: str, face: str, pid: str) -> bytes | None:
+        """One other printing's face, fetched once and kept: a ScreenScraper request, so it
+        queues for the same two fetch permits the shelf's faces use."""
+        ref = self._printing_ref(key, face, pid)
+        if not ref or not self._ssc:
+            return None
+        path = self._sdir / f"{key.replace('/', '_')}.alt.{face}.{pid}.jpg"
+        if path.exists():
+            return path.read_bytes()
+        if not self._ssc.usable() or not self._ss_demand.acquire(timeout=SS_DEMAND_WAIT):
+            return None
+        try:
+            raw = self._ssc.fetch(ref, max_px=900)
+        except Exception as e:
+            log.warning("screenscraper printing %s %s: %s", key, pid, e)
+            return None
+        finally:
+            self._ss_demand.release()
+        if not raw:
+            return None
+        try:
+            im = _decode(raw, 1000)
+            if _placeholder(im):
+                return None
+            if face == "spine":
+                _, ch, cd = self._case_for(key)
+                im = _orient(im, cd / max(ch, 1))
+            _save(im, path, 84)
+        except Exception as e:
+            log.warning("screenscraper printing %s %s: %s", key, pid, e)
+            return None
+        return path.read_bytes()
+
+    def set_pick(self, key: str, face: str, src: str, data: bytes | None = None,
+                 label: str = "", platform: str = "") -> dict:
+        """Make one face of one box come from `src`, replacing whatever the chain chose.
+
+            upload            the image in `data`, which the person just chose
+            cover             the game's own front, fetched by the app into `data`
+            ss / wrap         ScreenScraper's face, or the Cover Project panel
+            printing:<id>     another printing of this face on ScreenScraper
+            synth             the stand-in: the platform's standard spine, or the blurred front
+
+        The chosen picture is copied into the uploads directory, so the pick keeps working
+        however the caches it came from are later rebuilt."""
+        if face not in FACES:
+            raise ValueError("face must be front, spine or back")
+        if src not in ("upload", "cover", "ss", "wrap", "synth") and not src.startswith("printing:"):
+            raise ValueError("unknown source")
+        if src == "synth" and face == "front":
+            raise ValueError("the front can't be made up")
+        safe = key.replace("/", "_")
+        _, ch, cd = self._case_for(key, platform)
+        path = self._udir / f"{safe}.{face}.pick.jpg"
+        im = None
+        if src in ("upload", "cover"):
+            if not data:
+                raise ValueError("no image")
+            im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            if max(im.size) > 2400:
+                s = 2400 / max(im.size)
+                im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+            if face == "spine":
+                im = _orient(im, cd / max(ch, 1))
+        elif src == "synth":
+            if face == "back":
+                im = self._front_image(key)
+                if im is None:
+                    raise ValueError("there is no front to make a back from")
+                im = _derive(im, ch, cd)["back"]
+        else:
+            raw = self.option_image(key, face, src)
+            if not raw:
+                raise LookupError("that picture isn't available yet — try again in a minute")
+            im = _decode(raw, 1000)
+        if im is not None:
+            _save(im, path, 86)
+        else:
+            path.unlink(missing_ok=True)
+        with self._guard:
+            entry = self._picks.setdefault(key, {"v": 0, "faces": {}})
+            entry["v"] = entry.get("v", 0) + 1
+            entry.setdefault("faces", {})[face] = {"from": src.split(":", 1)[0],
+                                                   "label": self._pick_label(key, face, src, label)}
+            self._save_picks()
+        if face == "front":
+            self._front_changed(key, safe, ch, cd)
+        return entry
+
+    def _pick_label(self, key: str, face: str, src: str, label: str) -> str:
+        if src == "upload":
+            return "Your upload"
+        if src == "cover":
+            return label or "The game's cover"
+        if src == "synth":
+            return "Standard spine" if face == "spine" else "Blurred front"
+        if src == "wrap":
+            return _cp_label((self._wraps.get(key) or {}).get("region"))
+        if src == "ss":
+            ss = self._ss.get(key) or {}
+            return _ss_label(((ss.get("faces") or {}).get(face) or {}).get("region") or ss.get("region"))
+        pid = src.split(":", 1)[1]
+        ref = self._printing_ref(key, face, pid) or {}
+        return _ss_label(ref.get("region"))
+
+    def clear_pick(self, key: str, face: str) -> bool:
+        """Put one face back on automatic."""
+        with self._guard:
+            entry = self._picks.get(key)
+            if not entry or face not in (entry.get("faces") or {}):
+                return False
+            del entry["faces"][face]
+            entry["v"] = entry.get("v", 0) + 1
+            self._save_picks()
+        safe = key.replace("/", "_")
+        (self._udir / f"{safe}.{face}.pick.jpg").unlink(missing_ok=True)
+        if face == "front":
+            _, ch, cd = self._case_for(key)
+            self._front_changed(key, safe, ch, cd)
+        return True
+
+    def _front_changed(self, key: str, safe: str, ch: float, cd: float) -> None:
+        """A new front invalidates everything made from the old one: the stand-in spine
+        and back face() falls back to, and a back picked as "the blurred front"."""
+        picked = "front" in self.picks(key)
+        front = self._front_image(key) if picked or self.picks(key).get("back", {}).get("from") == "synth" else None
+        for name in ("spine", "back"):
+            gen = self._udir / f"{safe}.{name}.pickgen.jpg"
+            if picked and front is not None:
+                _save(_derive(front, ch, cd)[name], gen, 82)
+            else:
+                gen.unlink(missing_ok=True)
+        if self.picks(key).get("back", {}).get("from") == "synth" and front is not None:
+            _save(_derive(front, ch, cd)["back"], self._udir / f"{safe}.back.pick.jpg", 86)
 
     def _cut(self, key: str, safe: str) -> None:
         w = self._wraps[key]

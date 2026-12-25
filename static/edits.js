@@ -266,12 +266,108 @@ function openDrawerEdit(row, opts) {
   DE_ROW = row;
   wireDrawerEdit(body, row, hours, game);
   wireDeGame(body, game);
+  wireArtSlots(body, row, title);
   if (o.logOpen) {
     const log = body.querySelector("#deLog");
     if (log && log.scrollIntoView) log.scrollIntoView({ block: "start" });
   } else {
     $("#drawer").scrollTop = 0;
   }
+}
+
+// ---- the art slots (components/admin/art-slots.js) ----
+// One box's front, spine and back, each replaceable on its own. A pick saves at once and
+// returns the box's new art, so the slots repaint from the server's answer, never a guess.
+const artKeyOf = (row) => `${row._k}#${String(row.releaseRegion || "").trim()}`;
+
+async function artSend(url, method, file) {
+  const r = await fetch(url, { method, body: file || undefined });
+  if (!r.ok) {
+    // HTTP/2 sends no statusText; read the JSON error, then the body (as the cover editor does).
+    let msg = "";
+    try { msg = apiErrorMessage(await r.clone().json()); } catch { try { msg = await r.text(); } catch {} }
+    throw new Error(msg || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+// The shelf and every cover in the app read the same faces; tell them the art moved.
+function artChanged() {
+  if (typeof shelfState !== "undefined" && shelfState) shelfState.loaded = false;
+  if (typeof loadUploads === "function") loadUploads();
+}
+
+function wireArtSlots(body, row, title) {
+  const sec = body.querySelector("#deArt");
+  const host = body.querySelector("#deArtHost");
+  if (!sec || !host || !row._k) return;
+  const key = artKeyOf(row);
+  const base = `api/shelf/art?key=${encodeURIComponent(key)}`;
+  const ui = { open: "", physical: sec.dataset.physical === "true", title, platform: row.platform,
+    printings: null, busy: false, msg: "" };
+  let art = null;
+  const paint = () => { if (host.isConnected) paintArtSlots(host, art, ui); };
+  const load = () => fetchJSON(base).then((a) => { art = a; paint(); })
+    .catch((e) => { ui.msg = `Couldn't load the art: ${e.message}`; paint(); });
+
+  async function change(method, src, file) {
+    ui.busy = true; ui.msg = "Saving…"; paint();
+    try {
+      art = await artSend(`${base}&face=${ui.open}${src ? `&src=${encodeURIComponent(src)}` : ""}`, method, file);
+      ui.msg = method === "DELETE" ? "Back on automatic." : "Saved.";
+      artChanged();
+    } catch (e) {
+      ui.msg = `Couldn't save: ${e.message}`;
+    }
+    ui.busy = false; paint();
+  }
+
+  host.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t || !host.contains(t) || t.disabled) return;
+    if (t.dataset.asFace) {
+      ui.open = ui.open === t.dataset.asFace ? "" : t.dataset.asFace;
+      ui.printings = null; ui.msg = ""; paint();
+    } else if (t.hasAttribute("data-as-close")) {
+      ui.open = ""; ui.printings = null; ui.msg = ""; paint();
+    } else if (t.dataset.asSrc) {
+      change("POST", t.dataset.asSrc);
+    } else if (t.hasAttribute("data-as-auto")) {
+      change("DELETE");
+    } else if (t.hasAttribute("data-as-printings")) {
+      ui.msg = "Asking ScreenScraper…"; ui.busy = true; paint();
+      fetchJSON(`api/shelf/art/printings?key=${encodeURIComponent(key)}&face=${ui.open}`)
+        .then((d) => {
+          ui.printings = d.printings || [];
+          ui.msg = ui.printings.some((p) => !p.current) ? "Pictures can take a few seconds each: ScreenScraper sends one a second."
+            : "ScreenScraper has no other printings of this.";
+        })
+        .catch((err) => { ui.msg = `ScreenScraper: ${err.message}`; })
+        .finally(() => { ui.busy = false; paint(); });
+    } else if (t.hasAttribute("data-as-scan") && art) {
+      openCoverEditor({ key, platform: row.platform, title, hasUpload: art.scan.from === "upload",
+        caseDefault: art.case, existing: art.scan.upload,
+        onDone: () => { artChanged(); load(); } });
+    }
+  });
+  host.addEventListener("change", (e) => {
+    const input = e.target.closest("[data-as-upload]");
+    if (input && input.files && input.files[0]) change("POST", "upload", input.files[0]);
+  });
+  // A candidate is fetched on first look and may not be there yet: try once more, then say so.
+  host.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !host.contains(img)) return;
+    const thumb = img.closest(".as-thumb");
+    if (!img.dataset.retried) {
+      img.dataset.retried = "1";
+      setTimeout(() => { if (img.isConnected) img.src = img.src + (img.src.includes("?") ? "&" : "?") + "r=1"; }, 4000);
+    } else if (thumb) {
+      img.hidden = true;
+      thumb.dataset.missing = "1";
+    }
+  }, true);
+  load();
 }
 
 // A field's value as the stored cell: what editPost would send.

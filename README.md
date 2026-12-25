@@ -187,6 +187,14 @@ PVC (`/data/edits.sqlite`, `EDITS_DB`) and are overlaid onto the parsed rows on
 the way out. Nothing is ever written to Dropbox — a server write racing whatever
 machine has the workbook open in Excel produces conflicted copies, not backups.
 
+**Box art, one face at a time.** The drawer's edit mode opens with the box's art slots:
+front, spine, back and the full scan. Each face can come from ScreenScraper (and any other
+printing they have of it), the Cover Project wrap, the game's own cover, a stand-in (the
+platform's standard spine, the blurred front), or a picture you upload, and goes back to
+automatic in one click. A pick is a file in the covers volume's `uploads/` directory
+(`picks.json`), sits above every other source in `shelf.face()`, and a picked front becomes
+the game's cover everywhere. The full-scan slot opens the existing wrap editor.
+
 **The library database** (`src/library.py`, issue #49) is the collection as tables keyed on
 IGDB: `games` (id = the IGDB id; custom games from 1,000,000,000), and your `entries`,
 `playthroughs` and `orders`, each with a `user_id`, its cells, and the cells as the

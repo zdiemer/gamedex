@@ -217,6 +217,12 @@ class ScreenScraper:
         d = self._call("jeuInfos.php", {"systemeid": systeme_id, "romnom": rom_name})
         return (d or {}).get("jeu")
 
+    def game_by_id(self, systeme_id, game_id) -> dict | None:
+        """Lookup by their own game id, which the manifest keeps for every matched box: the
+        whole media list, every regional printing included, for the drawer's art slots."""
+        d = self._call("jeuInfos.php", {"systemeid": systeme_id, "gameid": game_id})
+        return (d or {}).get("jeu")
+
     def quota(self) -> dict:
         """What every response tells us about the day: requests spent, the ceiling,
         and how many threads this account is allowed."""
