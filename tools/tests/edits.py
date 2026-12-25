@@ -376,6 +376,28 @@ check("same_entry: All Games ignores dates",
 check("same_entry: playthroughs compare finish dates",
       edits_mod.same_entry("completed", {"date": "a"}, {"date": "b"}), False)
 
+# ---- adding by link ---------------------------------------------------------
+print("adding by link")
+check("an IGDB page", edits_mod.link_source("https://www.igdb.com/games/hollow-knight"), ("igdb", None))
+check("a Steam page", edits_mod.link_source("https://store.steampowered.com/app/367520/Hollow_Knight/"), ("steam", None))
+check("a LaunchBox page", edits_mod.link_source("https://gamesdb.launchbox-app.com/games/details/12345-hollow-knight"), ("launchbox", None))
+check("an IGN page carries a title hint", edits_mod.link_source("https://www.ign.com/games/hollow-knight"), ("ign", "hollow knight"))
+check("a Keitai Wiki page", edits_mod.link_source("https://keitaiwiki.com/wiki/Sonic_Daifugo"), ("keitai", None))
+check("a lookalike host is refused", edits_mod.link_source("https://gamesdb.launchbox-app.com.evil.test/games/details/1"), None)
+check("another site is refused", edits_mod.link_source("https://example.com/games/x"), None)
+check("not a game page", edits_mod.link_source("https://www.igdb.com/companies/team-cherry"), None)
+check("not a URL", edits_mod.link_source("hollow knight"), None)
+check("no scheme tricks", edits_mod.link_source("file:///etc/passwd"), None)
+cand = edits_mod.candidate_from_record("keitai", {
+    "source": "Keitai Wiki", "name": "Sonic Daifugo", "url": "https://keitaiwiki.com/wiki/Sonic_Daifugo",
+    "coverUrl": "https://img.test/x.png", "year": 2003, "genres": ["Card"],
+    "developers": ["Sega"], "publishers": ["Sega"], "franchises": ["Sonic"]})
+check("a resolved page fills the form's fields", cand["fields"],
+      {"title": "Sonic Daifugo", "releaseYear": 2003, "genre": "Card", "franchise": "Sonic",
+       "publisher": "Sega", "developer": "Sega"})
+check("a non-IGDB page has no IGDB id", cand["igdbId"], None)
+check("and says where it came from", cand["sourceLabel"], "Keitai Wiki")
+
 print()
 if FAILED:
     print(f"{len(FAILED)} FAILURE(S):")

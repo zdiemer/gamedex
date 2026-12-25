@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import threading
 from datetime import datetime, timezone
@@ -275,6 +276,62 @@ def fields_from_igdb(record: dict, platform: str | None = None) -> dict:
     if platform:
         out["platform"] = platform
     return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+# ---- adding by link ------------------------------------------------------
+# Where "Paste a link" may point. Each source already knows how to build its record
+# from one of its own pages (override_from_url), the same call the drawer's manual
+# re-match uses; this only decides WHICH source a URL belongs to. The host must match
+# exactly: the server fetches the page, so a lookalike host is refused rather than
+# fetched (LaunchBox's resolver GETs whatever URL it is handed).
+LINK_SOURCES = {
+    "igdb": ("IGDB", ("igdb.com", "www.igdb.com"), r"^/games/[^/]+"),
+    "steam": ("Steam", ("store.steampowered.com",), r"^/app/\d+"),
+    "launchbox": ("LaunchBox", ("gamesdb.launchbox-app.com",), r"^/games/details/[^/]+"),
+    "ign": ("IGN", ("ign.com", "www.ign.com"), r"^/games/[^/]+"),
+    "keitai": ("Keitai Wiki", ("keitaiwiki.com",), r"^/wiki/[^/]+"),
+}
+
+
+def link_source(url: str):
+    """(source, title hint) for a pasted game page, or None if we can't use it.
+
+    The title hint is for IGN, whose resolver finds the page by searching its
+    title and keeping the result with the pasted slug; the slug is the title near
+    enough ("hollow-knight" -> "hollow knight").
+    """
+    from urllib.parse import unquote, urlsplit
+    try:
+        parts = urlsplit((url or "").strip())
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = parts.hostname.lower()
+    for source, (_label, hosts, path) in LINK_SOURCES.items():
+        if host in hosts and re.match(path, parts.path or ""):
+            hint = None
+            if source == "ign":
+                hint = unquote(parts.path.split("/")[2]).replace("-", " ")
+            return source, hint
+    return None
+
+
+def candidate_from_record(source: str, record: dict) -> dict:
+    """A resolved link in the shape /api/igdb/search gives each result, so the add
+    form treats a pasted page and a search hit the same way."""
+    label = LINK_SOURCES.get(source, (source,))[0]
+    plats = [p for p in (record.get("platforms") or []) if isinstance(p, str)]
+    return {
+        "source": source, "sourceLabel": label,
+        "igdbId": record.get("igdbId") if source == "igdb" else None,
+        "name": record.get("name"), "url": record.get("url"),
+        "cover": record.get("cover"), "coverUrl": record.get("coverUrl"),
+        "year": record.get("year"), "status": record.get("igdbStatus"),
+        "summary": (record.get("summary") or "")[:280],
+        "platforms": [{"igdb": p, "sheet": sheet_platform(p)} for p in sorted(set(plats))],
+        "fields": fields_from_igdb(record),
+    }
 
 
 # ---- the Completed sheet's identity ---------------------------------------

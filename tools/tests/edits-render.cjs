@@ -231,10 +231,11 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     assert.ok(form.innerHTML.includes('2025-06-11'), 'the release date is prefilled');
     assert.ok(form.innerHTML.includes('Indie'), 'the genre is prefilled from IGDB');
     assert.ok(form.innerHTML.includes('Alawar'), 'publisher/developer are prefilled');
-    assert.ok(form.innerHTML.includes('325123'), 'the IGDB id is shown');
-    assert.ok(form.innerHTML.includes('<option>Cartridge</option>')
-      || form.innerHTML.includes('value="Cartridge"'), "the sheet's own format vocabulary is offered");
-    ok('the add form renders with IGDB values prefilled');
+    assert.ok(form.innerHTML.includes('ag-prov src') && form.innerHTML.includes('IGDB'),
+      'each prefilled field says it came from IGDB');
+    assert.ok(edBody.innerHTML.includes('value="Cartridge"'), "the sheet's own format vocabulary is offered");
+    assert.ok(results.innerHTML.includes('ag-hit-src'), 'each hit names its source');
+    ok('the add form renders with IGDB values prefilled and tagged');
 
     // And the bare candidate, where every optional field is null.
     hits[1].onclick();
@@ -243,15 +244,56 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     ok('the add form renders a candidate with no year, cover or platform mapping');
 
     // Saving: the form reads its inputs, so seed the two that matter.
-    const platInput = form.querySelector('[name="platform"]');
-    platInput.value = 'PC';
-    form.querySelector('[name="title"]').value = 'Wall World 2';
-    form.querySelector('#agSave').onclick();
+    edBody.querySelector('[name="platform"]').value = 'PC';
+    edBody.querySelector('[name="title"]').value = 'Wall World 2';
+    edBody.querySelector('#agSave').onclick();
     await flush();
     assert.equal(posted.length, 1, 'the add was posted');
     assert.equal(posted[0].platform, 'PC');
     assert.equal(posted[0].igdbId, 999, 'it posts the candidate that is selected');
+    assert.equal(posted[0].linkUrl, null, 'an IGDB pick posts no link');
     ok('saving posts the chosen platform and IGDB id');
+  }
+
+  // ---- 2b. "Add a game" from a pasted link ------------------------------
+  {
+    PRESEED = { '#agUrl': { value: 'https://store.steampowered.com/app/367520/' } };
+    const posted = [];
+    const { ctx } = load({
+      fetch: async (url, opts) => {
+        const body = opts && opts.body ? JSON.parse(opts.body) : null;
+        posted.push({ url, body });
+        if (String(url).includes('resolve-link')) {
+          return { ok: true, status: 200, json: async () => ({ result: {
+            source: 'steam', sourceLabel: 'Steam', igdbId: null, name: 'Hollow Knight',
+            url: 'https://store.steampowered.com/app/367520/', cover: null,
+            coverUrl: 'https://cdn.test/header.jpg', year: 2017, status: null, summary: '',
+            platforms: [], fields: { title: 'Hollow Knight', releaseYear: 2017, genre: 'Action' } } }) };
+        }
+        return { ok: true, status: 200, json: async () => ({
+          ok: true, rowId: 'add:new2', matchKey: 'hollowknight|pc|2017',
+          fields: { title: 'Hollow Knight', platform: 'PC', releaseYear: 2017 },
+          igdbPinned: true, pinnedSource: 'Steam', counts: { fields: 0, conflicts: 0, orphans: 0, added: 1 } }) };
+      },
+    });
+    vm.runInContext('openAddGame', ctx)();
+    const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
+    edBody.querySelector('#agLookup').onclick();
+    await flush(); await flush();
+    const results = edBody.querySelector('#agResults');
+    assert.ok(results.innerHTML.includes('Hollow Knight') && results.innerHTML.includes('Steam'), 'the resolved page is listed');
+    assert.ok(results.innerHTML.includes('https://cdn.test/header.jpg'), 'a source cover URL is used as-is');
+    const form = edBody.querySelector('#agForm');
+    assert.ok(form.innerHTML.includes('value="2017"') && form.innerHTML.includes('Steam'), 'its fields fill in, tagged Steam');
+    assert.equal(edBody.querySelector('[name="platform"]').value, 'PC', 'a Steam page means PC');
+    edBody.querySelector('[name="title"]').value = 'Hollow Knight';
+    edBody.querySelector('#agSave').onclick();
+    await flush();
+    const add = posted.find((p) => p.url === 'api/games');
+    assert.ok(add, 'the add was posted');
+    assert.equal(add.body.igdbId, null);
+    assert.equal(add.body.linkUrl, 'https://store.steampowered.com/app/367520/', 'the pasted link is posted for the server to pin');
+    ok('a pasted Steam link resolves, fills the form and is pinned on save');
   }
 
   // ---- 3. "Add a game" with no IGDB hits ------------------------------

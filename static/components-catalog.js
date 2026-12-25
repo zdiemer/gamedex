@@ -411,12 +411,101 @@ const COMPONENT_SOURCES = [
     "tab": "health"
   },
   {
+    "id": "components-admin-edits-js-AG_GAME_FIELDS-9e23a05399",
+    "legacyId": "edits-AG_GAME_FIELDS",
+    "name": "AG_GAME_FIELDS",
+    "symbol": "AG_GAME_FIELDS",
+    "file": "components/admin/edits.js",
+    "line": 78,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-edits-js-AG_OTHERS-56eb3ab075",
+    "legacyId": "edits-AG_OTHERS",
+    "name": "AG_OTHERS",
+    "symbol": "AG_OTHERS",
+    "file": "components/admin/edits.js",
+    "line": 86,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-edits-js-agProvHtml-e61c48e16c",
+    "legacyId": "edits-agProvHtml",
+    "name": "agProvHtml",
+    "symbol": "agProvHtml",
+    "file": "components/admin/edits.js",
+    "line": 89,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-edits-js-addGameFieldsHtml-d0d6869ecf",
+    "legacyId": "edits-addGameFieldsHtml",
+    "name": "addGameFieldsHtml",
+    "symbol": "addGameFieldsHtml",
+    "file": "components/admin/edits.js",
+    "line": 110,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the add form's game fields, each tagged with where its value came from.",
+      "params": [
+        "{Object} values - Field values to show (sheet column keys).",
+        "{Object} [base={}] - The linked source's values; a field equal to its base is tagged with the source.",
+        "{string} [label=\"\"] - The source's name (\"IGDB\", \"Steam\"\u2026); \"\" for a game you fill in yourself."
+      ],
+      "returns": "{string} The fields grid with datalists of the sheet's own vocabulary.",
+      "requires": [
+        "esc, icon, dlist, sheetValues and the .ag-* / .ed-* styles."
+      ],
+      "events": [
+        "Inputs carry name=\"<column>\" and data-ag-field; undo buttons carry data-ag-undo=\"<column>\"."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Every value and label is escaped.",
+      "examples": [
+        "host.innerHTML = addGameFieldsHtml(hit.fields, hit.fields, \"IGDB\");"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-edits-js-addHitHtml-9bf1d03910",
+    "legacyId": "edits-addHitHtml",
+    "name": "addHitHtml",
+    "symbol": "addHitHtml",
+    "file": "components/admin/edits.js",
+    "line": 134,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render one add-form candidate (a search hit or a resolved link).",
+      "params": [
+        "{Object} hit - A candidate from /api/igdb/search or /api/games/resolve-link.",
+        "{number} i - Its index, written to data-i."
+      ],
+      "returns": "{string} A result button.",
+      "requires": [
+        "esc, icon, IMG and the .ed-hit styles."
+      ],
+      "events": [
+        "The caller wires clicks on .ed-hit."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Names, years, statuses and platforms are escaped; cover URLs are escaped attributes.",
+      "examples": [
+        "results.innerHTML = body.results.map(addHitHtml).join(\"\");"
+      ]
+    }
+  },
+  {
     "id": "components-admin-edits-js-openAddGame-04d79d0a2a",
     "legacyId": "edits-openAddGame",
     "name": "openAddGame",
     "symbol": "openAddGame",
     "file": "components/admin/edits.js",
-    "line": 71,
+    "line": 145,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -426,7 +515,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 254,
+    "line": 421,
     "category": "Admin & editing",
     "tab": "health"
   },
