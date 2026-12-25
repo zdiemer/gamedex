@@ -162,6 +162,10 @@ spec:
             # rather than only in the code's default.
             - name: EDITS_DB
               value: /data/edits.sqlite
+            # The collection as tables keyed on IGDB (library.py, #49). Imported from
+            # the served dataset on every poll; in shadow until parity has held.
+            - name: LIBRARY_DB
+              value: /data/library.sqlite
             # Consoles and accessories (hardware.py, #142). Site-only and typed in by the
             # owner, so like the edits it is data to keep, not a cache to rebuild.
             - name: HARDWARE_DB

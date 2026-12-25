@@ -24,6 +24,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/startup_responses.py
+      - name: Library database regression tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/library_db.py
       - name: Enrichment cache regression tests
         run: >-
           docker run --rm --entrypoint python

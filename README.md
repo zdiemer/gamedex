@@ -187,6 +187,15 @@ PVC (`/data/edits.sqlite`, `EDITS_DB`) and are overlaid onto the parsed rows on
 the way out. Nothing is ever written to Dropbox — a server write racing whatever
 machine has the workbook open in Excel produces conflicted copies, not backups.
 
+**The library database** (`src/library.py`, issue #49) is the collection as tables keyed on
+IGDB: `games` (id = the IGDB id; custom games from 1,000,000,000), and your `entries`,
+`playthroughs` and `orders`, each with a `user_id`, its cells, and the cells as the
+spreadsheet last had them (`base`). It runs in **shadow**: every poll imports what is being
+served into `library.sqlite`, renders it back and records whether the two agree
+(`GET /api/library`, admin). Nothing serves from it yet. Once parity has held, serving flips
+to the database and the workbook becomes an import source whose changed cells are merged in.
+Replicated by Litestream like the other stores; `LIBRARY_SHADOW=false` turns it off.
+
 Two kinds of write:
 
 - **Quick log** (the drawer): status, priority, owned/completed/wishlisted,
