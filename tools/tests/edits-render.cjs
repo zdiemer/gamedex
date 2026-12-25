@@ -112,6 +112,8 @@ function load(extra = {}) {
     icon: (id, size) => `<svg data-i="${id}" width="${size || 16}"></svg>`,
     fmtDate: (iso) => String(iso),
     fmtCell: (v) => (v === null || v === undefined ? '—' : String(v)),
+    fmtHours: (h) => `${h}h`, ratingClass: () => 'r-hi',
+    heroHtml: (row, title) => `<header>${title}</header>`,
     IMG: (id, size) => (id ? `/api/img?u=${id}-${size}` : ''),
     IS_ADMIN: true, drawerSheet: 'games',
     showToast: () => {}, renderAll: () => {}, syncScrollLock: () => {}, rowFacetForget: () => {},
@@ -363,6 +365,61 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
     assert.ok(edBody.innerHTML.includes('Nothing staged'), 'says so plainly');
     ok('an empty pending list says everything matches the spreadsheet');
+  }
+
+  // ---- 7. the drawer's edit mode ----------------------------------------
+  {
+    PRESEED = {};
+    const { ctx } = load();
+    const editHtml = vm.runInContext('drawerEditHtml', ctx);
+    const modeHtml = vm.runInContext('drawerModeHtml', ctx);
+    const formHtml = vm.runInContext('playthroughFormHtml', ctx);
+    const row = {
+      _k: 'k1', title: 'Chrono Trigger', platform: 'SNES', releaseYear: 1995,
+      rating: 0.955, playingProgress: 0.5, completionTime: 24.5, purchasePrice: 120.5,
+      owned: true, vr: false, playingStatus: 'Playing', english: 'Full', format: 'Cartridge',
+      notes: 'Limited Run Games', limitedPrint: 'Limited Run Games', copiesOwned: 2,
+      _edited: ['purchasePrice'],
+    };
+    const pts = [
+      { _k: 'k1', game: 'Chrono Trigger', date: '2019-04-11', started: '2019-03-02',
+        playTime: 41.3, rating: 0.95, notes: 'Peerless.' },
+      { _k: 'k1', game: 'Chrono Trigger', date: '2026-12-25', playTime: 22,
+        rating: 0.9, _rowId: 'add:pt1', _added: true, steamDeck: true },
+    ];
+    const html = editHtml(row, { playthroughs: pts, hours: 27.5 });
+    assert.ok(html.includes('value="96"'), 'a 0..1 rating shows as a whole percent');
+    assert.ok(html.includes('value="50"'), 'progress shows as a percent');
+    assert.ok(html.includes('value="120.5"'), 'a numeric price renders');
+    assert.ok(html.includes('data-de="owned" data-kind="bool" checked'), 'flags reflect the row');
+    assert.ok(/<option selected>Playing<\/option>/.test(html), 'the status select picks the cell');
+    assert.ok(html.includes('Native English'), 'blank translation reads as native');
+    assert.ok(html.includes('Limited print: Limited Run Games'), 'Notes facts are named');
+    assert.ok(html.includes('Copies: 2'), 'a numeric Notes fact renders');
+    assert.ok(html.includes('ql-dot'), 'a staged cell carries the dot');
+    assert.ok(html.indexOf('2026-12-25') < html.indexOf('2019-04-11'), 'newest playthrough first');
+    assert.ok(html.includes('data-de-unlog="add:pt1"'), 'a staged playthrough can be discarded');
+    assert.ok(!html.includes('data-de-unlog="undefined"'), 'sheet playthroughs cannot');
+    assert.ok(html.includes('data-de-save disabled'), 'nothing to save until something changes');
+    ok('edit mode renders a copy with numbers as numbers');
+
+    const open = editHtml(row, { playthroughs: [], logOpen: true, hours: 27.5 });
+    assert.ok(open.includes('id="deLog"') && open.includes('HowLongToBeat: 28'), 'log form opens with the hint');
+    assert.ok(open.includes('No finished playthroughs'), 'empty list says so');
+    ok('edit mode opens straight into the log form');
+
+    const bare = editHtml({ _k: 'k2', title: 'Wall World', platform: 'PC' }, {});
+    assert.ok(bare.includes('plain notes'), 'a row with nothing filled in still renders');
+    const form = formHtml({ _k: 'k2', title: 'X', platform: 'PC', rating: 0.8, vr: true }, {});
+    assert.ok(form.includes('data-pt="rating" value="80"'), 'the game rating prefills the playthrough');
+    assert.ok(form.includes('data-pt="vr" checked'), 'a VR game prefills VR');
+    ok('log form prefills from the copy');
+
+    assert.ok(modeHtml(row, 'view').includes('data-de-mode="edit"'));
+    assert.equal(modeHtml({ _k: 'k', _collection: true }, 'view'), '');
+    assert.equal(modeHtml({ _k: 'k', _members: [1, 2] }, 'view'), '');
+    assert.equal(modeHtml({ title: 'no key' }, 'view'), '');
+    ok('the View / Edit switch is gated like the quick log');
   }
 
   process.stdout.write('\nall render checks passed\n');

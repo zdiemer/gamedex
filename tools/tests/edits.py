@@ -338,6 +338,44 @@ check("rederive ignores other columns", edits_mod.rederive("games", "rating", ro
 check("rederive ignores the Completed sheet's notes",
       edits_mod.rederive("completed", "notes", row(notes="Steam")), None)
 
+# ---- playthroughs: Finished Games rows logged from the web ----------------
+print("playthroughs")
+E = new_store()
+# The year comes from the release date, as parse derives it, so the row joins
+# its All Games copy...
+staged = E.add_row("completed", {"game": "Chrono Trigger", "platform": "Super Nintendo",
+                                 "release": "1995-03-11", "date": "2026-12-25",
+                                 "rating": 0.9, "playTime": 22.5})
+check("year derived from the release date", staged["fields"].get("releaseYear"), 1995)
+check("keyed like its All Games row", E.key_for_fields("completed", staged["fields"]), KEY)
+# ...and from the submitted year when the game only knows its year.
+yonly = E.clean_row("completed", {"game": "Chrono Trigger", "platform": "Super Nintendo",
+                                  "releaseYear": "1995", "date": "2026-12-25"})
+check("year-only game still joins", E.key_for_fields("completed", yonly), KEY)
+check("a nonsense year is dropped",
+      E.clean_row("completed", {"game": "X", "platform": "PC", "releaseYear": "TBD"}).get("releaseYear"),
+      None)
+
+# A replay: the sheet already has a playthrough under this key, on another day.
+first = {"game": "Chrono Trigger", "platform": "Super Nintendo", "release": "1995-03-11",
+         "releaseYear": 1995, "date": "2019-04-11"}
+data = sheet([row()])
+data["completed"]["rows"] = [dict(first)]
+stats = E.apply(data)
+check("a replay is injected, not retired", stats["added"], 1)
+check("both playthroughs show", len(data["completed"]["rows"]), 2)
+check("still staged", E.counts()["added"], 1)
+# Once the sheet has a row with THAT finish date, the staged one steps aside.
+data = sheet([row()])
+data["completed"]["rows"] = [dict(first), {**first, "date": "2026-12-25"}]
+stats = E.apply(data)
+check("retired when its finish date is in the sheet", E.counts()["added"], 0)
+check("no duplicate", len(data["completed"]["rows"]), 2)
+check("same_entry: All Games ignores dates",
+      edits_mod.same_entry("games", {"date": "a"}, {"date": "b"}), True)
+check("same_entry: playthroughs compare finish dates",
+      edits_mod.same_entry("completed", {"date": "a"}, {"date": "b"}), False)
+
 print()
 if FAILED:
     print(f"{len(FAILED)} FAILURE(S):")

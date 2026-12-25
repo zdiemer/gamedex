@@ -5,6 +5,8 @@
    Three surfaces, all admin-only, all optimistic-but-honest:
 
      * the quick-log strip in the drawer — status, rating, hours, owned, finished;
+     * the drawer's edit mode — every field of the copy in one form, saved as a
+       batch, and the Finished Games log (a playthrough is a staged row there);
      * "Add a game", which searches IGDB so the metadata arrives with the pick and
        you only type the columns that are yours (owned, format, what you paid);
      * "Pending edits", the reconciliation list: what hasn't been keyed into the
@@ -57,7 +59,7 @@ function editsPaintBadge() {
 }
 
 /* ---- posting ------------------------------------------------------------- */
-async function editPost(row, column, value, sheet) {
+async function editPost(row, column, value, sheet, opts) {
   sheet = sheet || "games";
   const key = row._k;
   if (!key) { showToast("That row has no match key yet"); return null; }
@@ -72,7 +74,7 @@ async function editPost(row, column, value, sheet) {
   // The server coerced it (0.85 from "85", a label from a code), so take ITS value
   // rather than the typed one — otherwise the row on screen and the row in the
   // overlay would disagree about what was written.
-  editApplyLocal(row, column, body.value, body.derived);
+  editApplyLocal(row, column, body.value, body.derived, opts && opts.quiet);
   if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
   if (body.rows > 1) showToast(`Saved — ${body.rows} rows share that match key`, "i-edit");
   return body;
@@ -81,14 +83,14 @@ async function editPost(row, column, value, sheet) {
 // Patch the in-memory row the same way the server patched the dataset, including
 // the `_edited` marker the UI dots read. The row object here IS the one in
 // DATA.sheets, so every view sees it.
-function editApplyLocal(row, column, value, derived) {
+function editApplyLocal(row, column, value, derived, quiet) {
   if (value === null || value === undefined) delete row[column];
   else row[column] = value;
   editApplyDerived(row, derived);
   rowFacetForget(row);       // its facet values (and so the criteria it meets) just moved
   const edited = row._edited || (row._edited = []);
   if (!edited.includes(column)) edited.push(column);
-  renderAll();
+  if (!quiet) renderAll();      // a batch (the drawer's edit mode) repaints once at the end
 }
 
 async function editDrop(sheet, key, column) {
@@ -195,6 +197,234 @@ async function editsDiscardAdded(rowId) {
   renderAll();
   showToast("Discarded", "i-trash");
   return body;
+}
+
+/* ---- the drawer's edit mode --------------------------------------------- */
+// The row the drawer is editing, or null in view mode. Only one drawer exists, so
+// one slot is enough; openDrawer clears it (deReset) whenever it repaints.
+let DE_ROW = null;
+
+function deReset() { DE_ROW = null; }
+
+// Finished Games rows for this copy: same match key, as historyOf joins them.
+function playthroughsOf(row) {
+  return (((DATA.sheets.completed || {}).rows) || []).filter((r) => r._k && r._k === row._k);
+}
+
+function wireDrawerMode(body, row) {
+  if (!body) return;
+  const edit = body.querySelector('[data-de-mode="edit"]');
+  if (edit) edit.onclick = () => openDrawerEdit(row);
+  body.querySelectorAll(".de-mode [data-de-log]").forEach((b) => {
+    b.onclick = () => openDrawerEdit(row, { logOpen: true });
+  });
+}
+
+function openDrawerEdit(row, opts) {
+  if (!IS_ADMIN || !row) return;
+  const o = opts || {};
+  const body = $("#drawerBody");
+  const cols = ((DATA.sheets.games || {}).columns) || [];
+  const title = String(row[(cols[0] || {}).key || "title"] ?? row.title ?? "Untitled");
+  const hours = typeof playtimeOf === "function" ? playtimeOf(row) : null;
+  mountDrawerEdit(body, row, title, { playthroughs: playthroughsOf(row), logOpen: !!o.logOpen, hours });
+  DE_ROW = row;
+  wireDrawerEdit(body, row, hours);
+  if (o.logOpen) {
+    const log = body.querySelector("#deLog");
+    if (log && log.scrollIntoView) log.scrollIntoView({ block: "start" });
+  } else {
+    $("#drawer").scrollTop = 0;
+  }
+}
+
+// A field's value as the stored cell: what editPost would send.
+function deValue(el) {
+  const kind = el.dataset.kind;
+  if (kind === "bool") return !!el.checked;
+  const raw = String(el.value || "").trim();
+  if (raw === "") return null;
+  if (kind === "pct") return +raw / 100;
+  if (kind === "hours" || kind === "money") return +raw;
+  return raw;
+}
+
+// Changed fields only. A percent or an hour count compares as shown — 0.955 displays
+// as 96, and re-saving an untouched 96 must not rewrite the cell as 0.96.
+function deChanges(body, row) {
+  const out = [];
+  body.querySelectorAll("#drawerEdit [data-de]").forEach((el) => {
+    const col = el.dataset.de, kind = el.dataset.kind;
+    const cur = row[col] === undefined ? null : row[col];
+    const next = deValue(el);
+    let same;
+    if (kind === "bool") same = !!cur === next;
+    else if (kind === "pct" || kind === "hours") same = deShown(kind, cur) === String(el.value || "").trim();
+    else if (kind === "money")
+      same = cur === null || cur === "" ? next === null : next !== null && Math.abs(+cur - next) < 1e-9;
+    else same = String(cur ?? "") === String(next ?? "");
+    if (!same) out.push({ col, value: next });
+  });
+  return out;
+}
+
+// Write a batch of cells to one row: staged edits for a sheet row, a PATCH for a row
+// that only exists in the overlay (field edits never apply to those — edits.py).
+async function deWrite(row, changes) {
+  if (!changes.length) return true;
+  if (row._rowId) {
+    let body;
+    try {
+      body = await fetchJSON(`api/games/${encodeURIComponent(row._rowId)}`, {
+        method: "PATCH", json: Object.fromEntries(changes.map((c) => [c.col, c.value])) });
+    } catch (e) {
+      showToast(e.status ? apiErrorMessage(e, "The sheet’s schema refused that") : "Offline — nothing was saved");
+      return false;
+    }
+    for (const k of Object.keys(row)) if (!k.startsWith("_")) delete row[k];
+    Object.assign(row, body.fields || {});
+    rowFacetForget(row);
+    if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
+    return true;
+  }
+  for (const c of changes) {
+    if (!(await editPost(row, c.col, c.value, "games", { quiet: true }))) return false;
+  }
+  return true;
+}
+
+function wireDrawerEdit(body, row, hours) {
+  const form = body.querySelector("#drawerEdit");
+  if (!form) return;
+  const save = form.querySelector("[data-de-save]");
+  const count = form.querySelector("#deCount");
+  const done = form.querySelector("[data-de-discard]");
+  const recount = () => {
+    const n = deChanges(body, row).length;
+    count.textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` : "No changes";
+    count.classList.toggle("dirty", n > 0);
+    save.disabled = n === 0;
+    done.textContent = n ? "Discard" : "Done";
+  };
+  form.addEventListener("input", recount);
+  form.addEventListener("change", recount);
+
+  const leave = () => openDrawer(row, "games", true);   // repaint the view, keep the drawer's history
+  const view = body.querySelector('[data-de-mode="view"]');
+  if (view) view.onclick = () => { if (deConfirmLeave()) leave(); };
+  done.onclick = () => { if (deConfirmLeave()) leave(); };
+  save.onclick = async () => {
+    const changes = deChanges(body, row);
+    save.disabled = true; save.textContent = "Saving…";
+    const ok = await deWrite(row, changes);
+    renderAll();
+    if (!ok) { save.textContent = "Save changes"; recount(); return; }
+    showToast(`Saved ${changes.length} change${changes.length === 1 ? "" : "s"}`, "i-check");
+    leave();
+  };
+  wirePlaythroughs(body, row, hours, recount);
+}
+
+// The guard for leaving edit mode with unsaved changes (View, Done, closing the drawer).
+function deConfirmLeave() {
+  const body = $("#drawerBody");
+  if (!DE_ROW || !body || !body.querySelector("#drawerEdit")) return true;
+  const n = deChanges(body, DE_ROW).length;
+  return !n || confirm(`Discard ${n} unsaved change${n === 1 ? "" : "s"}?`);
+}
+
+function wirePlaythroughs(body, row, hours, recount) {
+  const host = body.querySelector("#deLogHost");
+  const list = body.querySelector("#dePtsHost");
+  if (!host || !list) return;
+  const repaintList = () => {
+    paintPlaythroughs(list, playthroughsOf(row));
+    wireUnlog();
+  };
+  const wireUnlog = () => list.querySelectorAll("[data-de-unlog]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Discard this playthrough? It was never written to the spreadsheet.")) return;
+      await editsDiscardAdded(b.dataset.deUnlog);
+      _byK = null;
+      repaintList();
+    };
+  });
+  const closed = () => {
+    paintLogHost(host, row, false);
+    host.querySelector("[data-de-log]").onclick = opened;
+  };
+  const opened = () => {
+    paintLogHost(host, row, true, { hours });
+    wireLogForm();
+  };
+  const wireLogForm = () => {
+    const get = (n) => host.querySelector(`[data-pt="${n}"]`);
+    const err = host.querySelector("#ptErr");
+    const fail = (msg) => { err.hidden = false; err.textContent = msg; };
+    host.querySelector("[data-pt-cancel]").onclick = closed;
+    const btn = host.querySelector("[data-pt-save]");
+    btn.onclick = async () => {
+      err.hidden = true;
+      const text = (n) => { const v = String(get(n).value || "").trim(); return v || null; };
+      const num = (n) => { const v = text(n); return v === null ? null : +v; };
+      const date = text("date");
+      if (!date) return fail("Pick the day you finished it.");
+      const pct = num("rating");
+      if (pct !== null && !(pct >= 0 && pct <= 100)) return fail("A rating is 0 to 100.");
+      const hrs = num("playTime");
+      if (hrs !== null && !(hrs >= 0)) return fail("Play time can’t be negative.");
+      const rating = pct === null ? null : pct / 100;
+      // The game's own cells, so the row joins its All Games copy (same match key)
+      // and reads like every other Finished Games row in stats and the timeline.
+      const release = /^\d{4}-\d{2}-\d{2}$/.test(String(row.releaseDate || "")) ? row.releaseDate : null;
+      const fields = {
+        game: row.title, release, releaseYear: row.releaseYear ?? null,
+        region: row.releaseRegion || null, genre: row.genre || null, franchise: row.franchise || null,
+        publisher: row.publisher || null, developer: row.developer || null,
+        criticScore: row.metacriticRating ?? null,
+        rating, date, started: text("started"), playTime: hrs,
+        emulated: !!get("emulated").checked, steamDeck: !!get("steamDeck").checked, vr: !!get("vr").checked,
+        collection: text("collection"), notes: text("notes"),
+      };
+      btn.disabled = true; btn.textContent = "Saving…";
+      let res;
+      try {
+        res = await fetchJSON("api/games", {
+          json: { igdbId: null, platform: row.platform, sheet: "completed", fields } });
+      } catch (e) {
+        btn.disabled = false; btn.textContent = "Save playthrough";
+        return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "Offline — nothing was saved.");
+      }
+      (DATA.sheets.completed || (DATA.sheets.completed = { columns: [], rows: [] })).rows
+        .push({ ...res.fields, _rowId: res.rowId, _added: true, _k: res.matchKey });
+      _byK = null;                                   // historyOf's join index is stale now
+      if (res.counts) { EDIT_COUNTS = res.counts; editsPaintBadge(); }
+      if (host.querySelector("[data-pt-mark]").checked) {
+        const marks = [];
+        if (!row.completed) marks.push({ col: "completed", value: true });
+        if (!row.dateCompleted || String(row.dateCompleted) < date) marks.push({ col: "dateCompleted", value: date });
+        if (row.rating == null && rating !== null) marks.push({ col: "rating", value: rating });
+        await deWrite(row, marks);
+        // The form above still shows the old cells; bring them up to date, or the
+        // diff would read them as you changing the values back.
+        for (const m of marks) {
+          const el = body.querySelector(`#drawerEdit [data-de="${m.col}"]`);
+          if (!el) continue;
+          if (el.dataset.kind === "bool") el.checked = !!row[m.col];
+          else el.value = deShown(el.dataset.kind, row[m.col]);
+        }
+      }
+      renderAll();
+      showToast("Playthrough logged", "i-check");
+      repaintList();
+      closed();
+      recount();
+    };
+  };
+  wireUnlog();
+  const log = host.querySelector("[data-de-log]");
+  if (log) log.onclick = opened;
+  else if (host.querySelector("#deLog")) wireLogForm();
 }
 
 /* ---- a modal ------------------------------------------------------------- */

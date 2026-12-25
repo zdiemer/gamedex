@@ -67,6 +67,7 @@
     ],
     "edits.js": [
       "components/admin/edits.js",
+      "components/admin/drawer-edit.js",
       "edits.js"
     ],
     "enrich.js": [

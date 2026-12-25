@@ -686,11 +686,18 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     # in phase 1, so a second row with the same title/platform/year could not be told
     # apart from the first — the overlay would retire it on the next poll for looking
     # like a row the sheet already has. A genuine second copy goes in the spreadsheet.
-    clash = edits_mod.find_rows(data, body.sheet, key)
+    # The one exception is a Finished Games row: it is a playthrough, so the same
+    # game finished on another day is a replay, not a duplicate (edits.same_entry).
+    staged_cells = EDITS.clean_row(body.sheet, fields)
+    clash = [r for r in edits_mod.find_rows(data, body.sheet, key)
+             if edits_mod.same_entry(body.sheet, r, staged_cells)]
     if clash:
+        detail = ("that playthrough is already logged — it has the same finish date"
+                  if body.sheet == "completed" else
+                  "that copy is already in the collection — add a second copy in "
+                  "the spreadsheet, where the rows can be told apart")
         return JSONResponse(
-            {"detail": "that copy is already in the collection — add a second copy in "
-                      "the spreadsheet, where the rows can be told apart",
+            {"detail": detail,
              "matchKey": key,
              "existing": {k: v for k, v in clash[0].items() if not k.startswith("_")}},
             status_code=409)

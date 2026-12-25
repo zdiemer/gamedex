@@ -87,6 +87,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   // torn down explicitly or it would play on over the wrong game.
   stopSoundtrack();
   tourLast = null;
+  if (typeof deReset === "function") deReset();   // any repaint leaves edit mode (edits.js)
   if (!keepStack) {
     drawerStack = [];                       // a fresh open starts a fresh history
     drawerReturn = returnTo || null;
@@ -98,6 +99,9 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   const body = $("#drawerBody");
   const titleText = escapeHtml(String(row[titleCol.key] ?? "Untitled"));
   let html = heroHtml(row, titleText);
+  // View / Edit for your own copy (admin only; "" otherwise). Edit mode repaints this
+  // body as one form — see openDrawerEdit in edits.js.
+  if (typeof drawerModeHtml === "function") html += drawerModeHtml(row, "view");
   // Wishlist deal block (price line + View-on-Steam / Buy-on-vendor chips) sits
   // right under the hero — it IS the point of a wishlist drawer.
   html += wishlistDealHtml(row);
@@ -192,6 +196,7 @@ function openDrawer(row, sheetKey, keepStack, returnTo) {
   }
   wireCollections(body);
   wireEditsQuick(body, row);
+  if (typeof wireDrawerMode === "function") wireDrawerMode(body, row);
   wireWishlistMap(body, row);
   const artBtn = $("#drawerArt");
   if (artBtn) artBtn.onclick = () => {

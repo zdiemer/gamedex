@@ -111,6 +111,286 @@ const COMPONENT_SOURCES = [
     "tab": "health"
   },
   {
+    "id": "components-admin-drawer-edit-js-DE_GROUPS-59ef9fe609",
+    "legacyId": "drawer-edit-DE_GROUPS",
+    "name": "DE_GROUPS",
+    "symbol": "DE_GROUPS",
+    "file": "components/admin/drawer-edit.js",
+    "line": 15,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-DE_FLAGS-bd2654ebde",
+    "legacyId": "drawer-edit-DE_FLAGS",
+    "name": "DE_FLAGS",
+    "symbol": "DE_FLAGS",
+    "file": "components/admin/drawer-edit.js",
+    "line": 37,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-DE_NOTE_FACTS-1b63a3ddd3",
+    "legacyId": "drawer-edit-DE_NOTE_FACTS",
+    "name": "DE_NOTE_FACTS",
+    "symbol": "DE_NOTE_FACTS",
+    "file": "components/admin/drawer-edit.js",
+    "line": 41,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-deShown-6477acac1f",
+    "legacyId": "drawer-edit-deShown",
+    "name": "deShown",
+    "symbol": "deShown",
+    "file": "components/admin/drawer-edit.js",
+    "line": 47,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-drawerModeHtml-64ede76a49",
+    "legacyId": "drawer-edit-drawerModeHtml",
+    "name": "drawerModeHtml",
+    "symbol": "drawerModeHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 68,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the drawer's View / Edit switch for one Games-sheet copy.",
+      "params": [
+        "{Object} row - The drawer's row; needs `_k`.",
+        "{\"view\"|\"edit\"} mode - Which side is pressed."
+      ],
+      "returns": "{string} Switch HTML, or \"\" for the public and for rows with no single copy to edit.",
+      "requires": [
+        "IS_ADMIN, drawerSheet, esc, icon and the .de-mode styles."
+      ],
+      "events": [
+        "Buttons carry data-de-mode=\"view|edit\" and data-de-log; static/edits.js wires them."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "No row data is interpolated.",
+      "examples": [
+        "html += drawerModeHtml(row, \"view\");"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-deFieldHtml-d364f69875",
+    "legacyId": "drawer-edit-deFieldHtml",
+    "name": "deFieldHtml",
+    "symbol": "deFieldHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 82,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-playthroughRowHtml-7422268e57",
+    "legacyId": "drawer-edit-playthroughRowHtml",
+    "name": "playthroughRowHtml",
+    "symbol": "playthroughRowHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 107,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-playthroughListHtml-8336d89a13",
+    "legacyId": "drawer-edit-playthroughListHtml",
+    "name": "playthroughListHtml",
+    "symbol": "playthroughListHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 132,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render a copy's Finished Games playthroughs, newest first.",
+      "params": [
+        "{Object[]} rows - Finished Games rows sharing one match key."
+      ],
+      "returns": "{string} The list, or a one-line empty state.",
+      "requires": [
+        "esc, fmtDate, fmtHours, ratingClass and the .de-pt styles."
+      ],
+      "events": [
+        "Staged rows carry data-de-unlog=\"<rowId>\"; static/edits.js wires Discard."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Dates, reviews and collection names are escaped.",
+      "examples": [
+        "host.innerHTML = playthroughListHtml(playthroughsOf(row));"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-playthroughFormHtml-0a4569fe41",
+    "legacyId": "drawer-edit-playthroughFormHtml",
+    "name": "playthroughFormHtml",
+    "symbol": "playthroughFormHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 152,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the \"Log a finished game\" form for one copy.",
+      "params": [
+        "{Object} row - The Games-sheet row being finished.",
+        "{Object} [hints={}] - Optional prefill hints.",
+        "{number} [hints.hours] - A play-time suggestion shown as the placeholder (HowLongToBeat)."
+      ],
+      "returns": "{string} Form HTML with inputs named by data-pt=\"<Finished Games column>\".",
+      "requires": [
+        "esc, todayISO, dlist, sheetValues and the .de-log / .ed-f styles."
+      ],
+      "events": [
+        "Buttons carry data-pt-save and data-pt-cancel; static/edits.js wires them."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Every prefilled value is escaped.",
+      "examples": [
+        "host.innerHTML = playthroughFormHtml(row, { hours: 27 });"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-drawerEditHtml-99ee9df14e",
+    "legacyId": "drawer-edit-drawerEditHtml",
+    "name": "drawerEditHtml",
+    "symbol": "drawerEditHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 202,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the drawer's edit mode for one Games-sheet copy.",
+      "params": [
+        "{Object} row - The row being edited; its current cells prefill the form.",
+        "{Object} [ctx={}] - Optional render context.",
+        "{Object[]} [ctx.playthroughs=[]] - Finished Games rows sharing the row's match key.",
+        "{boolean} [ctx.logOpen=false] - Open the \"Log a finished game\" form.",
+        "{number} [ctx.hours] - A HowLongToBeat hint for the log form."
+      ],
+      "returns": "{string} The edit panel and its sticky save bar.",
+      "requires": [
+        "esc, icon, fmtDate, fmtHours, ratingClass, dlist, sheetValues, STATUS_VALUES,\nPRIORITY_VALUES and the .de-* / .ed-* styles."
+      ],
+      "events": [
+        "Inputs carry data-de=\"<column>\"; the bar has data-de-save and data-de-discard;\nstatic/edits.js diffs, posts and leaves the mode."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Every cell value is escaped; Notes and reviews are shown as text.",
+      "examples": [
+        "body.innerHTML = heroHtml(row, title) + drawerEditHtml(row, { playthroughs });"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-logButtonHtml-4d47dc8c1d",
+    "legacyId": "drawer-edit-logButtonHtml",
+    "name": "logButtonHtml",
+    "symbol": "logButtonHtml",
+    "file": "components/admin/drawer-edit.js",
+    "line": 236,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-drawer-edit-js-mountDrawerEdit-321f78859b",
+    "legacyId": "drawer-edit-mountDrawerEdit",
+    "name": "mountDrawerEdit",
+    "symbol": "mountDrawerEdit",
+    "file": "components/admin/drawer-edit.js",
+    "line": 254,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Paint the drawer body in edit mode: hero, View / Edit switch and the form.",
+      "params": [
+        "{Element} body - The drawer body (#drawerBody); its content is replaced.",
+        "{Object} row - The copy being edited.",
+        "{string} title - Its display title, unescaped.",
+        "{Object} [ctx={}] - Passed to drawerEditHtml (playthroughs, logOpen, hours)."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "heroHtml, drawerModeHtml, drawerEditHtml."
+      ],
+      "events": [
+        "None; static/edits.js wires the painted controls (wireDrawerEdit)."
+      ],
+      "cleanup": "Replaces the body's markup; the drawer's own lifecycle owns the host.",
+      "escaping": "The title is escaped here; everything else by the builders.",
+      "examples": [
+        "mountDrawerEdit($(\"#drawerBody\"), row, row.title, { playthroughs });"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-paintPlaythroughs-42e94a95b5",
+    "legacyId": "drawer-edit-paintPlaythroughs",
+    "name": "paintPlaythroughs",
+    "symbol": "paintPlaythroughs",
+    "file": "components/admin/drawer-edit.js",
+    "line": 270,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Repaint a copy's playthrough list in place.",
+      "params": [
+        "{Element} host - The #dePtsHost element.",
+        "{Object[]} rows - Finished Games rows for the copy."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "playthroughListHtml."
+      ],
+      "events": [
+        "None; the caller re-wires data-de-unlog buttons."
+      ],
+      "cleanup": "Replaces the host's markup.",
+      "escaping": "As playthroughListHtml.",
+      "examples": [
+        "paintPlaythroughs(list, playthroughsOf(row));"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-drawer-edit-js-paintLogHost-ceb3e8f1a6",
+    "legacyId": "drawer-edit-paintLogHost",
+    "name": "paintLogHost",
+    "symbol": "paintLogHost",
+    "file": "components/admin/drawer-edit.js",
+    "line": 288,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Show the \"Log a finished game\" form, or the button that opens it.",
+      "params": [
+        "{Element} host - The #deLogHost element.",
+        "{Object} row - The copy being finished.",
+        "{boolean} open - The form (true) or the button (false).",
+        "{Object} [hints={}] - Passed to playthroughFormHtml."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "playthroughFormHtml."
+      ],
+      "events": [
+        "None; the caller wires data-de-log, data-pt-save and data-pt-cancel."
+      ],
+      "cleanup": "Replaces the host's markup, discarding anything typed into a closed form.",
+      "escaping": "As playthroughFormHtml.",
+      "examples": [
+        "paintLogHost(host, row, true, { hours: 27 });"
+      ]
+    }
+  },
+  {
     "id": "components-admin-edits-js-editsQuickHtml-6b7572f826",
     "legacyId": "edits-editsQuickHtml",
     "name": "editsQuickHtml",
