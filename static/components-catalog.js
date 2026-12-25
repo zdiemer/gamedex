@@ -705,12 +705,22 @@ const COMPONENT_SOURCES = [
     "tab": "health"
   },
   {
+    "id": "components-admin-edits-js-AG_PICK_VALUES-7085e4b208",
+    "legacyId": "edits-AG_PICK_VALUES",
+    "name": "AG_PICK_VALUES",
+    "symbol": "AG_PICK_VALUES",
+    "file": "components/admin/edits.js",
+    "line": 85,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
     "id": "components-admin-edits-js-AG_SOURCES-eaeb3ff726",
     "legacyId": "edits-AG_SOURCES",
     "name": "AG_SOURCES",
     "symbol": "AG_SOURCES",
     "file": "components/admin/edits.js",
-    "line": 87,
+    "line": 89,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -720,7 +730,7 @@ const COMPONENT_SOURCES = [
     "name": "AG_PER_SOURCE",
     "symbol": "AG_PER_SOURCE",
     "file": "components/admin/edits.js",
-    "line": 89,
+    "line": 91,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -730,7 +740,7 @@ const COMPONENT_SOURCES = [
     "name": "agProvHtml",
     "symbol": "agProvHtml",
     "file": "components/admin/edits.js",
-    "line": 91,
+    "line": 93,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -740,7 +750,7 @@ const COMPONENT_SOURCES = [
     "name": "addGameFieldsHtml",
     "symbol": "addGameFieldsHtml",
     "file": "components/admin/edits.js",
-    "line": 114,
+    "line": 118,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -751,12 +761,12 @@ const COMPONENT_SOURCES = [
         "{string} [label=\"\"] - The source's name (\"IGDB\", \"Steam\"\u2026); \"\" for a game you fill in yourself.",
         "{string[]} [names] - Only these columns (an order takes just the title); all by default."
       ],
-      "returns": "{string} The fields grid with datalists of the sheet's own vocabulary.",
+      "returns": "{string} The fields grid: genre and release region as pick-or-type dropdowns, the rest\n  text boxes with datalists of the sheet's own vocabulary.",
       "requires": [
-        "esc, icon, dlist, sheetValues and the .ag-* / .ed-* styles."
+        "esc, icon, dlist, sheetValues, pickOrTypeHtml and the .ag-* / .ed-* styles."
       ],
       "events": [
-        "Inputs carry name=\"<column>\" and data-ag-field; undo buttons carry data-ag-undo=\"<column>\"."
+        "Text boxes carry name=\"<column>\" and data-ag-field; dropdowns need wirePickOrType;\n  undo buttons carry data-ag-undo=\"<column>\"."
       ],
       "cleanup": "No listeners or resources are allocated by the builder.",
       "escaping": "Every value and label is escaped.",
@@ -771,7 +781,7 @@ const COMPONENT_SOURCES = [
     "name": "addHitHtml",
     "symbol": "addHitHtml",
     "file": "components/admin/edits.js",
-    "line": 142,
+    "line": 146,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -802,7 +812,7 @@ const COMPONENT_SOURCES = [
     "name": "openAddOrder",
     "symbol": "openAddOrder",
     "file": "components/admin/edits.js",
-    "line": 158,
+    "line": 162,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -812,7 +822,7 @@ const COMPONENT_SOURCES = [
     "name": "openAddGame",
     "symbol": "openAddGame",
     "file": "components/admin/edits.js",
-    "line": 160,
+    "line": 164,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -822,7 +832,7 @@ const COMPONENT_SOURCES = [
     "name": "openPendingEdits",
     "symbol": "openPendingEdits",
     "file": "components/admin/edits.js",
-    "line": 469,
+    "line": 511,
     "category": "Admin & editing",
     "tab": "health"
   },

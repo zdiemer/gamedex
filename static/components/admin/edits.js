@@ -77,10 +77,12 @@ function editsModal(title, inner, cls) {
 // The game's own fields, in the order the sheet has them.
 const AG_GAME_FIELDS = [
   ["title", "Title", "", ""], ["releaseDate", "Release date", 'placeholder="YYYY-MM-DD"', ""],
-  ["releaseYear", "Release year", 'inputmode="numeric"', ""], ["genre", "Genre", 'list="agGenre"', "genre"],
+  ["releaseYear", "Release year", 'inputmode="numeric"', ""], ["genre", "Genre", "", "pick"],
   ["franchise", "Franchise", 'list="agFran"', "franchise"], ["publisher", "Publisher", 'list="agPub"', "publisher"],
-  ["developer", "Developer", 'list="agDev"', "developer"], ["releaseRegion", "Release region", 'list="agRegion"', "releaseRegion"],
+  ["developer", "Developer", 'list="agDev"', "developer"], ["releaseRegion", "Release region", "", "pick"],
 ];
+// The game fields picked from a list (pickOrTypeHtml): the sheet's own values, most-used first.
+const AG_PICK_VALUES = { genre: () => sheetValues("genre", 200), releaseRegion: () => sheetValues("releaseRegion", 60) };
 // The sources the add form's one search box asks, in the order their results list
 // (GET /api/games/search?source=…). IGDB answers with full records; the rest are
 // resolved (POST /api/games/resolve-link) only when picked.
@@ -103,9 +105,11 @@ function agProvHtml(name, value, base, label) {
  * @param {Object} [base={}] - The linked source's values; a field equal to its base is tagged with the source.
  * @param {string} [label=""] - The source's name ("IGDB", "Steam"…); "" for a game you fill in yourself.
  * @param {string[]} [names] - Only these columns (an order takes just the title); all by default.
- * @returns {string} The fields grid with datalists of the sheet's own vocabulary.
- * @requires esc, icon, dlist, sheetValues and the .ag-* / .ed-* styles.
- * @events Inputs carry name="<column>" and data-ag-field; undo buttons carry data-ag-undo="<column>".
+ * @returns {string} The fields grid: genre and release region as pick-or-type dropdowns, the rest
+ *   text boxes with datalists of the sheet's own vocabulary.
+ * @requires esc, icon, dlist, sheetValues, pickOrTypeHtml and the .ag-* / .ed-* styles.
+ * @events Text boxes carry name="<column>" and data-ag-field; dropdowns need wirePickOrType;
+ *   undo buttons carry data-ag-undo="<column>".
  * @cleanup No listeners or resources are allocated by the builder.
  * @escaping Every value and label is escaped.
  * @example
@@ -114,14 +118,14 @@ function agProvHtml(name, value, base, label) {
 function addGameFieldsHtml(values, base, label, names) {
   const b = base || {};
   const shown = names ? AG_GAME_FIELDS.filter(([n]) => names.includes(n)) : AG_GAME_FIELDS;
-  return `<div class="ed-grid ag-fields">${shown.map(([name, text, extra]) =>
-    `<label class="ed-f"><span>${esc(text)}</span><span class="ag-in">
-      <input name="${name}" data-ag-field value="${esc(values[name] ?? "")}" ${extra} autocomplete="off">
+  return `<div class="ed-grid ag-fields">${shown.map(([name, text, extra, kind]) =>
+    `<label class="ed-f"><span>${esc(text)}</span><span class="ag-in${kind === "pick" ? " ag-in-pick" : ""}">
+      ${kind === "pick" ? pickOrTypeHtml(name, AG_PICK_VALUES[name](), { value: String(values[name] ?? "") })
+        : `<input name="${name}" data-ag-field value="${esc(values[name] ?? "")}" ${extra} autocomplete="off">`}
       <span class="ag-prov-slot" data-ag-prov="${name}">${agProvHtml(name, values[name], b, label)}</span>
     </span></label>`).join("")}</div>
-    ${dlist("agGenre", sheetValues("genre"))}${dlist("agFran", sheetValues("franchise", 200))}
-    ${dlist("agPub", sheetValues("publisher", 200))}${dlist("agDev", sheetValues("developer", 200))}
-    ${dlist("agRegion", sheetValues("releaseRegion"))}`;
+    ${dlist("agFran", sheetValues("franchise", 200))}
+    ${dlist("agPub", sheetValues("publisher", 200))}${dlist("agDev", sheetValues("developer", 200))}`;
 }
 
 /**
@@ -152,15 +156,16 @@ function addHitHtml(hit, i, opts) {
   </button>`;
 }
 
-// An order is the same dialog with an order's columns: the source still finds the
-// game (its cover follows the order), but the sheet keeps only title and platform
-// for it, so the game fields shrink to the title.
+// An order is the same dialog switched to On order: the source still finds the game
+// (its cover follows the order), but the sheet keeps only title and platform for it,
+// so the game fields shrink to the title and the right column becomes the order.
 function openAddOrder(prefill) { openAddGame(prefill, { sheet: "onOrder" }); }
 
 function openAddGame(prefill, opts) {
   if (!IS_ADMIN) return;
-  const order = (opts || {}).sheet === "onOrder";
-  const sheet = order ? "onOrder" : "games";
+  const st = { order: (opts || {}).sheet === "onOrder", mode: "link", hits: [], hit: null, groups: null, term: "",
+    base: {}, label: "", keep: {}, copy: {} };
+  const sheetName = () => (st.order ? "onOrder" : "games");
   const selRow = (label, name, values, value) =>
     `<label class="ed-f"><span>${esc(label)}</span><select name="${name}"><option value=""></option>
       ${values.map((v) => `<option${v === value ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
@@ -169,7 +174,7 @@ function openAddGame(prefill, opts) {
   // Platforms as a dropdown: the picked game's own first, then the ones this sheet
   // uses most, then every other platform in the library alphabetically.
   const platOptions = (offered) => {
-    const mine = sheetValues("platform", 12, sheet);
+    const mine = sheetValues("platform", 12, sheetName());
     const rest = sheetValues("platform", 400).filter((p) => !mine.includes(p)).sort((a, b) => a.localeCompare(b));
     return offered && offered.length
       ? [{ label: "This game", values: offered }, { label: "Yours", values: [...mine, ...rest].filter((p) => !offered.includes(p)) }]
@@ -179,8 +184,7 @@ function openAddGame(prefill, opts) {
             <span id="agPlatPick" class="ag-pot">${pickOrTypeHtml("platform", platOptions())}</span></label>`;
   const potRow = (label, name, values, value) =>
     `<label class="ed-f"><span>${esc(label)}</span>${pickOrTypeHtml(name, values, { value })}</label>`;
-  const copyCol = order ? `
-        <h4 class="ed-h">The order</h4>
+  const copyColHtml = () => st.order ? `
         <div class="ed-grid">
           ${platRow()}
           ${potRow("Vendor", "vendor", sheetValues("vendor", 60, "onOrder"))}
@@ -190,11 +194,10 @@ function openAddGame(prefill, opts) {
           ${potRow("Status", "status", sheetValues("status", 20, "onOrder"), sheetValues("status", 1, "onOrder")[0] || "Pending")}
           ${textRow("Estimated release", "estimatedRelease", "", 'type="date"')}
         </div>` : `
-        <h4 class="ed-h">Your copy</h4>
         <div class="ed-grid">
           ${platRow()}
-          ${textRow("Format", "format", "", 'list="agFormat" autocomplete="off"')}${dlist("agFormat", sheetValues("format"))}
-          ${textRow("Condition", "condition", "", 'list="agCond" autocomplete="off"')}${dlist("agCond", sheetValues("condition"))}
+          ${potRow("Format", "format", sheetValues("format"))}
+          ${potRow("Condition", "condition", sheetValues("condition"))}
           ${textRow("Paid", "purchasePrice", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
           ${textRow("Bought on", "datePurchased", "", 'type="date"')}
           ${textRow("Added on", "dateAdded", todayISO(), 'type="date"')}
@@ -211,7 +214,8 @@ function openAddGame(prefill, opts) {
         <label class="ed-f ed-wide-f"><span>Notes</span>
           <input name="notes" list="agNotes" autocomplete="off" placeholder="Steam, Limited Run Games, Collector’s Edition…"></label>
         ${dlist("agNotes", sheetValues("notes", 150))}`;
-  const m = editsModal(order ? "Add an order" : "Add a game", `
+  const saveLabel = () => (st.order ? "Add the order" : "Add to library");
+  const m = editsModal("Add a game", `
     <div class="ag">
       <div class="ag-game">
         <div class="de-seg ag-mode" role="group" aria-label="How to add it">
@@ -230,18 +234,22 @@ function openAddGame(prefill, opts) {
         <h4 class="ed-h" id="agGameH" hidden>The game</h4>
         <div id="agForm"></div>
       </div>
-      <div class="ag-copy">${copyCol}
+      <div class="ag-copy">
+        <div class="de-seg ag-kind" role="group" aria-label="Where it goes">
+          <button type="button" data-ag-kind="games" aria-pressed="${!st.order}">Library</button>
+          <button type="button" data-ag-kind="onOrder" aria-pressed="${st.order}">On order</button>
+        </div>
+        <div id="agCopy">${copyColHtml()}</div>
       </div>
     </div>
     <p class="ed-err" id="agErr" hidden></p>
     <div class="ce-acts ag-foot"><span class="muted ed-foot" id="agDup"></span>
       <div class="ce-right"><button type="button" class="sh-btn" id="agCancel">Cancel</button>
-      <button type="button" class="btn" id="agSave">${order ? "Add the order" : "Add to library"}</button></div></div>`, "ed-wide ag-dialog");
+      <button type="button" class="btn" id="agSave">${saveLabel()}</button></div></div>`, "ed-wide ag-dialog");
 
   const $m = (sel) => m.body.querySelector(sel);
   const q = $m("#agQ"), results = $m("#agResults"), formHost = $m("#agForm");
   const err = $m("#agErr"), dup = $m("#agDup");
-  const st = { mode: "link", hits: [], hit: null, groups: null, term: "" };
   let seq = 0;
 
   const fail = (msg) => { err.hidden = false; err.textContent = msg; };
@@ -253,7 +261,7 @@ function openAddGame(prefill, opts) {
   const checkDup = () => {
     const t = fold(val("title")), plat = val("platform");
     if (!t) { dup.textContent = ""; return; }
-    if (order) {
+    if (st.order) {
       const onOrder = (((DATA.sheets.onOrder || {}).rows) || []).filter((r) => fold(r.title) === t);
       const owned = (((DATA.sheets.games || {}).rows) || []).filter((r) => fold(r.title) === t && r.owned);
       dup.className = `muted ed-foot ${onOrder.length || owned.length ? "ag-warn" : "ag-ok"}`;
@@ -272,43 +280,77 @@ function openAddGame(prefill, opts) {
   };
 
   const paintFields = (values, base, label) => {
-    formHost.innerHTML = addGameFieldsHtml(values, base, label, order ? ["title"] : null);
-    formHost.querySelectorAll("[data-ag-field]").forEach((inp) => {
-      inp.oninput = () => {
-        const slot = formHost.querySelector(`[data-ag-prov="${inp.name}"]`);
-        if (slot) slot.innerHTML = agProvHtml(inp.name, inp.value, base, label);
-        wireUndo();
-        if (inp.name === "title") checkDup();
-      };
-    });
+    st.base = base; st.label = label;
+    formHost.innerHTML = addGameFieldsHtml(values, base, label, st.order ? ["title"] : null);
+    // A field's tag follows its value: the source's name while it matches, "Yours" once changed.
+    const changed = (name) => {
+      const slot = formHost.querySelector(`[data-ag-prov="${name}"]`);
+      if (slot) slot.innerHTML = agProvHtml(name, val(name), base, label);
+      wireUndo();
+      if (name === "title") checkDup();
+    };
+    formHost.querySelectorAll("[data-ag-field]").forEach((inp) => { inp.oninput = () => changed(inp.name); });
+    wirePickOrType(formHost, changed);
     const wireUndo = () => formHost.querySelectorAll("[data-ag-undo]").forEach((b) => {
       b.onclick = () => {
         const inp = formHost.querySelector(`[name="${b.dataset.agUndo}"]`);
         if (!inp) return;
         inp.value = base[b.dataset.agUndo] ?? "";
-        inp.oninput();
+        changed(b.dataset.agUndo);
       };
     });
     wireUndo();
     checkDup();
   };
+  // The game fields as they stand, so switching Library / On order or modes keeps them.
+  const fieldValues = () => Object.fromEntries(AG_GAME_FIELDS.map(([n]) => [n, val(n)]).filter(([, v]) => v));
 
   const choose = (hit) => {
-    st.hit = hit;
+    st.hit = hit; st.keep = {};
     paintResults();
     const gh = $m("#agGameH");
     gh.hidden = false; gh.textContent = "The game";
     paintFields(hit.fields || {}, hit.fields || {}, hit.sourceLabel || "IGDB");
-    // The platforms this game shipped on, in the sheet's own words, go first.
-    const offered = (hit.platforms || []).map((p) => p.sheet).filter(Boolean);
-    // Keep a platform already picked or typed; otherwise preselect the only one it shipped on.
-    const was = val("platform");
-    const preset = was || (offered.length === 1 ? offered[0] : hit.source === "steam" ? "PC" : "");
+    paintPlatform();
+  };
+
+  // The platform dropdown, with the picked game's own platforms (in the sheet's words) first.
+  // Keeps a platform already picked or typed; otherwise preselects the only one it shipped on.
+  const paintPlatform = (keep) => {
+    const hit = st.mode === "link" ? st.hit : null;
+    const offered = hit ? (hit.platforms || []).map((p) => p.sheet).filter(Boolean) : [];
+    const was = keep ?? val("platform");
+    const preset = was || (offered.length === 1 ? offered[0] : hit && hit.source === "steam" ? "PC" : "");
     const host = $m("#agPlatPick");
     host.innerHTML = pickOrTypeHtml("platform", platOptions(offered), { value: preset });
     if (preset) $m('[name="platform"]').value = preset;
     wirePickOrType(host, checkDup);
     checkDup();
+  };
+
+  // Library or On order: the right column and the button change; the game, the platform
+  // and anything typed in the game fields stay.
+  const setKind = (kind) => {
+    const order = kind === "onOrder";
+    if (order === st.order) return;
+    const plat = val("platform"), shown = !!formHost.innerHTML;
+    st.keep = { ...st.keep, ...fieldValues() };   // an order shows only the title; the rest wait
+    // Whatever was set in the right column comes back when you switch back (format is in both).
+    $m("#agCopy").querySelectorAll("[name]").forEach((i) => {
+      if (i.name !== "platform") st.copy[i.name] = i.type === "checkbox" ? i.checked : i.value;
+    });
+    st.order = order;
+    m.body.querySelectorAll("[data-ag-kind]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agKind === kind)));
+    $m("#agCopy").innerHTML = copyColHtml();
+    $m("#agCopy").querySelectorAll("[name]").forEach((i) => {
+      if (st.copy[i.name] === undefined || st.copy[i.name] === "") return;   // an empty one keeps the default
+      if (i.type === "checkbox") i.checked = st.copy[i.name];
+      else if (i.tagName !== "SELECT" || [...i.options].some((o) => o.value === st.copy[i.name])) i.value = st.copy[i.name];
+    });
+    wirePickOrType($m("#agCopy"), (name) => { if (name === "platform") checkDup(); });
+    paintPlatform(plat);   // a typed one too: an off-list value is added to the list
+    if (shown) paintFields({ ...st.base, ...st.keep }, st.base, st.label);
+    $m("#agSave").textContent = saveLabel();
   };
 
   // A hit from anywhere but IGDB is a name and a link until picked; its full record
@@ -394,9 +436,7 @@ function openAddGame(prefill, opts) {
     const gh = $m("#agGameH");
     if (mode === "custom") {
       gh.hidden = false; gh.textContent = "The game";
-      const keep = {};
-      formHost.querySelectorAll("[data-ag-field]").forEach((i) => { if (i.value) keep[i.name] = i.value; });
-      paintFields({ ...keep, ...(seed || {}) }, {}, "");
+      paintFields({ ...fieldValues(), ...(seed || {}) }, {}, "");
     } else if (st.hit) {
       choose(st.hit);
     } else {
@@ -406,6 +446,7 @@ function openAddGame(prefill, opts) {
   };
 
   m.body.querySelectorAll("[data-ag-mode]").forEach((b) => { b.onclick = () => setMode(b.dataset.agMode); });
+  m.body.querySelectorAll("[data-ag-kind]").forEach((b) => { b.onclick = () => setKind(b.dataset.agKind); });
   wirePickOrType(m.body, (name) => { if (name === "platform") checkDup(); });
   $m("#agCancel").onclick = m.close;
   $m("#agGo").onclick = search;
@@ -421,6 +462,7 @@ function openAddGame(prefill, opts) {
     const checked = (n) => !!($m(`[name="${n}"]`) || {}).checked;
     const pct = num("rating");
     if (pct !== null && !(pct >= 0 && pct <= 100)) return fail("A rating is 0 to 100.");
+    const order = st.order, sheet = sheetName();
     const fields = order ? {
       title: text("title"), vendor: text("vendor"), format: text("format"), price: num("price"),
       orderedDate: text("orderedDate"), status: text("status"), estimatedRelease: text("estimatedRelease"),
