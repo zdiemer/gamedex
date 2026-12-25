@@ -14,9 +14,11 @@ import tempfile
 import threading
 import unittest
 
+import dbfile
 from dbfile import BUSY_TIMEOUT_MS, open_db
 
-SRC = pathlib.Path(__file__).resolve().parents[2] / "src"
+# The server's source, wherever it is mounted (the repo locally, /app/src in CI).
+SRC = pathlib.Path(dbfile.__file__).resolve().parent
 
 
 class OpenDb(unittest.TestCase):
