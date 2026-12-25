@@ -14,7 +14,7 @@
    Media is the opposite: URL-keyed and immutable, so its caches are NOT
    versioned and survive deploys. Without a deploy to reset them they would grow
    forever, so each is capped by entry count and trimmed oldest-first. */
-const VERSION = "v1.92.38";
+const VERSION = "v1.92.39";
 const SHELL = `gamedex-shell-${VERSION}`;
 const DATA = `gamedex-data-${VERSION}`;
 // Covers and screenshots run tens of KB each; manuals are whole PDFs, often MBs.
@@ -80,7 +80,8 @@ const SHELL_URLS = [
   "./components/collections/collections.js", "./collections.js", "./components/collections/challenges.js",
   "./challenges.js", "./components/collections/subplatform.js", "./subplatform.js",
   "./components/discovery/plan.js", "./plan.js",
-  "./components/admin/edits.js", "./components/admin/drawer-edit.js", "./edits.js",
+  "./components/admin/edits.js", "./components/admin/drawer-edit.js",
+  "./components/admin/art-slots.js", "./edits.js",
   "./fonts/archivo-800.woff2", "./fonts/plex-sans.woff2", "./fonts/creepster.woff2",
   // One display face per seasonal event. They are only ever requested when a banner uses
   // them, but the shell has to hold them or an event opened offline loses its wordmark —

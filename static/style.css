@@ -7272,6 +7272,56 @@ button.ag-prov { cursor: pointer; }
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* The art slots (components/admin/art-slots.js): front, spine, back and the full scan, each
+   a tile you open to pick its source. Spines are thin, so their pictures sit in a narrow box
+   rather than being stretched to a card's width. */
+.as-slots { display: grid; grid-template-columns: 1.6fr 0.7fr 1fr 1fr; gap: 10px; align-items: end; }
+.as-slots.solo { grid-template-columns: minmax(0, 200px); }
+.as-tile, .as-opt { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.as-tile:hover, .as-opt:hover { border-color: var(--accent-line); background: var(--surface-2); }
+.as-tile.on, .as-opt.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.as-tile:focus-visible, .as-opt:focus-visible, .as-up:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.as-tile b, .as-opt b { font: 600 12.5px var(--font); }
+.as-tile small, .as-opt small { font-size: 11px; color: var(--muted); line-height: 1.35; overflow-wrap: break-word; }
+.as-thumb { position: relative; display: flex; align-items: center; justify-content: center; height: 150px;
+  border-radius: 4px; background: var(--bg-2); overflow: hidden; }
+.as-front .as-thumb { height: 220px; }
+.as-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.as-thumb img.as-blur { filter: blur(6px) brightness(.45); transform: scale(1.08); }
+.as-thumb[data-missing]::after { content: "Not fetched yet"; font-size: 11px; color: var(--dim); }
+.as-none { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 11px; }
+.as-std { display: flex; align-items: center; justify-content: center; width: 30px; height: 100%;
+  border-radius: 2px; overflow: hidden; }
+.as-std span { writing-mode: vertical-rl; max-height: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis;
+  font: 700 10px var(--font); color: #fff; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.as-tile .as-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.as-tile { position: relative; }
+.as-pick { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r);
+  background: var(--surface); }
+.as-pick-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.as-pick-h b { font: 700 13px var(--font); }
+.as-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.as-opts-spine { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.as-opts .as-thumb { height: 140px; }
+.as-opt:disabled { opacity: .55; cursor: progress; }
+.as-up { position: relative; }
+.as-up.busy { opacity: .55; pointer-events: none; }
+.as-pick-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.as-msg { font-size: 12px; }
+@media (max-width: 860px) {
+  /* Phones: the slots scroll sideways rather than squeezing four pictures into one row. */
+  .as-slots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+  .as-slots .as-tile { flex: 0 0 116px; scroll-snap-align: start; }
+  .as-slots .as-front { flex-basis: 150px; }
+  .as-slots .as-spine { flex-basis: 100px; }
+  .as-front .as-thumb { height: 190px; }
+  .as-thumb { height: 150px; }
+  .as-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .as-opts-spine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .nav-badge { margin-left: auto; font: 700 10.5px var(--font); color: var(--dim);
   background: var(--surface-2); border-radius: 20px; padding: 2px 7px; font-style: normal; }
 .nav-badge.warn { color: var(--on-accent, #fff); background: var(--bad); }

@@ -2002,6 +2002,105 @@ def api_uploads():
     return SHELF.uploaded_covers()
 
 
+# ---------- art slots: one face of one box at a time (the drawer's edit mode) ----------
+
+def _art_cover(key: str) -> dict | None:
+    """The game's own front, as the art slots offer it: IGDB's cover, else the fallback
+    source's. Built here from enrichment, never taken from the browser, so a pick can only
+    ever fetch a URL this server already chose to show."""
+    mk = key.rsplit("#", 1)[0]
+    e = (enricher.get_light([mk])[0].get(mk) if enricher else None) or {}
+    if e.get("cover"):
+        url = f"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{e['cover']}.jpg"
+        label = "IGDB"
+    else:
+        url, label = shelf_mod._front(e)
+    if not url:
+        return None
+    return {"url": url, "label": label, "img": "api/img?u=" + quote(url, safe="")}
+
+
+def _art_payload(key: str) -> dict:
+    plat = _platform_for(key)
+    if plat is None:
+        raise HTTPException(status_code=404, detail="unknown game")
+    cover = _art_cover(key)
+    art = SHELF.art(key, plat, cover and {"url": cover["img"], "label": cover["label"]})
+    return art
+
+
+@app.get("/api/shelf/art")
+def api_shelf_art(key: str, user: dict = Depends(require_admin)):
+    """The art slots for one box: what each face shows now, where it came from, and the
+    sources it could show instead."""
+    return _art_payload(key)
+
+
+@app.get("/api/shelf/art/option")
+def api_shelf_art_option(key: str, face: str, src: str, user: dict = Depends(require_admin)):
+    """One candidate's picture for the picker (a ScreenScraper face, a Cover Project panel,
+    the blurred stand-in, or another printing). 404 while it is still being fetched."""
+    img = SHELF.option_image(key, face, src)
+    if img is None:
+        raise HTTPException(status_code=404, detail="not available yet")
+    return Response(content=img, media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/api/shelf/art/printings")
+def api_shelf_art_printings(key: str, face: str, user: dict = Depends(require_admin)):
+    """Every printing ScreenScraper has of this face, best region first. One API call per
+    box, then kept; a spent daily quota is a 503 that says so."""
+    from screenscraper import QuotaExceeded
+    try:
+        found = SHELF.printings(key, face)
+    except QuotaExceeded:
+        raise HTTPException(status_code=503, detail="ScreenScraper's daily quota is spent; try tomorrow")
+    if found is None:
+        raise HTTPException(status_code=404, detail="ScreenScraper hasn't matched this box")
+    k = quote(key, safe="")
+    return {"printings": [{**p, "from": f"printing:{p['id']}",
+                           "img": f"api/shelf/art/option?key={k}&face={face}&src=printing:{p['id']}"}
+                          for p in found]}
+
+
+@app.post("/api/shelf/art")
+async def api_shelf_art_pick(request: Request, key: str, face: str, src: str,
+                             user: dict = Depends(require_admin)):
+    """Make one face come from `src`. An upload sends the image as the raw body; the game's
+    own cover is fetched here."""
+    plat = _platform_for(key)
+    if plat is None:
+        raise HTTPException(status_code=404, detail="unknown game")
+    data, label = None, ""
+    if src == "upload":
+        data = await request.body()
+        if not data:
+            raise HTTPException(status_code=400, detail="empty body")
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(status_code=413, detail="image too large (max 12 MB)")
+    elif src == "cover":
+        cover = _art_cover(key)
+        got = IMG_CACHE.get(cover["url"]) if cover else None
+        if not got:
+            raise HTTPException(status_code=502, detail="couldn't fetch the game's cover")
+        data, label = got[0], cover["label"]
+    try:
+        await run_in_threadpool(SHELF.set_pick, key, face, src, data, label, plat)
+    except LookupError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return _art_payload(key)
+
+
+@app.delete("/api/shelf/art")
+def api_shelf_art_clear(key: str, face: str, user: dict = Depends(require_admin)):
+    """Put one face back on automatic."""
+    SHELF.clear_pick(key, face)
+    return _art_payload(key)
+
+
 @app.delete("/api/shelf/cover")
 def api_shelf_upload_delete(key: str, user: dict = Depends(require_admin)):
     """Drop a manual upload, reverting to the auto-resolved cover."""

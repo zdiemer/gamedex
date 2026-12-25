@@ -24,6 +24,12 @@ jobs:
           -e PYTHONPATH=/app/src
           -v "$PWD/tools/tests:/tests:ro"
           gamedex-ci /tests/startup_responses.py
+      - name: Shelf art-slot regression tests
+        run: >-
+          docker run --rm --entrypoint python
+          -e PYTHONPATH=/app/src
+          -v "$PWD/tools/tests:/tests:ro"
+          gamedex-ci /tests/shelf_picks.py
       - name: Library database regression tests
         run: >-
           docker run --rm --entrypoint python

@@ -51,7 +51,9 @@ const spineTplUrl = (p, v) => shCssUrl(`api/shelf/spine?p=${encodeURIComponent(p
  * third arm of the same `||` in five places. The server resolves each FACE separately
  * behind that endpoint (see shelf.py face()), which is why the browser doesn't have to
  * know that a ScreenScraper box may be wearing a Cover Project spine. */
-const shHasFaces = (g) => g.src === "wrap" || g.src === "upload" || g.src === "ss";
+const shHasFaces = (g) => g.src === "wrap" || g.src === "upload" || g.src === "ss" ||
+  // A face picked by hand in the drawer's art slots makes any box answer, whatever its tier.
+  !!(g.picks && Object.keys(g.picks).length);
 /* …and is its SPINE one of those faces, or a strip of colour the server made up from the
    front (a front-only upload, a ScreenScraper box with only its front scanned)? A made-up
    spine is a slab with no title, so those wear the system's standard spine instead. A

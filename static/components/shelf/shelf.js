@@ -449,13 +449,17 @@ function shBuild(i) {
           ? `<span class="sh-badge fake">Front only · ${escapeHtml(g.coverFrom || "IGDB")}</span>`
           : `<span class="sh-badge none">No art anywhere</span>`;
 
+  // Faces picked by hand in the drawer's art slots, on top of whichever tier the box is.
+  const picked = Object.keys(g.picks || {});
+  const pickedBadge = picked.length && g.src !== "upload"
+    ? ` <span class="sh-badge mine">Your pick · ${escapeHtml(picked.join(", "))}</span>` : "";
   document.getElementById("shInfo").innerHTML = `
     <button class="sh-handle" id="shGrip" aria-expanded="false" aria-controls="shInfo"
       aria-label="Expand game details"><span></span></button>
     <h3>${escapeHtml(g.t)}</h3>
     <div class="sh-plat">${escapeHtml(g.p)}${g.done ? ' · <span class="sh-done">Beaten</span>' : ""}</div>
     ${shHandHtml()}
-    ${src}
+    ${src}${pickedBadge}
     <dl>
       <dt>Case</dt><dd id="shDims">${g.fitW ?? g.case.w} × ${g.case.h} × ${g.case.d} mm</dd>
       ${g.year ? `<dt>Released</dt><dd>${g.year}</dd>` : ""}

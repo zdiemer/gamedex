@@ -101,6 +101,160 @@ const COMPONENT_SOURCES = [
     "tab": "games"
   },
   {
+    "id": "components-admin-art-slots-js-AS_FACES-bfd84f6aa4",
+    "legacyId": "art-slots-AS_FACES",
+    "name": "AS_FACES",
+    "symbol": "AS_FACES",
+    "file": "components/admin/art-slots.js",
+    "line": 6,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-art-slots-js-asStdSpineHtml-756c41f537",
+    "legacyId": "art-slots-asStdSpineHtml",
+    "name": "asStdSpineHtml",
+    "symbol": "asStdSpineHtml",
+    "file": "components/admin/art-slots.js",
+    "line": 11,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-art-slots-js-asThumbHtml-6154a53e1f",
+    "legacyId": "art-slots-asThumbHtml",
+    "name": "asThumbHtml",
+    "symbol": "asThumbHtml",
+    "file": "components/admin/art-slots.js",
+    "line": 16,
+    "category": "Admin & editing",
+    "tab": "health"
+  },
+  {
+    "id": "components-admin-art-slots-js-artSlotsHtml-89d157821c",
+    "legacyId": "art-slots-artSlotsHtml",
+    "name": "artSlotsHtml",
+    "symbol": "artSlotsHtml",
+    "file": "components/admin/art-slots.js",
+    "line": 48,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render a box's art slots: Front, Spine, Back and Full scan tiles, and the\n  picker for the open slot.",
+      "params": [
+        "{Object|null} art - GET /api/shelf/art: {faces: {front|spine|back: {now, img, blur,\n  options, printings}}, scan: {from, label}}; null paints ui.msg (loading or an error).",
+        "{Object} [ui={}] - View state.",
+        "{string} [ui.open=\"\"] - The slot whose picker is open (\"front\", \"spine\", \"back\").",
+        "{boolean} [ui.physical=true] - false shows the front alone (a digital game's cover).",
+        "{string} [ui.title=\"\"] - The game's title, for the standard spine.",
+        "{string} [ui.platform=\"\"] - The sheet's platform name, for the standard spine.",
+        "{Object[]} [ui.printings] - Other ScreenScraper printings of the open face, once loaded.",
+        "{boolean} [ui.busy=false] - A pick is saving: options are disabled.",
+        "{string} [ui.msg=\"\"] - A status line under the picker."
+      ],
+      "returns": "{string} The section's inner HTML.",
+      "requires": [
+        "esc, spineStyle (optional), the .as-* styles in style.css."
+      ],
+      "events": [
+        "Buttons carry data-as-face (open a slot), data-as-src (pick a source),\n  data-as-auto (back to automatic), data-as-upload (file input), data-as-printings,\n  data-as-scan and data-as-close; static/edits.js wireArtSlots handles them."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Labels, hints, titles and image URLs are escaped.",
+      "examples": [
+        "host.innerHTML = artSlotsHtml(art, { open: \"spine\", title: \"Chrono Trigger\", platform: \"SNES\" });"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-art-slots-js-artPickerHtml-f16f3e0ca9",
+    "legacyId": "art-slots-artPickerHtml",
+    "name": "artPickerHtml",
+    "symbol": "artPickerHtml",
+    "file": "components/admin/art-slots.js",
+    "line": 86,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Render the picker for one art slot: its candidate sources as picture cards,\n  an upload card, other ScreenScraper printings and a way back to automatic.",
+      "params": [
+        "{string} face - \"front\", \"spine\" or \"back\".",
+        "{Object} slot - That face's entry from GET /api/shelf/art.",
+        "{Object} [ui={}] - As artSlotsHtml: title, platform, printings, busy, msg."
+      ],
+      "returns": "{string} Picker HTML (#asPick).",
+      "requires": [
+        "esc, icon, the .as-* styles."
+      ],
+      "events": [
+        "As artSlotsHtml."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Labels, hints and image URLs are escaped.",
+      "examples": [
+        "artPickerHtml(\"front\", art.faces.front, { printings: [] });"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-art-slots-js-paintArtSlots-4b6e2ad996",
+    "legacyId": "art-slots-paintArtSlots",
+    "name": "paintArtSlots",
+    "symbol": "paintArtSlots",
+    "file": "components/admin/art-slots.js",
+    "line": 132,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "Paint the art slots into their section.",
+      "params": [
+        "{Element} host - The #deArt section's slot host.",
+        "{Object} art - GET /api/shelf/art.",
+        "{Object} [ui={}] - As artSlotsHtml."
+      ],
+      "returns": "{void}",
+      "requires": [
+        "artSlotsHtml."
+      ],
+      "events": [
+        "None; wireArtSlots delegates clicks on the host."
+      ],
+      "cleanup": "Replaces the host's markup.",
+      "escaping": "As artSlotsHtml.",
+      "examples": [
+        "paintArtSlots(body.querySelector(\"#deArtHost\"), art, state);"
+      ]
+    }
+  },
+  {
+    "id": "components-admin-art-slots-js-artSectionHtml-b5bfeae9c9",
+    "legacyId": "art-slots-artSectionHtml",
+    "name": "artSectionHtml",
+    "symbol": "artSectionHtml",
+    "file": "components/admin/art-slots.js",
+    "line": 147,
+    "category": "Admin & editing",
+    "tab": "health",
+    "contract": {
+      "summary": "The art section's frame in the edit form, before its data arrives.",
+      "params": [
+        "{Object} row - The copy being edited (its format decides box or cover)."
+      ],
+      "returns": "{string} Section HTML with an empty #deArtHost.",
+      "requires": [
+        "esc."
+      ],
+      "events": [
+        "None."
+      ],
+      "cleanup": "No listeners or resources are allocated by the builder.",
+      "escaping": "Static text only.",
+      "examples": [
+        "html += artSectionHtml(row);"
+      ]
+    }
+  },
+  {
     "id": "components-admin-component-library-js-renderComponentLibrary-4c35c115ea",
     "legacyId": "component-library-renderComponentLibrary",
     "name": "renderComponentLibrary",
@@ -424,7 +578,7 @@ const COMPONENT_SOURCES = [
     "name": "logButtonHtml",
     "symbol": "logButtonHtml",
     "file": "components/admin/drawer-edit.js",
-    "line": 375,
+    "line": 376,
     "category": "Admin & editing",
     "tab": "health"
   },
@@ -434,7 +588,7 @@ const COMPONENT_SOURCES = [
     "name": "mountDrawerEdit",
     "symbol": "mountDrawerEdit",
     "file": "components/admin/drawer-edit.js",
-    "line": 394,
+    "line": 395,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -465,7 +619,7 @@ const COMPONENT_SOURCES = [
     "name": "paintPlaythroughs",
     "symbol": "paintPlaythroughs",
     "file": "components/admin/drawer-edit.js",
-    "line": 411,
+    "line": 412,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -494,7 +648,7 @@ const COMPONENT_SOURCES = [
     "name": "paintLogHost",
     "symbol": "paintLogHost",
     "file": "components/admin/drawer-edit.js",
-    "line": 430,
+    "line": 431,
     "category": "Admin & editing",
     "tab": "health",
     "contract": {
@@ -5147,7 +5301,7 @@ const COMPONENT_SOURCES = [
     "name": "openCoverEditor",
     "symbol": "openCoverEditor",
     "file": "components/shelf/shelf.js",
-    "line": 538,
+    "line": 542,
     "category": "Shelf & physical media",
     "tab": "shelf"
   },
