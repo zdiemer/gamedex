@@ -655,6 +655,18 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
     assert.ok(edBody.innerHTML.includes('The order') && edBody.innerHTML.includes('name="vendor"'), 'the order column replaces Your copy');
     assert.ok(!edBody.innerHTML.includes('name="condition"'), 'no copy-only fields');
+    for (const n of ['platform', 'vendor', 'status']) {
+      assert.ok(edBody.innerHTML.includes(`<select name="${n}" data-pot="${n}">`), `${n} is a dropdown`);
+      assert.ok(edBody.innerHTML.includes(`data-pot-text="${n}" hidden`), `${n} can switch to typing a new value`);
+    }
+    assert.ok(/<option value="Amazon">Amazon<\/option>/.test(edBody.innerHTML), "the sheet's vendors are the options");
+    assert.ok(/<option value="Pending" selected>/.test(edBody.innerHTML), 'status starts at the usual one');
+    const pot = vm.runInContext('pickOrTypeHtml', ctx);
+    const grouped = pot('platform', [{ label: 'This game', values: ['PC', 'PC'] }, { label: 'Yours', values: ['SNES', '', 'PC'] }], { value: 'Vectrex' });
+    assert.equal((grouped.match(/>PC</g) || []).length, 1, 'repeats are dropped');
+    assert.ok(grouped.indexOf('Vectrex') < grouped.indexOf('This game'), 'a value not in the list is kept, first');
+    assert.ok(grouped.includes('Other…') && grouped.includes('<optgroup label="Yours">'), 'groups and the escape hatch');
+    assert.ok(pot('v', ['<b>']).includes('&lt;b&gt;'), 'values are escaped');
     assert.ok(edBody.innerHTML.includes('Add the order'), 'the button says what it does');
     const titleOnly = vm.runInContext('addGameFieldsHtml', ctx)({ title: 'X' }, {}, '', ['title']);
     assert.ok(titleOnly.includes('name="title"') && !titleOnly.includes('name="genre"'), 'an order asks only for the title');

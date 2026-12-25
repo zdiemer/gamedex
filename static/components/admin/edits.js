@@ -166,25 +166,33 @@ function openAddGame(prefill, opts) {
       ${values.map((v) => `<option${v === value ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
   const textRow = (label, name, value, extra) =>
     `<label class="ed-f"><span>${esc(label)}</span><input name="${name}" value="${esc(value ?? "")}" ${extra || ""}></label>`;
+  // Platforms as a dropdown: the picked game's own first, then the ones this sheet
+  // uses most, then every other platform in the library alphabetically.
+  const platOptions = (offered) => {
+    const mine = sheetValues("platform", 12, sheet);
+    const rest = sheetValues("platform", 400).filter((p) => !mine.includes(p)).sort((a, b) => a.localeCompare(b));
+    return offered && offered.length
+      ? [{ label: "This game", values: offered }, { label: "Yours", values: [...mine, ...rest].filter((p) => !offered.includes(p)) }]
+      : [...mine, ...rest];
+  };
+  const platRow = () => `<label class="ed-f"><span>Platform *</span>
+            <span id="agPlatPick" class="ag-pot">${pickOrTypeHtml("platform", platOptions())}</span></label>`;
+  const potRow = (label, name, values, value) =>
+    `<label class="ed-f"><span>${esc(label)}</span>${pickOrTypeHtml(name, values, { value })}</label>`;
   const copyCol = order ? `
         <h4 class="ed-h">The order</h4>
         <div class="ed-grid">
-          <label class="ed-f"><span>Platform *</span>
-            <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1, "onOrder")[0] || "PC")}" autocomplete="off"></label>
-          <span id="agPlatList">${dlist("agPlat", sheetValues("platform", 200))}</span>
-          ${textRow("Vendor", "vendor", "", 'list="agVendor" autocomplete="off"')}${dlist("agVendor", sheetValues("vendor", 60, "onOrder"))}
+          ${platRow()}
+          ${potRow("Vendor", "vendor", sheetValues("vendor", 60, "onOrder"))}
           ${selRow("Format", "format", ["Physical", "Digital"], "Physical")}
           ${textRow("Price", "price", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
           ${textRow("Ordered on", "orderedDate", todayISO(), 'type="date"')}
-          ${textRow("Status", "status", sheetValues("status", 1, "onOrder")[0] || "Pending", 'list="agOStatus" autocomplete="off"')}
-          ${dlist("agOStatus", sheetValues("status", 20, "onOrder"))}
+          ${potRow("Status", "status", sheetValues("status", 20, "onOrder"), sheetValues("status", 1, "onOrder")[0] || "Pending")}
           ${textRow("Estimated release", "estimatedRelease", "", 'type="date"')}
         </div>` : `
         <h4 class="ed-h">Your copy</h4>
         <div class="ed-grid">
-          <label class="ed-f"><span>Platform *</span>
-            <input name="platform" list="agPlat" placeholder="e.g. ${esc(sheetValues("platform", 1)[0] || "PC")}" autocomplete="off"></label>
-          <span id="agPlatList">${dlist("agPlat", sheetValues("platform", 200))}</span>
+          ${platRow()}
           ${textRow("Format", "format", "", 'list="agFormat" autocomplete="off"')}${dlist("agFormat", sheetValues("format"))}
           ${textRow("Condition", "condition", "", 'list="agCond" autocomplete="off"')}${dlist("agCond", sheetValues("condition"))}
           ${textRow("Paid", "purchasePrice", "", 'type="number" min="0" step="0.01" inputmode="decimal"')}
@@ -293,11 +301,13 @@ function openAddGame(prefill, opts) {
     paintFields(hit.fields || {}, hit.fields || {}, hit.sourceLabel || "IGDB");
     // The platforms this game shipped on, in the sheet's own words, go first.
     const offered = (hit.platforms || []).map((p) => p.sheet).filter(Boolean);
-    $m("#agPlatList").innerHTML = dlist("agPlat", [...new Set([...offered, ...sheetValues("platform", 200)])]);
-    const plat = $m('[name="platform"]');
-    if (!plat.value && offered.length === 1) plat.value = offered[0];
-    if (!plat.value && hit.source === "steam") plat.value = "PC";
-    if (offered.length > 1) plat.placeholder = offered.slice(0, 3).join(", ");
+    // Keep a platform already picked or typed; otherwise preselect the only one it shipped on.
+    const was = val("platform");
+    const preset = was || (offered.length === 1 ? offered[0] : hit.source === "steam" ? "PC" : "");
+    const host = $m("#agPlatPick");
+    host.innerHTML = pickOrTypeHtml("platform", platOptions(offered), { value: preset });
+    if (preset) $m('[name="platform"]').value = preset;
+    wirePickOrType(host, checkDup);
     checkDup();
   };
 
@@ -396,7 +406,7 @@ function openAddGame(prefill, opts) {
   };
 
   m.body.querySelectorAll("[data-ag-mode]").forEach((b) => { b.onclick = () => setMode(b.dataset.agMode); });
-  $m('[name="platform"]').oninput = checkDup;
+  wirePickOrType(m.body, (name) => { if (name === "platform") checkDup(); });
   $m("#agCancel").onclick = m.close;
   $m("#agGo").onclick = search;
   q.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } };
