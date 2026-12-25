@@ -2,7 +2,7 @@ image:
   # Built + pushed to the in-cluster registry by build.sh, so every node
   # pulls it anonymously (the cluster is multi-node, so side-loading doesn't fit).
   repository: registry.zachd.duckdns.org/zdiemer/gamedex
-  tag: "v1.92.37"
+  tag: "v1.92.38"
   pullPolicy: IfNotPresent
 
 service:
@@ -206,6 +206,7 @@ backup:
     databases:
       - accounts.sqlite       # logins and sessions
       - edits.sqlite          # writes from the web not yet in the spreadsheet
+      - library.sqlite        # the collection as tables (#49): shadow now, the truth after the flip
       - hardware.sqlite       # consoles, accessories and PC builds (typed in by hand)
       - prefs.sqlite          # synced views, Plan, pins, events, theme
       - platforms.sqlite      # linked platforms and their playtime history

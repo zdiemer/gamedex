@@ -16,6 +16,7 @@ IGDB credentials are configured.
 
 from __future__ import annotations
 
+import copy
 import gzip
 import hashlib
 import json
@@ -45,6 +46,7 @@ import assetcache as assetcache_mod
 from dailygames import popular_daily_pool
 import dexle as dexle_mod
 import edits as edits_mod
+import library as library_mod
 import hilo as hilo_mod
 import itad as itad_mod
 import manualcover as manualcover_mod
@@ -226,6 +228,17 @@ catalogue = (
 # workbook stays the source of truth; nothing here writes to Dropbox.
 EDITS_DB = os.environ.get("EDITS_DB", "/data/edits.sqlite")
 EDITS = edits_mod.Edits(EDITS_DB)
+# The library database (library.py, issue #49): the collection as tables keyed on IGDB.
+# In shadow for now — every poll imports what is being served and checks the database
+# renders it back exactly; nothing serves from it yet. LIBRARY_SHADOW=false turns it off.
+LIBRARY_DB = os.environ.get("LIBRARY_DB", "/data/library.sqlite")
+library_log = logging.getLogger("gamedex.library")
+LIBRARY = None
+if _on("LIBRARY_SHADOW", "true"):
+    try:
+        LIBRARY = library_mod.Library(LIBRARY_DB)
+    except Exception as exc:                   # shadow: never the reason the app won't start
+        library_log.warning("library database unavailable (%s): %s", LIBRARY_DB, exc)
 
 
 def _on_data_update(parsed):
@@ -238,6 +251,8 @@ def _on_data_update(parsed):
     per-source gates read. Running it afterwards would leave an added game
     invisible to the enricher until the sheet itself caught up.
     """
+    # The workbook as it is, before the overlay: the library's merge base.
+    sheet_only = copy.deepcopy(parsed) if LIBRARY else None
     try:
         stats = EDITS.apply(parsed)
         if any(stats.values()):
@@ -251,6 +266,16 @@ def _on_data_update(parsed):
         # A game added from the web gets the same fan-out a sheet row gets. Behind
         # the on-screen work (front=False) — it's a backfill, not a page load.
         enricher.request(EDITS.added_keys(), front=False)
+    if LIBRARY:
+        try:
+            report = LIBRARY.sync(parsed, sheet_only, enricher.identity_map() if enricher else {})
+            s = report["sync"]
+            library_log.info(
+                "library: %d inserted, %d updated, %d deleted; parity %s (%d rows, %d mismatches)",
+                s["inserted"], s["updated"], s["deleted"], "ok" if report["ok"] else "FAILED",
+                report["checked"], report["mismatchCount"])
+        except Exception as exc:               # shadow: a failed import must not cost us the sheet
+            library_log.warning("library sync failed: %s", exc)
 
 
 store = DataStore(
@@ -641,6 +666,16 @@ def api_resolve_link(body: ResolveLink, user: dict = Depends(require_admin)):
     search result, so the form fills in the same fields from it."""
     source, record = _resolve_link(body.url)
     return {"result": edits_mod.candidate_from_record(source, record)}
+
+
+@app.get("/api/library")
+def api_library(user: dict = Depends(require_admin)):
+    """The library database's state (library.py): row counts, how much of the
+    collection hangs off an IGDB id, and whether the last import rendered back
+    exactly what is being served. In shadow, this is the evidence for the flip."""
+    if not LIBRARY:
+        return {"enabled": False}
+    return {"enabled": True, "mode": "shadow", **LIBRARY.status()}
 
 
 @app.get("/api/igdb/search")

@@ -49,6 +49,19 @@ class EnricherStore:
         self._db.execute("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)")
         self._db.commit()
 
+    def identity_map(self) -> dict:
+        """{match_key: {igdbId, status, source, name, manual}} for every key the matcher
+        has decided — the joins the library database (library.py) promotes into game
+        ids. One pass over the table, reading two fields out of each record rather
+        than parsing the whole blob."""
+        with self._db_lock:
+            rows = self._db.execute(
+                "SELECT match_key, igdb_id, status, manual, json_extract(data, '$.source'),"
+                " json_extract(data, '$.name') FROM enrichment").fetchall()
+        return {k: {"igdbId": gid, "status": status, "manual": bool(manual),
+                    "source": source, "name": name}
+                for k, gid, status, manual, source, name in rows}
+
     def _kv_get(self, k):
         with self._db_lock:
             row = self._db.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
