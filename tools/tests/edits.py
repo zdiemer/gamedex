@@ -240,7 +240,7 @@ refuses("an unknown label", lambda: E.stage_field("games", KEY, "priority", "Som
 refuses("a non-date", lambda: E.stage_field("games", KEY, "dateCompleted", "yesterday", None))
 refuses("the title (identity)", lambda: E.stage_field("games", KEY, "title", "X", None))
 refuses("the platform (identity)", lambda: E.stage_field("games", KEY, "platform", "X", None))
-refuses("a column off the allowlist", lambda: E.stage_field("games", KEY, "genre", "RPG", None))
+refuses("a column off the allowlist", lambda: E.stage_field("games", KEY, "metacriticRating", 90, None))
 refuses("a row with no platform",
         lambda: E.add_row("games", {"title": "Nights into Dreams"}))
 check("a real label is accepted",
@@ -397,6 +397,22 @@ check("a resolved page fills the form's fields", cand["fields"],
        "publisher": "Sega", "developer": "Sega"})
 check("a non-IGDB page has no IGDB id", cand["igdbId"], None)
 check("and says where it came from", cand["sourceLabel"], "Keitai Wiki")
+
+# ---- your word over IGDB's ---------------------------------------------------
+print("game fields")
+E = new_store()
+data = sheet([row(genre="Role-playing (RPG)", developer="Square")])
+check("genre is editable", E.stage_field("games", KEY, "genre", "JRPG", "Role-playing (RPG)"), "JRPG")
+E.stage_field("games", KEY, "developer", "Square (Product Development Division 1)", "Square")
+E.apply(data)
+check("your genre overlays the sheet's", data["games"]["rows"][0].get("genre"), "JRPG")
+check("both marked as yours", sorted(data["games"]["rows"][0].get("_edited")), ["developer", "genre"])
+data = sheet([row(genre="JRPG", developer="Square")])
+stats = E.apply(data)
+check("retires once the sheet has your genre", stats["retired"], 1)
+check("the developer is still staged", data["games"]["rows"][0].get("developer"),
+      "Square (Product Development Division 1)")
+check("clearing a franchise is staged as blank", E.stage_field("games", KEY, "franchise", None, "Chrono"), None)
 
 print()
 if FAILED:

@@ -89,7 +89,8 @@ const AG_OTHERS = ["HowLongToBeat", "Metacritic", "Gameye prices", "ScreenScrape
 function agProvHtml(name, value, base, label) {
   const has = (v) => v !== undefined && v !== null && String(v) !== "";
   if (!label || !has(base[name])) return has(value) && label ? `<span class="ag-prov mine">Yours</span>` : "";
-  if (String(value ?? "") === String(base[name]))
+  const loose = (v) => String(v ?? "").trim().toLowerCase();
+  if (loose(value) === loose(base[name]))
     return `<span class="ag-prov src">${icon("i-external", 10)} ${esc(label)}</span>`;
   return `<button type="button" class="ag-prov mine" data-ag-undo="${name}" title="Put back ${esc(label)}’s value">Yours · undo</button>`;
 }

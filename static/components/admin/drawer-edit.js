@@ -34,6 +34,12 @@ const DE_GROUPS = [
     ["english", "Translation", "select", () => ["None", "Partial", "Full"], "Native English"],
   ] },
 ];
+// The game's descriptive columns: the sheet holds your word for each, IGDB holds its
+// own, and the app reads both (facets union them). [column, label, IGDB list field].
+const DE_GAME = [
+  ["genre", "Genre", "genres"], ["developer", "Developer", "developers"],
+  ["publisher", "Publisher", "publishers"], ["franchise", "Franchise", "franchises"],
+];
 const DE_FLAGS = [["owned", "Owned"], ["completed", "Completed"], ["wishlisted", "Wishlisted"],
   ["vr", "VR"], ["dlc", "DLC"]];
 // The facts the sheet packs into Notes (src/notes.py), shown so you can see what a
@@ -102,6 +108,56 @@ function deFieldHtml(row, [col, label, kind, opt, blank]) {
       step="${step}" inputmode="decimal" ${attrs} value="${esc(deShown(kind, v))}"><b>${unit}</b></span>`;
   }
   return `<label class="ed-f"><span>${esc(label)}${mine}</span>${input}</label>`;
+}
+
+/**
+ * @component Render edit mode's "The game" section: genre, developer, publisher and
+ * franchise, each tagged against the linked source's value with an undo back to it.
+ * @param {Object} row - The sheet row being edited.
+ * @param {Object} [game={}] - `{ base, label, copies }`: the source's primary value per
+ *   column, its name ("IGDB"; "" when unlinked), and the other rows of the same game.
+ * @returns {string} A .de-sec section.
+ * @requires esc, dlist, sheetValues, agProvHtml and the .ag-in / .ag-prov / .de-* styles.
+ * @events Inputs carry data-de="<column>" data-kind="text" data-de-game; undo buttons carry
+ *   data-ag-undo="<column>"; the copies checkbox carries data-de-copies.
+ * @cleanup No listeners or resources are allocated by the builder.
+ * @escaping Values, labels and copy platforms are escaped.
+ * @example
+ * html += deGameHtml(row, { base: { genre: "Platform" }, label: "IGDB", copies: [] });
+ */
+function deGameHtml(row, game) {
+  const g = game || {}, base = g.base || {}, label = g.label || "", copies = g.copies || [];
+  const plats = [...new Set(copies.map((r) => r.platform).filter(Boolean))];
+  const dot = (col) => (row._edited || []).includes(col) ? ` <i class="ql-dot" title="Not in the spreadsheet yet"></i>` : "";
+  return `<section class="de-sec de-game"><h3>The game${label
+      ? ` <span class="muted">· your word sits on top of ${esc(label)}</span>` : ""}</h3>
+    <div class="ed-grid">${DE_GAME.map(([col, text]) => `<label class="ed-f"><span>${esc(text)}${dot(col)}</span>
+      <span class="ag-in"><input data-de="${col}" data-kind="text" data-de-game list="de-${col}"
+        value="${esc(row[col] ?? "")}" autocomplete="off">
+        <span class="ag-prov-slot" data-de-prov="${col}">${agProvHtml(col, row[col], base, label)}</span></span>
+      ${dlist(`de-${col}`, sheetValues(col, 200))}</label>`).join("")}</div>
+    ${copies.length ? `<label class="de-copies"><input type="checkbox" data-de-copies checked>
+      Change these on your ${esc(plats.length ? plats.join(", ") : "other")} cop${copies.length === 1 ? "y" : "ies"} too</label>` : ""}
+  </section>`;
+}
+
+/**
+ * @component Repaint one "The game" field's provenance tag after its value changes.
+ * @param {Element} sec - The .de-game section.
+ * @param {string} col - The column (genre, developer, publisher, franchise).
+ * @param {string} value - The field's current text.
+ * @param {Object} game - `{ base, label }` as given to deGameHtml.
+ * @returns {void}
+ * @requires agProvHtml.
+ * @events None; the caller wires data-ag-undo clicks by delegation.
+ * @cleanup Replaces the slot's markup.
+ * @escaping As agProvHtml.
+ * @example
+ * paintDeProv(sec, "genre", input.value, game);
+ */
+function paintDeProv(sec, col, value, game) {
+  const slot = sec.querySelector(`[data-de-prov="${col}"]`);
+  if (slot) slot.innerHTML = agProvHtml(col, value, (game || {}).base || {}, (game || {}).label || "");
 }
 
 function playthroughRowHtml(p) {
@@ -206,7 +262,7 @@ function drawerEditHtml(row, ctx) {
     .map(([k, label]) => `<span class="pill">${esc(label)}${row[k] === true ? "" : `: ${esc(row[k])}`}</span>`).join("");
   return `<div class="de" id="drawerEdit">
     ${row._rowId ? `<p class="de-note muted">${icon("i-edit", 11)} Added here — not in the spreadsheet yet.</p>` : ""}
-    ${DE_GROUPS.map((g) => `<section class="de-sec"><h3>${esc(g.title)}</h3>
+    ${DE_GROUPS.map((g) => `${g.title === "Your copy" ? deGameHtml(row, c.game) : ""}<section class="de-sec"><h3>${esc(g.title)}</h3>
       <div class="ed-grid">${g.fields.map((f) => deFieldHtml(row, f)).join("")}</div>
       ${g.title === "Your copy" ? `<div class="ed-f ed-checks de-flags"><span>${DE_FLAGS.map(([col, label]) =>
         `<label><input type="checkbox" data-de="${col}" data-kind="bool"${row[col] ? " checked" : ""}> ${esc(label)}${
