@@ -7166,6 +7166,43 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   border-radius: 6px; padding: 2px 6px; }
 .ed-code b { color: var(--warn); font-family: var(--mono, monospace); }
 
+/* Add a game (components/admin/edits.js): the game on the left, your copy on the right. */
+.ag-dialog .ce.ed-ce { max-width: 1080px; width: 100%; }
+.ag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 22px; margin-top: 6px; }
+.ag-game, .ag-copy { min-width: 0; }
+.ag-copy { padding-left: 22px; border-left: 1px solid var(--border); }
+.ag-copy .ed-h { margin-top: 0; }
+.ag-mode { margin-bottom: 12px; }
+.ag-via { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ag-via .chip { cursor: pointer; min-height: 32px; font: 600 12px var(--font); }
+.ag-via .chip[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+.ag-hint { font-size: 12px; margin: 4px 0 8px; }
+.ag-note { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 8px; padding: 10px 12px;
+  border-radius: var(--r-sm); border: 1px solid var(--accent-line); background: var(--accent-soft);
+  font-size: 12.5px; line-height: 1.5; }
+.ag-in { position: relative; display: block; }
+.ag-in input { width: 100%; box-sizing: border-box; padding-right: 96px; }
+.ag-prov-slot { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: flex; }
+.ag-prov { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; border: 0;
+  font: 600 10px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.ag-prov.src { background: var(--surface-2); color: var(--muted); }
+.ag-prov.mine { background: var(--accent-soft); color: var(--accent); }
+button.ag-prov { cursor: pointer; }
+.ag-hit-src { margin-left: auto; font: 600 10.5px var(--font); color: var(--dim); }
+.ag-others { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-2);
+  border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.ag-others .chips { margin-top: 8px; }
+.ag-flags { margin-top: 10px; }
+.ag-foot .ed-foot { max-width: 60%; }
+.ag-warn { color: var(--warn); }
+@media (max-width: 860px) {
+  .ag { grid-template-columns: minmax(0, 1fr); }
+  .ag-copy { padding-left: 0; border-left: 0; border-top: 1px solid var(--border); padding-top: 14px; }
+  .ag-foot { flex-wrap: wrap; }
+  .ag-foot .ed-foot { max-width: none; flex-basis: 100%; }
+  .ag-foot .ce-right { margin-left: auto; }
+}
+
 /* The drawer's edit mode (components/admin/drawer-edit.js): View / Edit, the form, the
    Finished Games log and a save bar that stays in reach while the drawer scrolls. */
 .de-mode { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; }

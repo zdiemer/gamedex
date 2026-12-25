@@ -601,8 +601,46 @@ def api_edit_drop(key: str, column: str, sheet: str = "games",
 class AddGame(BaseModel):
     platform: str
     igdbId: int | None = None
+    # A pasted page from a source other than IGDB (see edits.LINK_SOURCES). Resolved
+    # again here rather than trusting the record the form was shown.
+    linkUrl: str | None = None
     fields: dict = {}
     sheet: str = "games"
+
+
+class ResolveLink(BaseModel):
+    url: str
+
+
+def _resolve_link(url: str):
+    """(source, record) for a pasted game page, or an HTTPException saying why not."""
+    hit = edits_mod.link_source(url)
+    if not hit:
+        raise HTTPException(status_code=400, detail=(
+            "paste a game page from IGDB, Steam, LaunchBox, IGN or Keitai Wiki"))
+    source, hint = hit
+    if source == "igdb":
+        client = _igdb if _igdb.configured else None
+    else:
+        client = _fallback.client_for(source) if _fallback else None
+    if client is None:
+        raise HTTPException(status_code=400, detail=f"{source} lookups are switched off here")
+    try:
+        record = client.override_from_url(hint or "", url.strip())
+    except Exception as exc:
+        edits_log.warning("resolve %s link failed: %s", source, exc)
+        raise HTTPException(status_code=502, detail=f"couldn't reach {source}")
+    if not record:
+        raise HTTPException(status_code=404, detail="no game found at that link")
+    return source, record
+
+
+@app.post("/api/games/resolve-link")
+def api_resolve_link(body: ResolveLink, user: dict = Depends(require_admin)):
+    """A pasted game page, as an add-form candidate: the same shape as an IGDB
+    search result, so the form fills in the same fields from it."""
+    source, record = _resolve_link(body.url)
+    return {"result": edits_mod.candidate_from_record(source, record)}
 
 
 @app.get("/api/igdb/search")
@@ -667,6 +705,11 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
             edits_log.warning("igdb %s failed: %s", body.igdbId, exc)
         if not record:
             raise HTTPException(status_code=404, detail=f"IGDB has no game {body.igdbId}")
+    elif body.linkUrl:
+        # The pinned record comes from the page you pasted (IGN, Steam, LaunchBox,
+        # Keitai Wiki — or IGDB by URL); it fills the identity slot exactly as a
+        # manual re-match from the drawer would.
+        _source, record = _resolve_link(body.linkUrl)
     # Your fields win over IGDB's suggestions: you may have corrected the genre to
     # the word this spreadsheet has used for twenty years. Empty ones do NOT win —
     # the add form posts every column it offers, and a blank box means "no opinion",
@@ -719,7 +762,9 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
         if pin_key:
             enricher.request([pin_key])        # …and every other provider from there
     return {"ok": True, "rowId": staged["rowId"], "matchKey": key,
-            "fields": staged["fields"], "igdbPinned": matched, "counts": EDITS.counts()}
+            "fields": staged["fields"], "igdbPinned": matched,
+            "pinnedSource": (record or {}).get("source") or ("IGDB" if matched else None),
+            "counts": EDITS.counts()}
 
 
 @app.patch("/api/games/{row_id}")
