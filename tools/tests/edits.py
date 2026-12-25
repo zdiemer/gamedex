@@ -414,6 +414,50 @@ check("the developer is still staged", data["games"]["rows"][0].get("developer")
       "Square (Product Development Division 1)")
 check("clearing a franchise is staged as blank", E.stage_field("games", KEY, "franchise", None, "Chrono"), None)
 
+# ---- per-row parity (#51) ----------------------------------------------------
+print("per-row parity")
+E = new_store()
+data = sheet([row(releaseRegion="Japan")])
+check("release region is editable after adding",
+      E.stage_field("games", KEY, "releaseRegion", "North America", "Japan"), "North America")
+check("a critic score is editable", E.stage_field("games", KEY, "metacriticRating", 0.92, None), 0.92)
+check("MAME romset is editable", E.stage_field("games", KEY, "mameRomset", "chrono", None), "chrono")
+E.apply(data)
+check("they overlay like any edit", data["games"]["rows"][0].get("releaseRegion"), "North America")
+
+# Two playthroughs of one copy share its match key; a playthrough key reaches one.
+PT1 = {"game": "Chrono Trigger", "platform": "Super Nintendo", "releaseYear": 1995,
+       "date": "2019-04-11", "rating": 0.95, "col": 41}
+PT2 = {"game": "Chrono Trigger", "platform": "Super Nintendo", "releaseYear": 1995,
+       "date": "2026-12-25", "rating": 0.9, "col": 1750}
+data = sheet([row()])
+data["completed"]["rows"] = [dict(PT1), dict(PT2)]
+pk = edits_mod.playthrough_key(KEY, "2019-04-11")
+check("a playthrough key finds only its run", len(edits_mod.find_rows(data, "completed", pk)), 1)
+check("the match key still finds both", len(edits_mod.find_rows(data, "completed", KEY)), 2)
+E.stage_field("completed", pk, "rating", 0.97, 0.95)
+E.stage_field("completed", pk, "genre", "JRPG", None)
+E.apply(data)
+check("the edit lands on that playthrough", data["completed"]["rows"][0].get("rating"), 0.97)
+check("and not on the other run", data["completed"]["rows"][1].get("rating"), 0.9)
+check("a game cell on a playthrough is editable", data["completed"]["rows"][0].get("genre"), "JRPG")
+data = sheet([row()])
+data["completed"]["rows"] = [dict(PT1, rating=0.97), dict(PT2)]
+check("retires when the sheet agrees", E.apply(data)["retired"] >= 1, True)
+refuses("a sheet playthrough's finish date",
+        lambda: E.stage_field("completed", pk, "date", "2019-05-01", "2019-04-11"))
+refuses("the running number", lambda: E.stage_field("completed", pk, "col", 9, 41))
+check("the next playthrough number", edits_mod.next_playthrough_number(data), 1751)
+check("an empty sheet starts at 1", edits_mod.next_playthrough_number(sheet([])), 1)
+
+# An order: title and platform when added, then its own columns.
+added = E.add_row("onOrder", {"title": "Corpse Party", "platform": "Nintendo Switch", "vendor": "Amazon",
+                              "format": "Physical", "price": 38.86, "orderedDate": "2026-12-20",
+                              "status": "Pending", "genre": "Horror"})
+check("an order is staged with its columns", {k: added["fields"].get(k) for k in ("vendor", "price", "status")},
+      {"vendor": "Amazon", "price": 38.86, "status": "Pending"})
+check("a column the order sheet hasn't got is dropped", "genre" in added["fields"], False)
+
 print()
 if FAILED:
     print(f"{len(FAILED)} FAILURE(S):")

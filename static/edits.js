@@ -61,7 +61,9 @@ function editsPaintBadge() {
 /* ---- posting ------------------------------------------------------------- */
 async function editPost(row, column, value, sheet, opts) {
   sheet = sheet || "games";
-  const key = row._k;
+  // A playthrough is addressed by its own key (edits.playthrough_key), so an edit to
+  // one run of a game doesn't land on every run that shares the copy's match key.
+  const key = (opts && opts.key) || row._k;
   if (!key) { showToast("That row has no match key yet"); return null; }
   let body;
   try {
@@ -78,6 +80,15 @@ async function editPost(row, column, value, sheet, opts) {
   if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
   if (body.rows > 1) showToast(`Saved — ${body.rows} rows share that match key`, "i-edit");
   return body;
+}
+
+// The row a staged edit points at: its match key, or for one playthrough the
+// "<match key>@<finish date>" key edits.py also indexes it under.
+function rowForEditKey(sheet, key) {
+  const rows = ((DATA.sheets[sheet] || {}).rows) || [];
+  return rows.find((r) => r._k === key)
+    || (sheet === "completed" && rows.find((r) => r._k && `${r._k}@${r.date || ""}` === key))
+    || null;
 }
 
 // Patch the in-memory row the same way the server patched the dataset, including
@@ -242,6 +253,13 @@ function openDrawerEdit(row, opts) {
   const body = $("#drawerBody");
   const cols = ((DATA.sheets.games || {}).columns) || [];
   const title = String(row[(cols[0] || {}).key || "title"] ?? row.title ?? "Untitled");
+  if ((drawerSheet || "games") === "onOrder") {
+    mountDrawerEdit(body, row, title, { sheet: "onOrder" });
+    DE_ROW = row;
+    wireDrawerEdit(body, row, null, null, "onOrder");
+    $("#drawer").scrollTop = 0;
+    return;
+  }
   const hours = typeof playtimeOf === "function" ? playtimeOf(row) : null;
   const game = deGameCtx(row);
   mountDrawerEdit(body, row, title, { playthroughs: playthroughsOf(row), logOpen: !!o.logOpen, hours, game });
@@ -277,6 +295,8 @@ function deChanges(body, row) {
     const next = deValue(el);
     let same;
     if (kind === "bool") same = !!cur === next;
+    else if (kind === "date" && next === null && cur !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(cur)))
+      same = true;                     // "N/A" shows blank; leaving it blank keeps it
     else if (kind === "pct" || kind === "hours") same = deShown(kind, cur) === String(el.value || "").trim();
     else if (kind === "money")
       same = cur === null || cur === "" ? next === null : next !== null && Math.abs(+cur - next) < 1e-9;
@@ -288,7 +308,7 @@ function deChanges(body, row) {
 
 // Write a batch of cells to one row: staged edits for a sheet row, a PATCH for a row
 // that only exists in the overlay (field edits never apply to those — edits.py).
-async function deWrite(row, changes) {
+async function deWrite(row, changes, sheet) {
   if (!changes.length) return true;
   if (row._rowId) {
     let body;
@@ -306,12 +326,13 @@ async function deWrite(row, changes) {
     return true;
   }
   for (const c of changes) {
-    if (!(await editPost(row, c.col, c.value, "games", { quiet: true }))) return false;
+    if (!(await editPost(row, c.col, c.value, sheet || "games", { quiet: true }))) return false;
   }
   return true;
 }
 
-function wireDrawerEdit(body, row, hours, game) {
+function wireDrawerEdit(body, row, hours, game, sheet) {
+  sheet = sheet || "games";
   const form = body.querySelector("#drawerEdit");
   if (!form) return;
   const save = form.querySelector("[data-de-save]");
@@ -327,7 +348,7 @@ function wireDrawerEdit(body, row, hours, game) {
   form.addEventListener("input", recount);
   form.addEventListener("change", recount);
 
-  const leave = () => openDrawer(row, "games", true);   // repaint the view, keep the drawer's history
+  const leave = () => openDrawer(row, sheet, true);   // repaint the view, keep the drawer's history
   const view = body.querySelector('[data-de-mode="view"]');
   if (view) view.onclick = () => { if (deConfirmLeave()) leave(); };
   done.onclick = () => { if (deConfirmLeave()) leave(); };
@@ -335,15 +356,15 @@ function wireDrawerEdit(body, row, hours, game) {
     const changes = deChanges(body, row);
     save.disabled = true; save.textContent = "Saving…";
     // Copies first: they are matched on what THIS row says before its own write lands.
-    const copies = await deWriteCopies(body, row, changes, game || deGameCtx(row));
-    const ok = await deWrite(row, changes);
+    const copies = sheet === "games" ? await deWriteCopies(body, row, changes, game || deGameCtx(row)) : 0;
+    const ok = await deWrite(row, changes, sheet);
     renderAll();
     if (!ok) { save.textContent = "Save changes"; recount(); return; }
     showToast(`Saved ${changes.length} change${changes.length === 1 ? "" : "s"}${
       copies ? ` · ${copies} other cop${copies === 1 ? "y" : "ies"}` : ""}`, "i-check");
     leave();
   };
-  wirePlaythroughs(body, row, hours, recount);
+  if (sheet === "games") wirePlaythroughs(body, row, hours, recount);
 }
 
 // The provenance tags follow what you type; "Yours · undo" puts the source's value back.
@@ -397,14 +418,85 @@ function wirePlaythroughs(body, row, hours, recount) {
     paintPlaythroughs(list, playthroughsOf(row));
     wireUnlog();
   };
-  const wireUnlog = () => list.querySelectorAll("[data-de-unlog]").forEach((b) => {
-    b.onclick = async () => {
-      if (!confirm("Discard this playthrough? It was never written to the spreadsheet.")) return;
-      await editsDiscardAdded(b.dataset.deUnlog);
+  const wireUnlog = () => {
+    list.querySelectorAll("[data-de-unlog]").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm("Discard this playthrough? It was never written to the spreadsheet.")) return;
+        await editsDiscardAdded(b.dataset.deUnlog);
+        _byK = null;
+        repaintList();
+      };
+    });
+    list.querySelectorAll("[data-de-pt-edit]").forEach((b) => {
+      b.onclick = () => {
+        const pt = playthroughsOf(row).find((p) => playthroughId(p) === b.dataset.dePtEdit);
+        if (pt) editing(pt);
+      };
+    });
+  };
+  const editing = (pt) => {
+    paintLogHost(host, row, true, {}, pt);
+    wireEditForm(pt);
+    const form = host.querySelector("#deLog");
+    if (form && form.scrollIntoView) form.scrollIntoView({ block: "nearest" });
+  };
+  // Changed fields only, written to that one playthrough: a PATCH for a row that
+  // only exists here, staged edits under its playthrough key for a sheet row.
+  const wireEditForm = (pt) => {
+    const get = (n) => host.querySelector(`[data-pt="${n}"]`);
+    const err = host.querySelector("#ptErr");
+    const fail = (msg) => { err.hidden = false; err.textContent = msg; };
+    host.querySelector("[data-pt-cancel]").onclick = closed;
+    const btn = host.querySelector("[data-pt-save]");
+    btn.onclick = async () => {
+      err.hidden = true;
+      const text = (n) => { const el = get(n); const v = el ? String(el.value || "").trim() : ""; return v || null; };
+      const num = (n) => { const v = text(n); return v === null ? null : +v; };
+      const pctIn = (n) => {
+        const v = num(n);
+        if (v !== null && !(v >= 0 && v <= 100)) throw new Error("A score is 0 to 100.");
+        return v === null ? null : v / 100;
+      };
+      let next;
+      try {
+        next = {
+          started: text("started"), playTime: num("playTime"), rating: pctIn("rating"),
+          emulated: !!get("emulated").checked, steamDeck: !!get("steamDeck").checked, vr: !!get("vr").checked,
+          collection: text("collection"), notes: text("notes"),
+          region: text("region"), genre: text("genre"), franchise: text("franchise"),
+          publisher: text("publisher"), developer: text("developer"), criticScore: pctIn("criticScore"),
+        };
+      } catch (e) { return fail(e.message); }
+      if (next.playTime !== null && !(next.playTime >= 0)) return fail("Play time can’t be negative.");
+      if (pt._rowId) {
+        next.date = text("date");
+        if (!next.date) return fail("Pick the day you finished it.");
+      }
+      const near = (a, b) => (a == null || a === "") ? (b == null || b === "")
+        : b != null && (typeof a === "number" ? Math.abs(a - +b) < 1e-6 : String(a) === String(b));
+      const bools = new Set(["emulated", "steamDeck", "vr"]);
+      const changes = Object.entries(next)
+        .filter(([k, v]) => (bools.has(k) ? !!pt[k] !== v : !near(v, pt[k])))
+        .map(([col, value]) => ({ col, value }));
+      if (!changes.length) return closed();
+      btn.disabled = true; btn.textContent = "Saving…";
+      let ok = true;
+      if (pt._rowId) {
+        ok = await deWrite(pt, changes);
+      } else {
+        const key = `${pt._k}@${pt.date || ""}`;
+        for (const c of changes) {
+          if (!(await editPost(pt, c.col, c.value, "completed", { quiet: true, key }))) { ok = false; break; }
+        }
+      }
       _byK = null;
+      renderAll();
+      if (!ok) { btn.disabled = false; btn.textContent = "Save playthrough"; return; }
+      showToast(`Playthrough updated · ${changes.length} change${changes.length === 1 ? "" : "s"}`, "i-check");
       repaintList();
+      closed();
     };
-  });
+  };
   const closed = () => {
     paintLogHost(host, row, false);
     host.querySelector("[data-de-log]").onclick = opened;
@@ -489,9 +581,9 @@ let editDialog = null;
 // Distinct values a Games column already uses, most common first — so the add
 // form offers the vocabulary this spreadsheet actually speaks instead of inventing
 // a new spelling of "Cartridge".
-function sheetValues(column, limit) {
+function sheetValues(column, limit, sheet) {
   const counts = new Map();
-  for (const r of ((DATA.sheets.games || {}).rows) || []) {
+  for (const r of ((DATA.sheets[sheet || "games"] || {}).rows) || []) {
     const v = r[column];
     if (typeof v !== "string" || !v) continue;
     counts.set(v, (counts.get(v) || 0) + 1);
@@ -506,6 +598,8 @@ const dlist = (id, values) =>
 document.addEventListener("DOMContentLoaded", () => {
   const add = document.querySelector("#navAddGame");
   if (add) add.onclick = () => { setNav(false); openAddGame(); };
+  const addOrder = document.querySelector("#navAddOrder");
+  if (addOrder) addOrder.onclick = () => { setNav(false); openAddOrder(); };
   const pend = document.querySelector("#navPending");
   if (pend) pend.onclick = () => { setNav(false); openPendingEdits(); };
   editsPaintBadge();

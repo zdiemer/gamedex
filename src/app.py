@@ -737,6 +737,8 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     if clash:
         detail = ("that playthrough is already logged — it has the same finish date"
                   if body.sheet == "completed" else
+                  "that game is already on order for that platform"
+                  if body.sheet == "onOrder" else
                   "that copy is already in the collection — add a second copy in "
                   "the spreadsheet, where the rows can be told apart")
         return JSONResponse(
@@ -744,6 +746,9 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
              "matchKey": key,
              "existing": {k: v for k, v in clash[0].items() if not k.startswith("_")}},
             status_code=409)
+    if body.sheet == "completed" and fields.get("col") is None:
+        # The sheet numbers its playthroughs ("#"), so a logged one takes the next number.
+        fields["col"] = edits_mod.next_playthrough_number(data)
     try:
         staged = EDITS.add_row(body.sheet, fields, body.igdbId)
     except edits_mod.EditError as exc:

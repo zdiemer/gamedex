@@ -63,6 +63,7 @@ function cmdkActions() {
   // misses them the same way it misses Attract mode. Admin-only, like their buttons.
   if (IS_ADMIN) {
     acts.push({ kind: "Action", label: "Add a game", run: () => openAddGame() });
+    acts.push({ kind: "Action", label: "Add an order", run: () => openAddOrder() });
     acts.push({ kind: "Action", label: "Pending edits", run: () => openPendingEdits() });
   }
   return acts;

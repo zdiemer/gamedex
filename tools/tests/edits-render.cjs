@@ -522,6 +522,117 @@ const ok = (s) => process.stdout.write(`  ok   ${s}\n`);
     ok('a game-column edit carries to copies that agreed, and only when asked');
   }
 
+  // ---- 9. per-row parity: the cells that were add-only, playthroughs, orders --
+  {
+    PRESEED = {};
+    const posted = [];
+    const data = JSON.parse(JSON.stringify(SHEET));
+    const copy = { _k: 'ct|snes|1995', title: 'Chrono Trigger', platform: 'SNES', releaseYear: 1995,
+      releaseRegion: 'Japan', metacriticRating: 0.92, mameRomset: 'chrono' };
+    const run1 = { _k: 'ct|snes|1995', game: 'Chrono Trigger', date: '2019-04-11', rating: 0.95, playTime: 41.3,
+      genre: 'RPG', col: 41 };
+    const run2 = { _k: 'ct|snes|1995', game: 'Chrono Trigger', date: '2026-12-25', rating: 0.9,
+      _rowId: 'add:pt9', _added: true, col: 1756 };
+    data.sheets.games.rows = [copy];
+    data.sheets.completed = { columns: [], rows: [run1, run2] };
+    data.sheets.onOrder = { columns: [], rows: [{ _k: 'cp|switch|', title: 'Corpse Party', platform: 'Nintendo Switch',
+      vendor: 'Amazon', status: 'Pending', format: 'Physical', price: 38.86, orderedDate: '2026-01-24',
+      estimatedRelease: 'N/A' }] };
+    const { ctx } = load({
+      DATA: data, drawerSheet: 'games', igdbRecOf: () => ({}),
+      fetch: async (url, opts) => {
+        const body = opts && opts.body ? JSON.parse(opts.body) : null;
+        posted.push({ url, method: (opts && opts.method) || 'GET', body });
+        return { ok: true, status: 200, json: async () => ({ ok: true, value: body && body.value,
+          fields: { ...(body || {}) }, counts: { fields: 1, conflicts: 0, orphans: 0, added: 0 } }) };
+      },
+    });
+    const html = vm.runInContext('drawerEditHtml', ctx)(copy, { playthroughs: [run1, run2], game: { base: {}, label: '', copies: [] } });
+    assert.ok(html.includes('data-de="releaseRegion"') && html.includes('value="Japan"'), 'release region is editable');
+    assert.ok(html.includes('data-de="metacriticRating" data-kind="pct"') && html.includes('value="92"'), 'Metacritic shows as a percent');
+    assert.ok(html.includes('data-de="mameRomset"') && html.includes('value="chrono"'), 'MAME romset is editable');
+    assert.ok(html.includes('data-de-pt-edit="ct|snes|1995@2019-04-11"'), 'a sheet playthrough is addressed by its finish date');
+    assert.ok(html.includes('data-de-pt-edit="add:pt9"'), 'a staged playthrough by its row id');
+    ok('the add-only cells are editable, and every playthrough has an Edit button');
+
+    const form = vm.runInContext('playthroughFormHtml', ctx)(copy, {}, run1);
+    assert.ok(form.includes('Edit playthrough') && form.includes('#41'), 'the edit form names the run');
+    assert.ok(/data-pt="date"\s+value="2019-04-11"\s*disabled/.test(form), "a sheet run's finish date is locked");
+    assert.ok(/data-pt="playTime" value="41.3"/.test(form.replace(/\s+/g, " ")) && form.includes('data-pt="rating" value="95"'), 'it prefills from the run');
+    assert.ok(form.includes('data-pt="genre"') && form.includes('value="RPG"'), "the row's game cells are there too");
+    assert.ok(!form.includes('data-pt-mark'), 'no "also mark the copy" on an edit');
+    const staged = vm.runInContext('playthroughFormHtml', ctx)(copy, {}, run2);
+    assert.ok(!/data-pt="date"[^>]*disabled/.test(staged), "a staged run's date can still be corrected");
+    ok('the playthrough edit form prefills from the run and locks a sheet row’s finish date');
+
+    // The key helper and the pending list's lookup agree on the playthrough key.
+    const found = vm.runInContext('rowForEditKey', ctx)('completed', 'ct|snes|1995@2019-04-11');
+    assert.equal(found, run1, 'rowForEditKey finds the run by its playthrough key');
+    assert.equal(vm.runInContext('rowForEditKey', ctx)('games', 'ct|snes|1995'), copy);
+    await vm.runInContext('editPost', ctx)(run1, 'rating', 0.97, 'completed', { quiet: true, key: 'ct|snes|1995@2019-04-11' });
+    assert.deepEqual(posted.at(-1).body, { key: 'ct|snes|1995@2019-04-11', column: 'rating', value: 0.97, sheet: 'completed' },
+      'an edit to one run posts its playthrough key');
+    ok('a playthrough edit is posted under that run’s own key');
+
+    // On Order: edit mode and the add dialog.
+    vm.runInContext('drawerSheet = "onOrder"', ctx);
+    const order = data.sheets.onOrder.rows[0];
+    assert.ok(vm.runInContext('drawerModeHtml', ctx)(order, 'view').includes('data-de-mode="edit"'), 'orders get the Edit switch');
+    assert.ok(!vm.runInContext('drawerModeHtml', ctx)(order, 'view').includes('data-de-log'), 'but no Log a finished game');
+    const oh = vm.runInContext('orderEditHtml', ctx)(order);
+    assert.ok(oh.includes('data-de="vendor"') && oh.includes('value="Amazon"'), 'vendor prefills');
+    assert.ok(oh.includes('data-de="price" data-kind="money"') && oh.includes('value="38.86"'), 'price prefills');
+    assert.ok(/data-de="estimatedRelease" data-kind="date" value=""/.test(oh) && oh.includes('The sheet says N/A'),
+      '"N/A" shows as a blank date with a hint');
+    ok('an order row edits its vendor, status, format, price and dates');
+
+    const deChanges = vm.runInContext('deChanges', ctx);
+    const el = (de, kind, value) => ({ dataset: { de, kind }, value, checked: false });
+    const fake = (els) => ({ querySelectorAll: () => els });
+    const plain = (v) => JSON.parse(JSON.stringify(v));   // arrays from the vm realm
+    assert.deepEqual(plain(deChanges(fake([el('estimatedRelease', 'date', '')]), order)), [], 'leaving "N/A" blank is no change');
+    assert.deepEqual(plain(deChanges(fake([el('estimatedRelease', 'date', '2027-03-01')]), order)),
+      [{ col: 'estimatedRelease', value: '2027-03-01' }], 'a real date replaces it');
+    ok('a date cell holding words survives saving other fields');
+    vm.runInContext('drawerSheet = "games"', ctx);
+  }
+
+  // ---- 10. Add an order -------------------------------------------------
+  {
+    PRESEED = {};
+    const posted = [];
+    const data = JSON.parse(JSON.stringify(SHEET));
+    data.sheets.onOrder = { columns: [], rows: [{ _k: 'x', title: 'Corpse Party', platform: 'Nintendo Switch', vendor: 'Amazon', status: 'Pending' }] };
+    const { ctx } = load({
+      DATA: data,
+      fetch: async (url, opts) => {
+        posted.push({ url, body: JSON.parse(opts.body) });
+        return { ok: true, status: 200, json: async () => ({ ok: true, rowId: 'add:o1', matchKey: 'corpseparty2|nintendo switch|',
+          fields: { title: 'Corpse Party 2', platform: 'Nintendo Switch', vendor: 'Amazon' }, counts: { fields: 0, conflicts: 0, orphans: 0, added: 1 } }) };
+      },
+    });
+    vm.runInContext('openAddOrder', ctx)();
+    const edBody = vm.runInContext('document.created', ctx).at(-1).querySelector('.ed-body');
+    assert.ok(edBody.innerHTML.includes('The order') && edBody.innerHTML.includes('name="vendor"'), 'the order column replaces Your copy');
+    assert.ok(!edBody.innerHTML.includes('name="condition"'), 'no copy-only fields');
+    assert.ok(edBody.innerHTML.includes('Add the order'), 'the button says what it does');
+    const titleOnly = vm.runInContext('addGameFieldsHtml', ctx)({ title: 'X' }, {}, '', ['title']);
+    assert.ok(titleOnly.includes('name="title"') && !titleOnly.includes('name="genre"'), 'an order asks only for the title');
+    edBody.querySelector('[name="title"]').value = 'Corpse Party 2';
+    edBody.querySelector('[name="platform"]').value = 'Nintendo Switch';
+    edBody.querySelector('[name="vendor"]').value = 'Amazon';
+    edBody.querySelector('[name="price"]').value = '42.5';
+    edBody.querySelector('#agSave').onclick();
+    await flush();
+    const add = posted.find((p) => p.url === 'api/games');
+    assert.equal(add.body.sheet, 'onOrder', 'posted to the order sheet');
+    assert.equal(add.body.fields.vendor, 'Amazon');
+    assert.equal(add.body.fields.price, 42.5);
+    assert.equal(add.body.fields.genre, undefined, 'no game columns on an order');
+    assert.equal(data.sheets.onOrder.rows.length, 2, 'the order joins the live On Order list');
+    ok('Add an order posts an onOrder row and shows it straight away');
+  }
+
   process.stdout.write('\nall render checks passed\n');
 })().catch((err) => {
   process.stdout.write(`\nFAILED: ${err.message}\n${err.stack}\n`);

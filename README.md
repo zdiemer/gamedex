@@ -197,7 +197,14 @@ Two kinds of write:
   your word on top of IGDB's (facets read both), so each field says whether it
   matches IGDB or is yours, with an undo back to IGDB's value. The change can carry to
   your other copies of the same game. All of it is staged like any other edit until
-  the spreadsheet agrees.
+  the spreadsheet agrees. Every other column is editable there too (release region,
+  critic scores, file size, MAME romset), and each logged playthrough has an Edit form
+  of its own, addressed as `<match key>@<finish date>` so one run of a game doesn't
+  rewrite the others. Only identity (title, platform, year, a playthrough's finish
+  date) stays in the spreadsheet.
+- **On Order**: an order row has the same Edit switch (vendor, status, format, price,
+  dates), and **Add an order** (nav → Admin, or the command palette) is the Add a game
+  dialog with an order's columns.
 - **Add a game** (nav → Admin, or the command palette): searches IGDB, fills the
   release date, genre, franchise, publisher and developer from the record you pick,
   and asks you only for the columns that are yours (platform, format, condition,
