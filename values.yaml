@@ -192,7 +192,7 @@ backup:
     enabled: true
     image:
       repository: litestream/litestream
-      tag: "0.5.20"
+      tag: "0.5.21"
       pullPolicy: IfNotPresent
     # A full snapshot of every database once a night; the writes in between are kept
     # as Litestream's incremental files, so a restore can land on any point in time
