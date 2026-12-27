@@ -247,7 +247,11 @@ resources:
     # at 50m a busy node left startup a sliver of a core.
     cpu: 250m
     # Reserve room for the resident catalogue and concurrent metadata work.
-    memory: 3Gi
+    # Measured 2026-12-27: 1.6Gi working set (1.57Gi anonymous), 1.99Gi peak
+    # over 43h. 3Gi booked ~1Gi more than it ever held on zachd-ubuntu-1,
+    # the cluster's tightest node; 2.5Gi still covers the >2Gi spikes the
+    # limit's note records.
+    memory: 2560Mi
   limits:
     # Library responses and enrichment exceeded 2Gi; allow transient peaks
     # while retaining a bounded memory budget.
