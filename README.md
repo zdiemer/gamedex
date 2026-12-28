@@ -130,7 +130,7 @@ Key files:
 - `src/parse.py` — xlsx → normalized JSON (Excel-serial dates, 0–1 ratings, 0/1
   booleans, decimal-hour times; PII stripped). Column schemas live here.
 - `src/poller.py` — Dropbox fetch loop, folder-zip/file detection, hash diffing.
-- `src/app.py` — FastAPI: `/api/data`, `/api/health`, enrichment endpoints, UI.
+- `src/app.py` — FastAPI: `/api/data`, `/api/counts` (row totals), `/api/health`, enrichment endpoints, UI.
 - `src/igdb.py` — IGDB client (Twitch auth, one nested request per title) + matcher.
 - `src/enrich.py` — lazy, host-cached enrichment (SQLite on the PVC).
   `src/enrich_store.py` holds its SQLite persistence and `src/enrich_backfills.py` its
