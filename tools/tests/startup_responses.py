@@ -194,5 +194,19 @@ class LibraryResponseTest(unittest.TestCase):
         self.cat.payload.assert_not_called()
 
 
+class CountsTest(unittest.TestCase):
+    def test_counts(self):
+        tree = ast.parse(Path('src/app.py').read_text())
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'counts')
+        node.decorator_list = []
+        totals = {'games': 3, 'completed': 2, 'onOrder': 1}
+        store = SimpleNamespace(ready=True, snapshot=lambda: {'meta': {'counts': totals}})
+        ns = dict(store=store, JSONResponse=JSONResponse)
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app.py', 'exec'), ns)
+        self.assertEqual(json.loads(ns['counts']().body), totals)
+        store.ready = False
+        self.assertEqual(ns['counts']().status_code, 503)
+
+
 if __name__ == '__main__':
     unittest.main()

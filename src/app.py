@@ -2,6 +2,7 @@
 lazy IGDB enrichment.
 
     GET  /api/data                 -> {meta, sheets:{games, completed, onOrder}} (gzipped)
+    GET  /api/counts               -> {games, completed, onOrder} row totals
     GET  /api/health               -> {status} (200 once first Dropbox load succeeds)
     POST /api/enrichment           -> {items, pending, stats} for a batch of matchKeys
     GET  /api/enrichment/detail    -> full IGDB detail for one matchKey
@@ -2179,6 +2180,14 @@ def health():
         status_code=503,
         content={"status": "loading", "lastError": snap["meta"]["lastError"]},
     )
+
+
+@app.get("/api/counts")
+def counts():
+    """Rows per sheet, for a page that wants "N games completed" without the 8 MB of /api/data."""
+    if not store.ready:
+        return JSONResponse(status_code=503, content={"status": "loading"})
+    return JSONResponse(store.snapshot()["meta"]["counts"], headers={"Cache-Control": "no-cache"})
 
 
 # Rows change with the workbook or staged edits; metadata changes during backfills.
