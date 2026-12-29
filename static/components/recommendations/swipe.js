@@ -40,7 +40,7 @@ function openSwipeSettings() {
   host.innerHTML = `<div class="ce sw-settings" role="dialog" aria-modal="true" aria-labelledby="swSettingsTitle">
     <button class="ce-x" type="button" aria-label="Close">✕</button>
     <h3 id="swSettingsTitle">Deck settings</h3>
-    <div class="ce-sub">Choose what can appear when you swipe</div>
+    <div class="ce-note">Choose what can appear when you swipe</div>
     <form id="swSettingsForm">
       <div class="sw-setting-row">
         <label><span>Released from</span><input name="minYear" type="number" inputmode="numeric" min="1900" max="2100"

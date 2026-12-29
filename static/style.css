@@ -193,6 +193,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3, .display { font-family: var(--display); letter-spacing: -.01em; }
+/* Archivo's space is .189em against .629em for an "n", and the negative tracking on display
+   text narrows it further: "Year in Review" read "Yearin Review". Widen the space, not the
+   letters. Headings get it from the tag; everything else set in --display that carries words
+   is listed. The font shorthand doesn't reset word-spacing, so later rules can't undo it. */
+h1, h2, h3, .display,
+.nav-here, #tabs button, .facet-head, .scan-verdict, thead th, .card-title, .drawer-back,
+.hltb-head, .raw-data summary, .map-menu summary, .stats-nav-pill, .stats-navcard-t, .stat-sec,
+.pick-btn, .pick-shgo, .pick-shhead b, .pk-pop-grp, .roll-word, .plan-title, .plan-roll-word,
+.h-eyebrow, .h-chal-top b, .fr-fav-b > b, .view-chip, .view-save, .ch-sec, .kbdbtn,
+.sh-blank b, .px-home-b > b, .dx-practice-h b, .hl-card-b > b, .dl-card-b > b, .jb-titles > b,
+.konami-toast, .md-what, .md-book-bar b, .nas-line b, .h-attract, .plat-head b, .tw-chip,
+.gp-chip, .thm-browser-head b, .ed-h, .hw-title, .hw-group-h, .pc-build-t b { word-spacing: .08em; }
+/* Buttons don't inherit the page font by default, so any class that forgot to ask for it
+   fell back to the browser's own. Ask once, here. */
+button { font-family: inherit; }
 ::selection { background: var(--accent-soft); color: var(--text); }
 a { color: var(--accent-2); }
 
@@ -4556,6 +4571,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ce h3 { font:800 20px/1.2 var(--display); letter-spacing:-.02em; margin:0 0 3px; padding-right:36px; }
 .ce-sub { font:600 11px/1 var(--font); letter-spacing:.08em; text-transform:uppercase;
   color:var(--dim); margin-bottom:16px; }
+/* .ce-sub is a label ("Signed in"). Anything that reads as a sentence uses this. */
+.ce-note { font:400 13px/1.5 var(--font); color:var(--muted); margin:0 0 16px; }
 .ce-seg { display:flex; gap:6px; background:var(--surface-2); border:1px solid var(--border);
   border-radius:10px; padding:4px; margin-bottom:10px; }
 .ce-opt { flex:1; padding:9px; border:0; border-radius:7px; background:transparent;

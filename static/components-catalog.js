@@ -2314,7 +2314,7 @@ const COMPONENT_SOURCES = [
     "name": "predictWhyHtml",
     "symbol": "predictWhyHtml",
     "file": "components/drawer/hero.js",
-    "line": 50,
+    "line": 52,
     "category": "Detail drawer",
     "tab": "games"
   },
@@ -2324,7 +2324,7 @@ const COMPONENT_SOURCES = [
     "name": "heroHtml",
     "symbol": "heroHtml",
     "file": "components/drawer/hero.js",
-    "line": 137,
+    "line": 150,
     "category": "Detail drawer",
     "tab": "games"
   },
@@ -2334,7 +2334,7 @@ const COMPONENT_SOURCES = [
     "name": "fillHero",
     "symbol": "fillHero",
     "file": "components/drawer/hero.js",
-    "line": 189,
+    "line": 202,
     "category": "Detail drawer",
     "tab": "games"
   },

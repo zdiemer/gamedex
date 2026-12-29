@@ -9,7 +9,7 @@ function spMountEditor(onClose, canDismiss) {
   return openUiDialog({
     className: "spx", panelClass: "spx-ce pk-scroll", label: "Subplatform rules", onClose, canDismiss,
     html: `<h3>Subplatform rules</h3>
-      <p class="ce-sub">How One Per Platform splits a platform · first match wins</p>
+      <p class="ce-note">How One Per Platform splits a platform · first match wins</p>
       <div class="spx-main"></div>`,
   });
 }

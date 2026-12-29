@@ -27,9 +27,11 @@ function heroStatsHtml(row) {
   if (units != null) cells.push([fmtUnits(units), "Units sold", ""]);
   const cv = collectionValueOf(row);
   if (cv != null) cells.push(["$" + cv.toFixed(0), "Value", ""]);
-  // What we think YOU'd score it — only for games you haven't rated.
+  // What we think YOU'd score it — only for games you haven't rated. The verdict card
+  // (predictWhyHtml) leads with the same number, so this cell only stands in when there
+  // is no card: a prediction with no signals to show.
   const pred = typeof predictedCached === "function" ? predictedCached(row) : null;
-  if (pred) cells.push([`~${Math.round(pred.score * 100)}`, "Predicted", ratingClass(pred.score)]);
+  if (pred && !(pred.signals && pred.signals.length)) cells.push([`~${Math.round(pred.score * 100)}`, "Predicted", ratingClass(pred.score)]);
   if (!cells.length) return "";
   return `<div class="hero-stats">` + cells.slice(0, 6).map(([v, l, cls]) =>
     `<div class="hero-stat"><b class="${cls}">${escapeHtml(String(v))}</b><span>${escapeHtml(l)}</span></div>`).join("") + `</div>`;
@@ -77,7 +79,7 @@ function predictWhyHtml(row) {
      can't reintroduce this a third time. */
   const taste = lead.filter((sg) => sg.taste);
   const names = taste.slice(0, 2).map((sg) => sg.label).filter(Boolean);
-  const critic = p.signals.find((sg) => sg.kind === "Critics");
+  const outside = lead.find((sg) => !sg.taste);
 
   // Landing ON your average is not "better than your usual" — it's your usual.
   // Within a couple of points either way, the model is saying nothing much.
@@ -86,11 +88,22 @@ function predictWhyHtml(row) {
   if (Math.abs(gap) <= 2) {
     verdict = `<b>About your usual.</b> Nothing here pulls it far from your ${pts(base)}% average.`;
   } else if (!names.length) {
-    // Nothing but the critic score to go on — so say that, rather than inventing
-    // a taste signal we don't have.
-    verdict = critic
-      ? `<b>${headline}</b> Little to go on beyond the critics, who gave it ${pts(critic.value)}.`
-      : `<b>${headline}</b> Not much to go on for this one.`;
+    // No taste signal agrees with the verdict, so don't invent one. That is NOT the same
+    // as thin evidence: confidence counts evidence, not agreement, and five signals can
+    // all sit above your average while the model still lands below it. Only claim there's
+    // little to go on when the confidence chip beside this sentence says so too.
+    const only = p.signals.length === 1 ? p.signals[0] : null;
+    if (conf === "low") {
+      verdict = only && only.kind === "Critics"
+        ? `<b>${headline}</b> Little to go on beyond the critics, who gave it ${pts(only.value)}.`
+        : `<b>${headline}</b> Not much to go on for this one.`;
+    } else if (outside) {
+      verdict = `<b>${headline}</b> ${escapeHtml(outside.label)} gave it ${pts(outside.value)}, against your ${pts(base)}% average.`;
+    } else {
+      verdict = gap > 0
+        ? `<b>${headline}</b> None of the signals below is above your average, but the model's overall estimate is.`
+        : `<b>${headline}</b> None of the signals below is under your average, but the model's overall estimate is.`;
+    }
   } else {
     const list = names.join(" and ");
     verdict = gap > 0
