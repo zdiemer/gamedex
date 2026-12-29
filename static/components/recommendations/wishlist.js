@@ -26,7 +26,7 @@ function wishlistDealHtml(row) {
   const bnd = row._wlBundle;
   if (bnd && bnd.url) {
     chips.push(`<a class="btn ghost wl-bundle-chip" href="${escapeHtml(bnd.url)}"
-      target="_blank" rel="noopener" title="${escapeHtml(bnd.title || "")}">🎁 In a bundle ↗</a>`);
+      target="_blank" rel="noopener" title="${escapeHtml(bnd.title || "")}">${icon("i-gift", 13)} In a bundle ↗</a>`);
   }
   const line = wishlistPriceLine(row);
   if (!chips.length && !line) return "";
@@ -90,6 +90,6 @@ function wishlistPriceLine(row) {
   const shop = p.shop ? ` <span class="muted">on ${escapeHtml(p.shop)}</span>` : "";
   const low = p.atLow ? ` <span class="wl-low">★ all-time low</span>`
     : (p.low != null ? ` <span class="muted">· low ${escapeHtml(_money(p.low, p.currency))}</span>` : "");
-  const coupon = p.voucher ? ` <span class="wl-coupon" title="Apply at checkout">🎟 ${escapeHtml(p.voucher)}</span>` : "";
+  const coupon = p.voucher ? ` <span class="wl-coupon" title="Apply at checkout">${icon("i-tag", 12)} ${escapeHtml(p.voucher)}</span>` : "";
   return `<div class="wl-price-line">${reg}<b>${escapeHtml(_money(p.current, p.currency))}</b>${cut}${shop}${low}${coupon}</div>`;
 }

@@ -37,8 +37,8 @@ function planSignalChipsHtml(sig, { compact = false } = {}) {
   if (c && c.buckets) {
     const label = compact
       ? `${c.buckets}`
-      : `${c.buckets} bucket${c.buckets === 1 ? "" : "s"}`;
-    const tip = `Beating this clears ${c.buckets} bucket${c.buckets === 1 ? "" : "s"}`
+      : `${c.buckets} group${c.buckets === 1 ? "" : "s"}`;
+    const tip = `Beating this clears ${c.buckets} challenge group${c.buckets === 1 ? "" : "s"}`
       + ` across ${c.challenges} challenge${c.challenges === 1 ? "" : "s"}`
       + (c.top ? ` — ${c.top.name}: "${c.top.key}"` : "")
       + (c.only ? ", and nothing else in your library can clear it" : "");
@@ -369,7 +369,7 @@ function planResultsHtml(trackId) {
   const page = Math.min(planState.page, pages);
   const shown = rows.slice((page - 1) * PLAN_PAGE, page * PLAN_PAGE);
   return `<p class="plan-count">${rows.length.toLocaleString()} candidate${rows.length === 1 ? "" : "s"}${
-      planIsHeavy() ? ` <span class="muted">· ranked against every challenge bucket</span>` : ""}</p>
+      planIsHeavy() ? ` <span class="muted">· ranked by the challenge groups they clear</span>` : ""}</p>
     ${shown.length
       ? `<div class="plan-cands">${shown.map((r) => planCandidateHtml(r, trackId)).join("")}</div>`
       : `<div class="plan-lane-empty"><span class="plan-lane-ico">${icon("i-search", 22)}</span>
@@ -450,11 +450,8 @@ function planHeroHtml() {
   const total = hrs.reduce((a, b) => a + b, 0);
   return `<div class="plan-hero">
     <h1>Plan</h1>
-    <p>Three queues, one per track, in the order you mean to play them. Each track starts
-      with what you're playing in it now; the queue is what comes after. Add games by hand,
-      or roll one and keep it if you like it. Every candidate shows what beating it would
-      clear, which theme slates it's already on and what the sheet's Status column already
-      says — and completion is read off the sheet, so nothing here is ticked twice.</p>
+    <p>Three queues, in the order you mean to play them. Add games by hand, or roll one
+      and keep it if you like it.</p>
     <div class="plan-hero-stats">
       <span><b>${left.toLocaleString()}</b> queued</span>
       ${hrs.length ? `<span><b>${escapeHtml(fmtHours(total))}</b> of play queued${

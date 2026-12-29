@@ -28,8 +28,7 @@ function bhmRender(host) {
       return `<div class="ev-yb">${evTileHtml(row, { sub: makers })}${badge}</div>`;
     }).join("")}</div>`
     : `<p class="ev-none">The spotlight will fill as games from its curated studios reach the sheet.</p>`}
-    <p class="ev-note">This lens uses an explicit, reviewable studio list. It never guesses identity
-      from a name or location. Sources include the
+    <p class="ev-note">These games come from a hand-picked list of studios. Sources include the
       <a href="https://www.blackgamedevs.com/" target="_blank" rel="noreferrer">Black Game Developers directory</a>
       and <a href="https://news.xbox.com/en-us/2024/02/01/xbox-and-gameheads-amplifying-black-voices-in-gaming/"
       target="_blank" rel="noreferrer">Xbox and Gameheads' Black creator spotlight</a>.</p>

@@ -625,7 +625,7 @@ function spookPitch() {
     return `Night ${st.day} has nothing on it yet · ${filled} of ${SPOOK_NIGHTS} planned`;
   }
   return filled
-    ? `That's a wrap on October — ${spookPlanText()}. Take one more look.`
+    ? `That's a wrap on October: ${spookPlanText()}. Take one more look.`
     : "October is over, but the calendar is still here.";
 }
 

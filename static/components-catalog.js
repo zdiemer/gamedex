@@ -912,7 +912,7 @@ const COMPONENT_SOURCES = [
     "name": "chGameChip",
     "symbol": "chGameChip",
     "file": "components/collections/challenges.js",
-    "line": 36,
+    "line": 32,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -922,7 +922,7 @@ const COMPONENT_SOURCES = [
     "name": "chTimelineHtml",
     "symbol": "chTimelineHtml",
     "file": "components/collections/challenges.js",
-    "line": 50,
+    "line": 46,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -932,7 +932,7 @@ const COMPONENT_SOURCES = [
     "name": "chClearedTimeline",
     "symbol": "chClearedTimeline",
     "file": "components/collections/challenges.js",
-    "line": 78,
+    "line": 74,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -942,7 +942,7 @@ const COMPONENT_SOURCES = [
     "name": "chPathsHtml",
     "symbol": "chPathsHtml",
     "file": "components/collections/challenges.js",
-    "line": 93,
+    "line": 89,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -952,7 +952,7 @@ const COMPONENT_SOURCES = [
     "name": "chBucketList",
     "symbol": "chBucketList",
     "file": "components/collections/challenges.js",
-    "line": 116,
+    "line": 112,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -962,7 +962,7 @@ const COMPONENT_SOURCES = [
     "name": "chLedgerHtml",
     "symbol": "chLedgerHtml",
     "file": "components/collections/challenges.js",
-    "line": 151,
+    "line": 147,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -972,7 +972,7 @@ const COMPONENT_SOURCES = [
     "name": "chDrawerHtml",
     "symbol": "chDrawerHtml",
     "file": "components/collections/challenges.js",
-    "line": 181,
+    "line": 177,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -982,7 +982,7 @@ const COMPONENT_SOURCES = [
     "name": "fillChallengeDrawer",
     "symbol": "fillChallengeDrawer",
     "file": "components/collections/challenges.js",
-    "line": 219,
+    "line": 215,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -992,7 +992,7 @@ const COMPONENT_SOURCES = [
     "name": "renderChallenges",
     "symbol": "renderChallenges",
     "file": "components/collections/challenges.js",
-    "line": 233,
+    "line": 229,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -1002,7 +1002,7 @@ const COMPONENT_SOURCES = [
     "name": "chEditorHtml",
     "symbol": "chEditorHtml",
     "file": "components/collections/challenges.js",
-    "line": 361,
+    "line": 357,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -1012,7 +1012,7 @@ const COMPONENT_SOURCES = [
     "name": "chPreview",
     "symbol": "chPreview",
     "file": "components/collections/challenges.js",
-    "line": 441,
+    "line": 437,
     "category": "Collections & challenges",
     "tab": "groups"
   },
@@ -2086,7 +2086,7 @@ const COMPONENT_SOURCES = [
     "name": "planSkeletonHtml",
     "symbol": "planSkeletonHtml",
     "file": "components/discovery/plan.js",
-    "line": 469,
+    "line": 466,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2096,7 +2096,7 @@ const COMPONENT_SOURCES = [
     "name": "renderPlan",
     "symbol": "renderPlan",
     "file": "components/discovery/plan.js",
-    "line": 483,
+    "line": 480,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2106,7 +2106,7 @@ const COMPONENT_SOURCES = [
     "name": "wirePlan",
     "symbol": "wirePlan",
     "file": "components/discovery/plan.js",
-    "line": 493,
+    "line": 490,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2116,7 +2116,7 @@ const COMPONENT_SOURCES = [
     "name": "PLAN_QUERY_DEBOUNCE",
     "symbol": "PLAN_QUERY_DEBOUNCE",
     "file": "components/discovery/plan.js",
-    "line": 550,
+    "line": 547,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2126,7 +2126,7 @@ const COMPONENT_SOURCES = [
     "name": "wirePlanResults",
     "symbol": "wirePlanResults",
     "file": "components/discovery/plan.js",
-    "line": 554,
+    "line": 551,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2136,7 +2136,7 @@ const COMPONENT_SOURCES = [
     "name": "planWarm",
     "symbol": "planWarm",
     "file": "components/discovery/plan.js",
-    "line": 576,
+    "line": 573,
     "category": "Home & discovery",
     "tab": "home"
   },
@@ -2703,7 +2703,7 @@ const COMPONENT_SOURCES = [
     "name": "evPickerResultsHtml",
     "symbol": "evPickerResultsHtml",
     "file": "components/events/events.js",
-    "line": 94,
+    "line": 96,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2713,7 +2713,7 @@ const COMPONENT_SOURCES = [
     "name": "evPickerHtml",
     "symbol": "evPickerHtml",
     "file": "components/events/events.js",
-    "line": 118,
+    "line": 120,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2723,7 +2723,7 @@ const COMPONENT_SOURCES = [
     "name": "evWirePicker",
     "symbol": "evWirePicker",
     "file": "components/events/events.js",
-    "line": 135,
+    "line": 137,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -2733,7 +2733,7 @@ const COMPONENT_SOURCES = [
     "name": "evTileHtml",
     "symbol": "evTileHtml",
     "file": "components/events/events.js",
-    "line": 179,
+    "line": 181,
     "category": "Events & themes",
     "tab": "events",
     "contract": {
@@ -2766,7 +2766,7 @@ const COMPONENT_SOURCES = [
     "name": "evRenderAdmin",
     "symbol": "evRenderAdmin",
     "file": "components/events/events.js",
-    "line": 200,
+    "line": 202,
     "category": "Events & themes",
     "tab": "events"
   },
@@ -5580,22 +5580,12 @@ const COMPONENT_SOURCES = [
     "tab": "stats"
   },
   {
-    "id": "components-statistics-stats-js-statsNavGrid-d0fd54ba53",
-    "legacyId": "stats-statsNavGrid",
-    "name": "statsNavGrid",
-    "symbol": "statsNavGrid",
-    "file": "components/statistics/stats.js",
-    "line": 88,
-    "category": "Charts & statistics",
-    "tab": "stats"
-  },
-  {
     "id": "components-statistics-stats-js-yearInReview-3e0589f748",
     "legacyId": "stats-yearInReview",
     "name": "yearInReview",
     "symbol": "yearInReview",
     "file": "components/statistics/stats.js",
-    "line": 96,
+    "line": 87,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5605,7 +5595,7 @@ const COMPONENT_SOURCES = [
     "name": "burnDown",
     "symbol": "burnDown",
     "file": "components/statistics/stats.js",
-    "line": 171,
+    "line": 162,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5615,7 +5605,7 @@ const COMPONENT_SOURCES = [
     "name": "predictionPanel",
     "symbol": "predictionPanel",
     "file": "components/statistics/stats.js",
-    "line": 200,
+    "line": 191,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5625,7 +5615,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStats",
     "symbol": "renderStats",
     "file": "components/statistics/stats.js",
-    "line": 245,
+    "line": 236,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5635,7 +5625,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsOverview",
     "symbol": "renderStatsOverview",
     "file": "components/statistics/stats.js",
-    "line": 279,
+    "line": 270,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5645,7 +5635,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsCompleted",
     "symbol": "renderStatsCompleted",
     "file": "components/statistics/stats.js",
-    "line": 321,
+    "line": 310,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5655,7 +5645,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsBacklog",
     "symbol": "renderStatsBacklog",
     "file": "components/statistics/stats.js",
-    "line": 503,
+    "line": 492,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5665,7 +5655,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsPurchases",
     "symbol": "renderStatsPurchases",
     "file": "components/statistics/stats.js",
-    "line": 515,
+    "line": 504,
     "category": "Charts & statistics",
     "tab": "stats"
   },
@@ -5675,7 +5665,7 @@ const COMPONENT_SOURCES = [
     "name": "renderStatsReviews",
     "symbol": "renderStatsReviews",
     "file": "components/statistics/stats.js",
-    "line": 629,
+    "line": 618,
     "category": "Charts & statistics",
     "tab": "stats"
   }

@@ -72,8 +72,8 @@ async function _renderShelf() {
       <div>
         <h2>My Collection</h2>
         <p class="sh-sub">
-          <b>${shelfState.games.length.toLocaleString()}</b> games you can physically pick up —
-          digital ones aren't objects and aren't here.
+          <b>${shelfState.games.length.toLocaleString()}</b> games you can physically pick up.
+          Digital games aren't shown.
           <b>${wraps}</b> are showing the real scanned box.
         </p>
       </div>

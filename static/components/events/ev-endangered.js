@@ -28,13 +28,12 @@ function endRender(host) {
   host.innerHTML = evHeroHtml(ev, {
     note: `${subs} on a subscription · ${online} always online · ${queue.length} in the queue`,
   }) + `<div class="ev-wrap">
-    <p class="ev-p wide">This queue reads two rungs: the sheet's subscription column, and IGDB's game
-      modes. The third rung, whether a game is <b>offline or delisted</b>, is one IGDB field the
-      enricher does not fetch yet, so nothing here can tell you that a server has already
-      been turned off. It ranks what is exposed, not what is dead.</p>
+    <p class="ev-p wide">Games you could lose access to, because they come from a subscription or need
+      an online server. This page can't tell whether a game is already <b>offline or delisted</b>,
+      so check before you plan around one.</p>
     ${queue.length ? `<div class="ev-risks">${queue.slice(0, 40).map(endRowHtml).join("")}</div>`
-      : `<p class="ev-none">Nothing on the shelf is at risk by these two rungs, which either means
-         the collection is all offline single-player games or that enrichment has not caught up.</p>`}
+      : `<p class="ev-none">Nothing here looks at risk. If that's a surprise, game details may still
+         be loading.</p>`}
     ${queue.length > 40 ? `<p class="ev-more">${queue.length - 40} more below the fold.</p>` : ""}
     ${snoozed.length ? `<section class="ev-panel wide">
       <h3>Accepted</h3>
@@ -47,8 +46,7 @@ function endRender(host) {
     ${gone.length ? `<section class="ev-panel wide">
       <h3>Gone before you got there</h3>
       <p class="ev-p">The sheet flags ${evPlural(gone.length, "row", "rows")} as delisted, and not one of
-        them is owned. That is a record of what got away rather than what is at risk, which is why it
-        sits down here instead of in the queue.</p>
+        them is owned. These are the ones that got away.</p>
       <div class="ev-row-tiles">${gone.slice(0, 12).map((r) => evTileHtml(r, { cls: "sm" })).join("")}</div>
     </section>` : ""}
   </div>`;

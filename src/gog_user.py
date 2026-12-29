@@ -73,7 +73,7 @@ class GogUserClient(BaseUserClient):
         self._limiter.wait()
         r = requests.get(TOKEN, params=params, timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
-            raise ValueError("GOG rejected the login — grab a fresh code from the"
+            raise ValueError("GOG rejected the login. Grab a fresh code from the"
                              " login link")
         r.raise_for_status()
         j = r.json()
@@ -90,7 +90,7 @@ class GogUserClient(BaseUserClient):
     def validate(self, creds: dict) -> dict:
         j = self._get(creds, "/userData.json")   # proves the token; carries the name
         if not j.get("isLoggedIn", True):
-            raise ValueError("GOG says not logged in — the code may have expired")
+            raise ValueError("GOG says not logged in. The code may have expired")
         return {"displayName": j.get("username")}
 
     def account_name(self, creds: dict) -> str | None:

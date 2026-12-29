@@ -86,7 +86,7 @@ class PsnUserClient(BaseUserClient):
         loc = r.headers.get("location") or ""
         m = re.search(r"[?&]code=([^&]+)", loc)
         if not m:
-            raise ValueError("PSN rejected the NPSSO token — sign in at"
+            raise ValueError("PSN rejected the NPSSO token. Sign in at"
                              " playstation.com and fetch a fresh one")
         self._grant(creds, {"grant_type": "authorization_code", "code": m.group(1),
                             "redirect_uri": _REDIRECT, "token_format": "jwt"})

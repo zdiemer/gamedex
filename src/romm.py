@@ -169,7 +169,7 @@ class RommClient:
                 self._stamp = time.time()
             self._save_cache()          # survive the next restart
         log.info("romm: %d playable games mapped%s", len(out),
-                 "" if complete else " (partial scan — kept previous entries)")
+                 "" if complete else " (partial scan, kept previous entries)")
         return len(out)
 
     def snapshot(self) -> dict:

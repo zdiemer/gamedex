@@ -815,11 +815,11 @@ def api_add_game(body: AddGame, user: dict = Depends(require_admin)):
     clash = [r for r in edits_mod.find_rows(data, body.sheet, key)
              if edits_mod.same_entry(body.sheet, r, staged_cells)]
     if clash:
-        detail = ("that playthrough is already logged — it has the same finish date"
+        detail = ("that playthrough is already logged: it has the same finish date"
                   if body.sheet == "completed" else
                   "that game is already on order for that platform"
                   if body.sheet == "onOrder" else
-                  "that copy is already in the collection — add a second copy in "
+                  "that copy is already in the collection. Add a second copy in "
                   "the spreadsheet, where the rows can be told apart")
         return JSONResponse(
             {"detail": detail,

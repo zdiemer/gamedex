@@ -83,7 +83,7 @@ class NintendoUserClient(BaseUserClient):
                                    "Content-Type": "application/json",
                                    "Accept": "application/json"}, timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
-            raise ValueError("Nintendo rejected the session token — make sure it's a"
+            raise ValueError("Nintendo rejected the session token. Make sure it's a"
                              " Parental Controls token (nxapi pctl auth) and current")
         r.raise_for_status()
         j = r.json()
@@ -127,7 +127,7 @@ class NintendoUserClient(BaseUserClient):
         devices = self._devices(creds)
         if not devices:
             raise ValueError("Nintendo authenticated, but no Switch is linked to"
-                             " Parental Controls — set up the Parental Controls app"
+                             " Parental Controls. Set up the Parental Controls app"
                              " on your console (it's what reports playtime), then"
                              " re-link")
         return {"displayName": next((d.get("label") or d.get("name")

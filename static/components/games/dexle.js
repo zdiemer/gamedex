@@ -70,7 +70,7 @@ function dxPracticeHtml() {
   if (DX.practice) {
     return `<div class="dx-practice">
       <div class="dx-practice-h"><b>Endless practice</b>
-        <span class="muted">No streak, no stakes — a fresh game every round.</span></div>
+        <span class="muted">No streak, no stakes, and a fresh game every round.</span></div>
       <div class="dx-chips">${chips}</div>
       <div class="px-guess">
         <button class="btn" id="dxNextRound">Next round</button>
@@ -80,7 +80,7 @@ function dxPracticeHtml() {
   }
   return `<div class="dx-practice">
     <div class="dx-practice-h"><b>Endless practice</b>
-      <span class="muted">${DX.done ? "Still warm? Keep going — a" : "Done already, or just warming up? A"}
+      <span class="muted">${DX.done ? "Still warm? Keep going: a" : "Done already, or just warming up? A"}
         fresh game every round, no streak on the line.</span></div>
     <div class="dx-chips">${chips}</div>
     <div class="px-guess"><button class="btn" id="dxPracticeGo">Start a round</button></div>
@@ -184,7 +184,7 @@ function wireDexleTune(host, audio) {
   };
   audio.onerror = () => {
     const msg = host.querySelector("#dxTuneMsg");
-    if (msg) msg.textContent = "The track wouldn't load — try again in a moment.";
+    if (msg) msg.textContent = "The track wouldn't load. Try again in a moment.";
   };
 }
 
@@ -222,14 +222,14 @@ function renderDaily() {
 
   const m = DX.mode ? (DX_MODES[DX.mode] || { label: DX.mode, icon: "i-dice" }) : null;
   const dxLine = DX.done
-    ? (DX.won ? `Got it — <b>${escapeHtml(String((DX.answer || {}).title || "…"))}</b>` : "Out of guesses. Tomorrow's another clue.")
+    ? (DX.won ? `Got it: <b>${escapeHtml(String((DX.answer || {}).title || "…"))}</b>` : "Out of guesses. Tomorrow's another clue.")
     : DX.guesses.length ? `${DX.maxGuesses - DX.guesses.length} guess${DX.maxGuesses - DX.guesses.length === 1 ? "" : "es"} left.`
     : m ? `Today's clue: ${m.label}.` : "Six guesses, one game a day.";
 
   const hd = HL.dim
     ? (HL_DIMS[HL.dim] || { label: HL.dim, icon: "i-trend" }) : null;
   const hlDone = HL.over;
-  const hlLine = HL.over ? (HL.cleared ? `Cleared the deck — <b>${HL.score} in a row</b>` : `Run of <b>${HL.score}</b> today.`)
+  const hlLine = HL.over ? (HL.cleared ? `Cleared the deck, <b>${HL.score} in a row</b>.` : `Run of <b>${HL.score}</b> today.`)
     : HL.score ? `${HL.score} in a row and counting.`
     : hd ? `Today's stat: ${hd.label}.` : "Higher or lower, one stat a day.";
   const hlRec = hlRecord();

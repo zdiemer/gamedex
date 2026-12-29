@@ -26,7 +26,7 @@ function thmSlotHtml(t, run, slot) {
     <span class="ev-slot-acts thm-acts">
       <button class="ev-pin" data-thmpin="${escapeHtml(key)}" aria-pressed="${pinned}"
         aria-label="${pinned ? "Pinned" : "Pin it"}"
-        title="${pinned ? "Pinned — a roll leaves it alone" : "Pin it so a roll leaves it alone"}"
+        title="${pinned ? "Pinned, so a roll leaves it alone" : "Pin it so a roll leaves it alone"}"
         >${icon("i-pin", 13)}</button>
       <button class="ev-swap" data-thmreroll="${slot}" aria-label="Roll this slot again"
         title="Roll just this one again">${icon("i-dice", 13)}</button>
@@ -154,11 +154,11 @@ function thmRender(host) {
       <h3>The slate · ${evPlural(run.n, "game", "games")}${
         thmActive(run) ? ` · ${done} finished` : ""}${gap ? ` · ${gap} still empty` : ""}</h3>
       <p class="ev-p">${thmActive(run)
-        ? `Pin what you mean to keep and roll again — a roll only touches the open slots.
-           ${thmComplete(run) ? `That is the whole slate finished — a roll starts the next ${run.n}.`
+        ? `Pin what you mean to keep and roll again. A roll only touches the open slots.
+           ${thmComplete(run) ? `That is the whole slate finished. A roll starts the next ${run.n}.`
              : "Nothing to tick off: a game marks itself finished here when the sheet says it is."}`
         : `Roll ${run.n} out of the pool, or fill a slot by hand. Nothing here expires and
-           nothing is scheduled — that is the difference between a theme and a season.`}</p>
+           nothing is scheduled.`}</p>
       <div class="ev-mantel thm-mantel">${
         Array.from({ length: run.n }, (_, i) => thmSlotHtml(t, run, i)).join("")}</div>
       ${run.rolls ? `<p class="thm-meta">${evPlural(run.rolls, "roll", "rolls")} since ${
@@ -222,7 +222,7 @@ function thmRender(host) {
   const unpin = document.getElementById("thmUnpin");
   if (unpin) unpin.onclick = () => {
     const n = thmClearPins(t);
-    if (n) showToast(`${evPlural(n, "pin", "pins")} cleared — a roll turns them over now`);
+    if (n) showToast(`${evPlural(n, "pin", "pins")} cleared. A roll can replace them now`);
     repaint();
   };
   host.querySelectorAll("[data-thmreroll]").forEach((el) => {
@@ -257,7 +257,7 @@ function thmRender(host) {
 function thmRecentHtml(recent) {
   if (!recent.length) {
     return emptyState("Nothing finished off a slate yet",
-      "Roll a slate, play one, and mark it completed on the sheet — it shows up here.");
+      "Roll a slate, play one, and mark it completed on the sheet, and it shows up here.");
   }
   return `<div class="ev-mantel thm-mantel">${recent.map(({ row, themes }) => {
     const shown = themes.slice(0, 3);
@@ -288,7 +288,7 @@ function thmLandingRender(host) {
   const hero = evHeroHtml({
     ...ev, skin: THM_HOME_SKIN, deco: THM_HOME_DECO, meter: null,
     title: () => "Themes",
-    eyebrow: () => "Themes · no season, no deadline",
+    eyebrow: () => "",
     pitch: () => `${THEMES.length} themes, each a pool from the sheet you can roll into a slate. ${
       going.length ? `${evPlural(going.length, "slate", "slates")} under way${
         finished ? `, ${finished} finished off them` : ""}.`

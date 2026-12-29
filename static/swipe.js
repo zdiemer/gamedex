@@ -256,7 +256,7 @@ async function swipeAct(direction, x) {
   } catch (_) {
     await fling;
     swipeSetBusy(host, false, "");
-    swipeError(card, "Offline — the game wasn’t added.");
+    swipeError(card, "You’re offline, so the game wasn’t added.");
     return;
   }
   if (res.status === 409) {
@@ -282,7 +282,7 @@ async function swipeAct(direction, x) {
   _swipeAccepted++;
   _swipeLast = { direction, x, rowId: body.rowId, matchKey: body.matchKey,
                  previousEnrich: local.previousEnrich };
-  showToast("Wishlisted — added to Pending edits", "i-edit");
+  showToast("Wishlisted and added to Pending edits", "i-edit");
   await fling;
   _swipeBusy = false;
   renderSwipe();

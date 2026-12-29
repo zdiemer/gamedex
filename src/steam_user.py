@@ -88,7 +88,7 @@ class SteamUserClient(BaseUserClient):
         owned = self._get("/IPlayerService/GetOwnedGames/v1/",
                           {"key": key, "steamid": sid, "include_appinfo": 0})
         if not (owned.get("response") or {}).get("game_count"):
-            raise ValueError('library is empty or private — set "Game details" to'
+            raise ValueError('library is empty or private. Set "Game details" to'
                              " Public in Steam privacy settings")
         return {"displayName": players[0].get("personaname")}
 

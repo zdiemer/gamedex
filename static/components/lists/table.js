@@ -154,7 +154,7 @@ function cardBodyHtml(row) {
   const relDisp = rel ? fmtDate(rel) : row.releaseYear;
   const pt = playtimeOf(row);
   const parts = [row.platform, relDisp].filter((x) => x != null && x !== "").map((x) => escapeHtml(String(x)));
-  if (pt != null) parts.push("⏱ " + fmtHours(pt));
+  if (pt != null) parts.push(`${icon("i-clock", 11)} ${fmtHours(pt)}`);
   const cv = collectionValueOf(row);
   if (cv != null) parts.push("$" + cv.toFixed(2));
   if (row._members && row._members.length > 1) parts.push(`⧉ ${row._members.length} copies`);

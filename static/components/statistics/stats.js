@@ -81,17 +81,8 @@ const sect = (title, panels) =>
 // The pill sub-nav shown atop every Stats sub-page.
 const statsNav = () =>
   `<nav class="stats-nav">` + STATS_SECTIONS.map((s) =>
-    `<button class="stats-nav-pill${statsState.section === s.id ? " active" : ""}" data-ssec="${s.id}">${escapeHtml(s.label)}</button>`
+    `<button class="stats-nav-pill${statsState.section === s.id ? " active" : ""}" data-ssec="${s.id}" title="${escapeHtml(STATS_NAV_BLURB[s.id] || "")}">${escapeHtml(s.label)}</button>`
   ).join("") + `</nav>`;
-
-// The Overview landing: headline cards + a card per other sub-page.
-const statsNavGrid = () =>
-  `<div class="stats-navgrid">` + STATS_SECTIONS.filter((s) => s.id !== "overview").map((s) =>
-    `<button class="stats-navcard" data-ssec="${s.id}">
-      <span class="stats-navcard-t">${escapeHtml(s.label)}</span>
-      <span class="stats-navcard-d">${escapeHtml(STATS_NAV_BLURB[s.id] || "")}</span>
-      <span class="stats-navcard-c" aria-hidden="true">›</span>
-    </button>`).join("") + `</div>`;
 
 function yearInReview(rows, games) {
   const years = [...new Set(rows.map((r) => yearOf(r.date)).filter(Boolean))].sort((a, b) => b - a);
@@ -312,9 +303,7 @@ function renderStatsOverview(rows, games) {
       ${statCard(Math.round(totalSpent), "Total spent", "$", "", { icon: "i-package" })}
       ${statCard(Math.round(collectionVal), "Collection value", "$", "", { icon: "i-trend" })}
       ${statCard(avgGapMo != null ? avgGapMo : null, "Avg buy→finish", "", " mo", { icon: "i-calendar" })}
-    </div>
-    <h2 class="stat-sec">Dig in</h2>
-    ${statsNavGrid()}`;
+    </div>`;
 }
 
 // Completed — playthroughs, taste, and you against the critics.

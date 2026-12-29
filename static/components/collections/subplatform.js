@@ -68,7 +68,7 @@ function spRuleEditHtml(r, i, ed, st) {
   const ex = st.samples[i] || [];
   const n = st.counts[i] || 0;
   const preview = n
-    ? `${n.toLocaleString()} game${n !== 1 ? "s" : ""} in ${ex.length.toLocaleString()} bucket${ex.length !== 1 ? "s" : ""}:
+    ? `${n.toLocaleString()} game${n !== 1 ? "s" : ""} in ${ex.length.toLocaleString()} group${ex.length !== 1 ? "s" : ""}:
        ${ex.slice(0, 6).map((k) => `<b>${escapeHtml(k)}</b>`).join(" · ")}${ex.length > 6 ? " …" : ""}`
     : "No game gets this far and matches. A rule above takes them first, or nothing matches.";
   return `<section class="spx-edit" aria-label="Rule ${i + 1}">
@@ -78,7 +78,7 @@ function spRuleEditHtml(r, i, ed, st) {
       <div class="pick-builder" id="spBuilder">${pickGroupHtml(r.tree, [])}</div>
       <em>Only games no rule above has already taken.</em>
     </div>
-    <div class="spx-f"><span>Bucket name</span>
+    <div class="spx-f"><span>Group name</span>
       <ol class="spx-parts">${r.label.map((p, j) => spPartHtml(p, j, r.label.length, ed)).join("")}</ol>
       <div class="spx-padd">
         <button type="button" class="btn ghost" data-sp="padd" data-t="text">${icon("i-plus", 12)} Text</button>
@@ -109,7 +109,7 @@ function spPartHtml(p, j, n, ed) {
     body = `<span class="spx-kind">Field</span>
       <select data-spp="${j}" data-k="f" aria-label="Field">${spOpts(cols, p.f)}</select>
       <input type="text" data-spp="${j}" data-k="or" value="${escapeHtml(p.or || "")}" placeholder="If blank…"
-        title="Text to use when the cell is blank. Left empty, a blank cell leaves the game out of every bucket."
+        title="Text to use when the cell is blank. Left empty, a blank cell leaves the game out of every group."
         aria-label="If the cell is blank, use">`;
   } else if (p.t === "if") {
     const w = p.when || { f: "", v: [], n: 0 };

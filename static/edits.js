@@ -70,7 +70,7 @@ async function editPost(row, column, value, sheet, opts) {
     body = await fetchJSON("api/edits", { json: { key, column, value, sheet } });
   } catch (e) {
     showToast(e.status ? apiErrorMessage(e, "The sheet’s schema refused that value")
-                       : "Offline — the edit wasn’t saved");
+                       : "You’re offline, so the edit wasn’t saved");
     return null;
   }
   // The server coerced it (0.85 from "85", a label from a code), so take ITS value
@@ -78,7 +78,7 @@ async function editPost(row, column, value, sheet, opts) {
   // overlay would disagree about what was written.
   editApplyLocal(row, column, body.value, body.derived, opts && opts.quiet);
   if (body.counts) { EDIT_COUNTS = body.counts; editsPaintBadge(); }
-  if (body.rows > 1) showToast(`Saved — ${body.rows} rows share that match key`, "i-edit");
+  if (body.rows > 1) showToast(`Saved to ${body.rows} rows that share that match key`, "i-edit");
   return body;
 }
 
@@ -411,7 +411,7 @@ async function deWrite(row, changes, sheet) {
       body = await fetchJSON(`api/games/${encodeURIComponent(row._rowId)}`, {
         method: "PATCH", json: Object.fromEntries(changes.map((c) => [c.col, c.value])) });
     } catch (e) {
-      showToast(e.status ? apiErrorMessage(e, "The sheet’s schema refused that") : "Offline — nothing was saved");
+      showToast(e.status ? apiErrorMessage(e, "The sheet’s schema refused that") : "You’re offline, so nothing was saved");
       return false;
     }
     for (const k of Object.keys(row)) if (!k.startsWith("_")) delete row[k];
@@ -636,7 +636,7 @@ function wirePlaythroughs(body, row, hours, recount) {
           json: { igdbId: null, platform: row.platform, sheet: "completed", fields } });
       } catch (e) {
         btn.disabled = false; btn.textContent = "Save playthrough";
-        return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "Offline — nothing was saved.");
+        return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "You’re offline, so nothing was saved.");
       }
       (DATA.sheets.completed || (DATA.sheets.completed = { columns: [], rows: [] })).rows
         .push({ ...res.fields, _rowId: res.rowId, _added: true, _k: res.matchKey });

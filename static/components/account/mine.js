@@ -17,9 +17,9 @@ function minePillsHtml(key) {
       // the sheet: keep the ownership, skip the redundant number.
       pills.push(`<span class="mine-pill plat">Owned ${escapeHtml(verb)}</span>`);
     if (it.ach && it.ach.total)
-      pills.push(`<span class="mine-pill plat">🏆 ${it.ach.unlocked}/${it.ach.total}</span>`);
+      pills.push(`<span class="mine-pill plat">${icon("i-trophy", 12)} ${it.ach.unlocked}/${it.ach.total}</span>`);
     if (it.review)
-      pills.push(`<span class="mine-pill plat">${it.review.recommended ? "👍" : "👎"} Reviewed ${escapeHtml(verb)}</span>`);
+      pills.push(`<span class="mine-pill plat">${it.review.recommended ? "Recommended" : "Not recommended"} ${escapeHtml(verb)}</span>`);
   }
   return pills.join("");
 }
@@ -108,7 +108,7 @@ function mineReviewHtml(provider, d) {
   if (!r || (!r.text && r.recommended == null)) return "";
   const label = MINE_PROVIDERS[provider].label;
   const verdict = r.recommended == null ? ""
-    : `<b class="${r.recommended ? "rating-good" : "rating-bad"}">${r.recommended ? "👍 Recommended" : "👎 Not recommended"}</b>`;
+    : `<b class="${r.recommended ? "rating-good" : "rating-bad"}">${r.recommended ? "Recommended" : "Not recommended"}</b>`;
   const facts = [r.hoursAtReview != null ? `${r.hoursAtReview} hrs at review` : null,
                  r.postedAt || null].filter(Boolean).join(" · ");
   return panelHtml({ className: "mine-rev",

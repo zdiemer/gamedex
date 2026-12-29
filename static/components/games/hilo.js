@@ -118,7 +118,7 @@ function hlPracticeHtml() {
   }
   return `<div class="dx-practice">
     <div class="dx-practice-h"><b>Endless practice</b>
-      <span class="muted">${HL.over ? "Deck's done — deal another." : "Or drill a stat of your choosing."}</span></div>
+      <span class="muted">${HL.over ? "Deck's done. Deal another." : "Or drill a stat of your choosing."}</span></div>
     <div class="dx-chips">${chips}</div>
     <div class="px-guess"><button class="btn" id="hlPracticeGo">Deal a deck</button></div>
   </div>`;
