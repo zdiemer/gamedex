@@ -150,7 +150,7 @@ function swipeCardHtml(x) {
         <span class="sw-score ${ratingClass(row.predicted || 0)}"><b>${pct}</b><small>predicted</small></span>
       </div>
       <div class="sw-info">
-        <div class="sw-kicker"><span>IGDB MATCH</span><span>${escapeHtml(row.confidence || "")} confidence</span></div>
+        ${row.confidence ? `<div class="sw-kicker">${escapeHtml(row.confidence)} confidence</div>` : ""}
         <h1>${escapeHtml(row.title || "Untitled")}</h1>
         <div class="sw-meta">${[(meta && meta.release) || rec.year,
           ...(meta && meta.platforms || rec.platforms || []).slice(0, 3)]
@@ -222,8 +222,7 @@ function renderSwipe() {
   }
   const remaining = swipeDeck().length;
   host.innerHTML = `<div class="sw-shell"><header class="sw-head">
-      <div><span class="sw-eyebrow">${icon("i-sparkle", 13)} FOR YOU</span>
-        <h2>Find your next game</h2><p>Left to pass. Right to add it to Wishlist and Pending edits.</p></div>
+      <div><h2>Find your next game</h2><p>Left to pass. Right to add it to Wishlist and Pending edits.</p></div>
       <div class="sw-head-tools"><div class="sw-progress"><b>${remaining.toLocaleString()}</b><span>matches left</span>
         <small>${_swipeAccepted} wanted · ${_swipePassed} passed this session</small></div>
         <button class="sw-settings-btn" type="button" data-sw-settings aria-label="Deck settings">

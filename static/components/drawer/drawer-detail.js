@@ -75,7 +75,7 @@ function detailHtml(d, row) {
           const cover = s.cover ? IMG(s.cover, "cover_small") : coverSrc(ENRICH[s.row._k], "cover_small");
           const mark = s.row.completed ? `<i class="sim-done" title="Beaten">✓</i>`
             : s.row.owned ? `<i class="sim-owned" title="Owned">●</i>` : "";
-          return `<button class="sim" data-simk="${escapeHtml(String(s.row._k || ""))}" title="${escapeHtml(s.name + (s.why ? " — " + s.why : ""))}">
+          return `<button class="sim" data-simk="${escapeHtml(String(s.row._k || ""))}" title="${escapeHtml(s.name + (s.why ? ": " + s.why : ""))}">
             ${cover ? `<img loading="lazy" src="${escapeHtml(cover)}" alt="">` : `<span class="sim-ph">${icon("i-library", 18)}</span>`}
             ${mark}
             <span>${escapeHtml(s.name)}</span>

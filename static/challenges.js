@@ -330,7 +330,7 @@ const CHALLENGES = [
     groupBy: "limitedPrint",
   },
   {
-    id: "translation", icon: "🈳", name: "One Per Fan Translation",
+    id: "translation", icon: "i-globe", name: "One Per Fan Translation",
     blurb: "Beat a fan-translated game on every platform. These imports only exist in English thanks to someone's weekend.",
     domain: (r) => r.english === "Full" && !r.owned,
     clear: (r) => r.english === "Full",
@@ -657,7 +657,7 @@ function chSortBuckets(res, map) {
 
 // Which lap you're on. A challenge nobody has finished yet has no laps to count and
 // is simply running over the whole library, which is what "all time" says.
-const chPathLabel = (res) => (res.paths.length ? `path ${res.paths.length + 1}` : "all time");
+const chPathLabel = (res) => (res.paths.length ? `round ${res.paths.length + 1}` : "all time");
 
 /* The cleared buckets, as a wrapping horizontal timeline.
 

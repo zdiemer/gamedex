@@ -78,7 +78,7 @@ class EpicUserClient(BaseUserClient):
                                    "Content-Type": "application/x-www-form-urlencoded"},
                           timeout=HTTP_TIMEOUT)
         if r.status_code in (400, 401):
-            raise ValueError("Epic rejected the code — get a fresh authorizationCode"
+            raise ValueError("Epic rejected the code. Get a fresh authorizationCode"
                              " from the login link (codes are single-use)")
         r.raise_for_status()
         j = r.json()

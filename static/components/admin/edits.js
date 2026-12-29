@@ -49,7 +49,7 @@ function editsQuickHtml(row) {
         <span class="ql-dates muted">${[["Started", row.dateStarted], ["Finished", row.dateCompleted]]
           .filter(([, v]) => v).map(([l, v]) => `${l} ${esc(fmtDate(v))}`).join(" · ")}</span></div>
       ${row._rowId ? `<div class="ql-note muted">This game was added here and isn’t in the
-        spreadsheet yet — ${icon("i-edit", 11)} its cells live in the overlay.
+        spreadsheet yet. ${icon("i-edit", 11)} Its details are saved here until it is.
         <button class="linkbtn danger" data-ql-unadd="${esc(row._rowId)}">Discard it</button></div>` : ""}
     </div></details>`;
 }
@@ -489,7 +489,7 @@ function openAddGame(prefill, opts) {
         platform, sheet, fields } });
     } catch (e) {
       save.disabled = false; save.textContent = order ? "Add the order" : "Add to library";
-      return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "Offline — nothing was saved.");
+      return fail(e.status ? apiErrorMessage(e, "That didn’t go in.") : "You’re offline, so nothing was saved.");
     }
     // Put it in the live dataset so it's searchable and faceted without a reload,
     // shaped exactly like the row the server injected.
@@ -594,12 +594,12 @@ function openPendingEdits() {
     m.body.innerHTML =
       (body.fields.length || body.added.length
         ? `<p class="ce-note">Nothing here has been written to the workbook. Type it into the
-             spreadsheet when you’re next in it — each edit retires itself on the poll after
-             the sheet agrees, so this list empties on its own.</p>`
+             spreadsheet when you’re next in it. Each edit drops off this list by itself once
+             the sheet matches.</p>`
         : `<p class="ce-note">Nothing staged. Everything on the site matches the spreadsheet.</p>`)
       + section("Conflicts", "The spreadsheet changed under these after you edited them here, so the sheet is winning. Keep yours to re-apply it over the new value.", conflicts.map(fieldRow).join(""))
       + section("Edits", "Staged cell changes, newest first.", plain.map(fieldRow).join(""))
-      + section("Orphans", "The row these belonged to is no longer in the sheet — renamed, re-platformed or deleted.", orphans.map(fieldRow).join(""))
+      + section("Orphans", "The row these belonged to is no longer in the sheet. It was renamed, moved to another platform or deleted.", orphans.map(fieldRow).join(""))
       + section("Added games", "Rows that exist only here. They step aside automatically once the same game turns up in the sheet.", body.added.filter((a) => !a.retiredAt).map(addedRow).join(""));
 
     m.body.querySelectorAll(".ed-pend[data-col]").forEach((el) => {

@@ -103,7 +103,7 @@ async function jbNext(pushHistory = true) {
   const seq = ++JB.seq;
   const pool = jbPool();
   if (!pool.length) {
-    showToast(ENRICH_READY ? "No playable soundtracks in that pool." : "Soundtracks are still loading — try again in a moment.", "i-music");
+    showToast(ENRICH_READY ? "No playable soundtracks in that pool." : "Soundtracks are still loading. Try again in a moment.", "i-music");
     if (!JB.cur) jbStop();
     return;
   }
@@ -318,7 +318,7 @@ function jbMediaSession(cur, trk) {
     const art = coverSrc(e, "cover_big");
     navigator.mediaSession.metadata = new MediaMetadata({
       title: trk.name || "",
-      artist: [cur.row.title, (e && e.composers || [])[0]].filter(Boolean).join(" — "),
+      artist: [cur.row.title, (e && e.composers || [])[0]].filter(Boolean).join(" · "),
       album: cur.album.name || "",
       artwork: art ? [{ src: art, sizes: "512x512", type: "image/jpeg" }] : [],
     });

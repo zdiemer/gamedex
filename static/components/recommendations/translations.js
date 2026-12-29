@@ -63,8 +63,8 @@ function translationsReady() {
     // "ready: false" means the first crawl is still walking the archive — an empty page
     // then is a work-in-progress, not an answer, and saying so avoids looking broken.
     host.innerHTML = TRANSLATIONS && !TRANSLATIONS.ready
-      ? twMsg(`Still reading through the back catalogue — around seven thousand patches,
-          fetched politely. New translations will appear here as they land.`)
+      ? twMsg(`Still loading the back catalogue of around seven thousand patches.
+          New translations will appear here as they land.`)
       : twMsg("No English translations found yet.");
     return false;
   }
@@ -105,7 +105,7 @@ function twDrawerHtml(row) {
   // you are looking at a download link, "who wrote this text" is the thing you want to
   // know, and the Quality facet is three screens away.
   const machine = t.machine
-    ? `<div class="tw-drawer-note">${icon("i-alert", 13)} Machine translated — expect rough edges.</div>`
+    ? `<div class="tw-drawer-note">${icon("i-alert", 13)} Machine translated, so expect rough edges.</div>`
     : "";
   // Any row that joined to the sheet says so, not just the ones that alerted — "this
   // is already in your collection" is worth knowing even when the patch is an addendum

@@ -38,7 +38,7 @@ function twopRender(host) {
   host.innerHTML = evHeroHtml(ev, {
     note: pool.length
       ? `${pool.length.toLocaleString()} games on your shelf list local co-op or split screen.`
-      : `No co-op games matched yet. That rung reads IGDB's game modes, so it fills in as enrichment lands, and the picker's “any game” tick works meanwhile.`,
+      : `No co-op games found yet. Game details may still be loading. Until then, tick “any game” in the picker.`,
   }) + `<div class="ev-wrap">
     <div class="ev-nights">${Array.from({ length: TWOP_N }, (_, i) => twopNightHtml(i)).join("")}</div>
     ${evPickerHtml(used)}

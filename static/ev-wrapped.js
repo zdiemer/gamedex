@@ -109,7 +109,7 @@ evRegister({
     if (!done.length) return `${y} is on the sheet. Nothing marked finished yet, but the rest of it is ready.`;
     return `${done.length} finished. ${Math.round(hours).toLocaleString()} hours. ${bought.toLocaleString()} bought. Ready when you are.`;
   },
-  meter: () => ({ pct: null, text: `generated from ${evRows().length.toLocaleString()} rows` }),
+  meter: null,
   render: wrapRender,
   reset: () => {},
 });

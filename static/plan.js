@@ -138,7 +138,7 @@ function planAdd(key, trackId) {
   if (!planTrack(track)) return;
   const rest = planList().filter((p) => p && p.key !== key);
   if (rest.filter((p) => p.track === track).length >= PLAN_MAX_TRACK) {
-    showToast(`That lane holds ${PLAN_MAX_TRACK} games — finish or drop one first`, "i-alert");
+    showToast(`That lane holds ${PLAN_MAX_TRACK} games. Finish or drop one first`, "i-alert");
     return;
   }
   planSaveList([...rest, { track, key }]);
@@ -343,13 +343,13 @@ const planState = { track: null, q: "", sort: "fit", filter: "all", page: 1 };
 const PLAN_FILTERS = [
   { id: "all", label: "Everything" },
   { id: "upnext", label: "Up next & on hold", hint: "What the sheet's Status cell already says you meant to play" },
-  { id: "clears", label: "Clears a bucket", hint: "Beating it knocks out at least one unclaimed challenge bucket" },
-  { id: "only", label: "Only game that clears", hint: "A bucket no other unplayed game in the library can clear" },
+  { id: "clears", label: "Clears a challenge group", hint: "Beating it clears at least one group you still need in a challenge" },
+  { id: "only", label: "Only game that clears", hint: "A challenge group no other unplayed game in the library can clear" },
   { id: "slate", label: "On a theme slate", hint: "Already rolled onto one of the Themes slates" },
 ];
 const PLAN_SORTS = [
   { id: "fit", label: "Priority" },
-  { id: "clears", label: "Buckets cleared" },
+  { id: "clears", label: "Groups cleared" },
   { id: "short", label: "Shortest first" },
   { id: "newest", label: "Newest first" },
   { id: "title", label: "A–Z" },

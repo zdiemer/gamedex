@@ -69,12 +69,12 @@ class XboxUserClient(BaseUserClient):
         # through, that body reads as "no achievements" and the app gets
         # permanently flagged noach — so it must raise, not return.
         if isinstance(j, dict) and j.get("limitType") == "Rate":
-            raise RuntimeError("OpenXBL rate limit hit — try later")
+            raise RuntimeError("OpenXBL rate limit hit, try later")
         return j
 
     def _check_response(self, r):
         if r.status_code == 429:
-            raise RuntimeError("OpenXBL hourly rate limit hit — try later")
+            raise RuntimeError("OpenXBL hourly rate limit hit, try later")
 
     @staticmethod
     def _headers(creds):
@@ -125,11 +125,11 @@ class XboxUserClient(BaseUserClient):
             code = e.response.status_code if e.response is not None else 0
             if code == 403:
                 raise ValueError("OpenXBL accepted the key but won't return your"
-                                 " Xbox data — open xbl.io and connect your Xbox"
+                                 " Xbox data. Open xbl.io and connect your Xbox"
                                  " (Microsoft) account, then make a new key")
             raise ValueError(f"OpenXBL error reading your library ({code})")
         if not (th.get("titles") or []):
-            raise ValueError("OpenXBL returned an empty Xbox library — connect the"
+            raise ValueError("OpenXBL returned an empty Xbox library. Connect the"
                              " right Microsoft account at xbl.io and try again")
         return {"displayName": name}
 

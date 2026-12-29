@@ -278,7 +278,7 @@ const HEALTH_CHECKS = [
     title: "Your playtime disagrees with the platform's clock",
     why: "Your Completion Time is 2× or more off the hours the platform itself recorded, "
        + "and the gap is at least an hour. Only counted when the row's platform matches the "
-       + "account that clocked it — a PS5 completion isn't judged by stray Steam hours. "
+       + "account that clocked it, so a PS5 completion isn't judged by stray Steam hours. "
        + "When several accounts clocked the same copy (the Xbox app shadow-tracks PC games "
        + "Steam already counts), only the LARGEST clock is judged, not the sum. Xbox Series "
        + "clocks also run hot: Quick Resume counts suspended time as played.",

@@ -156,10 +156,10 @@ function _renderGroups() {
           ${groupGameRow(s.next, s.games.indexOf(s.next))}
           ${s.skipped ? `<p class="fr-skip muted">Skipping ${escapeHtml(String(s.skipped.game.title))}${
             s.skipped.game.platform ? ` (${escapeHtml(String(s.skipped.game.platform))})` : ""
-          } — ${altWhy(s.skipped.played)}.</p>` : ""}
+          }: ${altWhy(s.skipped.played)}.</p>` : ""}
         </div>` : s.allPlayed ? `<div class="fr-next">
           <span class="h-eyebrow">Play next</span>
-          <p class="fr-skip muted">Nothing new left — every unfinished game here is one
+          <p class="fr-skip muted">Nothing new left. Every unfinished game here is one
              you've already played in another form.</p>
         </div>` : ""}
         <h2 class="ch-sec">In release order</h2>

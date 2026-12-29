@@ -98,11 +98,11 @@ const SOURCE_PANEL_DATA = {
     const rows = [["Main Story", h.main], ["Main + Extras", h.mainPlus], ["Completionist", h.hundred], ["All Styles", h.allStyles]]
       .filter(([, v]) => v != null);
     if (!rows.length && est == null) return null;
-    return { headingHtml: `⏱ HowLongToBeat`, bodyHtml: rows.map(([l, v]) => panelRowHtml({ labelHtml: `${l}`, valueHtml: `${fmtHours(v)}` })).join("") +
+    return { headingHtml: `${icon("i-clock", 14)} HowLongToBeat`, bodyHtml: rows.map(([l, v]) => panelRowHtml({ labelHtml: `${l}`, valueHtml: `${fmtHours(v)}` })).join("") +
       (h.url ? `<a class="hltb-link" href="${escapeHtml(h.url)}" target="_blank" rel="noopener">View on HowLongToBeat ↗</a>` : "") };
   }
   if (est != null)
-    return { headingHtml: `⏱ Playtime`, bodyHtml: panelRowHtml({ labelHtml: `Estimated (from sheet)`, valueHtml: `${fmtHours(est)}` }) };
+    return { headingHtml: `${icon("i-clock", 14)} Playtime`, bodyHtml: panelRowHtml({ labelHtml: `Estimated (from sheet)`, valueHtml: `${fmtHours(est)}` }) };
   return null;
 },
   metacritic(key) {

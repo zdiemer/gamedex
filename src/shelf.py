@@ -1786,7 +1786,7 @@ class Shelf:
         else:
             raw = self.option_image(key, face, src)
             if not raw:
-                raise LookupError("that picture isn't available yet — try again in a minute")
+                raise LookupError("that picture isn't available yet. Try again in a minute")
             im = _decode(raw, 1000)
         if im is not None:
             _save(im, path, 86)

@@ -55,7 +55,7 @@ class ItadClient:
     def _check_auth(self, r):
         if r.status_code in (401, 403) and not self._auth_warned:
             self._auth_warned = True
-            log.warning("ITAD rejected the credential (%s) — the price endpoints "
+            log.warning("ITAD rejected the credential (%s). The price endpoints "
                         "want the plain API KEY from isthereanydeal.com/apps/my/, "
                         "not the OAuth clientId/secret", r.status_code)
 

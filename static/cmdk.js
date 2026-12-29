@@ -31,14 +31,14 @@ function cmdkTabs() {
   // ten deep. It lives on Home. But it must still be REACHABLE, so the palette knows it,
   // and goTab gives it a real ?tab=picross URL you can link, reload and go Back out of.
   tabs.push({ id: "picross", label: "Daily Picross", icon: "i-target" });
-  tabs.push({ id: "dexle", label: "Dexle — guess the game", icon: "i-dice" });
-  tabs.push({ id: "hilo", label: "Daily Hi-Lo — higher or lower", icon: "i-trend" });
+  tabs.push({ id: "dexle", label: "Dexle: guess the game", icon: "i-dice" });
+  tabs.push({ id: "hilo", label: "Daily Hi-Lo: higher or lower", icon: "i-trend" });
   tabs.push({ id: "daily", label: "Daily games", icon: "i-dice" });
   // Seasonal, so it comes and goes: in season the palette reaches the event page like any
   // other, out of season it isn't offered (the URL still works — a link people saved in
   // October shouldn't 404 in March).
   if (spookInSeason())
-    tabs.push({ id: "spooktober", label: "Spooktober — your October calendar", icon: "i-pumpkin" });
+    tabs.push({ id: "spooktober", label: "Spooktober: your October calendar", icon: "i-pumpkin" });
   // The rest of the seasonal events, on the same terms: offered while they're on, always
   // reachable by URL. Out of season they'd be eleven dead entries in a palette that already
   // lists twenty (events.js owns the windows).

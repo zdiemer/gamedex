@@ -73,14 +73,16 @@ function evBannerHtml(ev) {
 function evHeroHtml(ev, opts = {}) {
   const m = ev.meter ? ev.meter() : null;
   const st = evPhase(ev);
+  // An empty eyebrow means the title already says it.
+  const eyebrow = ev.eyebrow ? ev.eyebrow() : "Seasonal event";
   const off = !evBannerOn(ev) && ev.window
     ? `<p class="ev-off">${escapeHtml(ev.offSeason || `${ev.name} runs ${evWindowText(ev)}. You're early, or late, but the page is yours to keep.`)}</p>`
     : "";
   return `<section class="ev-hero" style="${ev.skin}">
     <div class="ev-deco-wrap">${evDecoHtml(ev.deco)}</div>
     <div class="ev-hero-in">
-      <span class="h-eyebrow ev-eyebrow">${escapeHtml(ev.eyebrow ? ev.eyebrow() : "Seasonal event")}${
-        ev.window ? " · " + evYear(ev) : ""}</span>
+      ${eyebrow ? `<span class="h-eyebrow ev-eyebrow">${escapeHtml(eyebrow)}${
+        ev.window ? " · " + evYear(ev) : ""}</span>` : ""}
       <h1 class="ev-title big">${escapeHtml(evName(ev))}</h1>
       <p class="ev-pitch">${escapeHtml(ev.pitch ? ev.pitch() : "")}</p>
       ${off}

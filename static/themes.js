@@ -592,8 +592,8 @@ const THEMES = [
                                         anything containing a cyborg.
          cyberspace / transhumanism     +0 and +2, and the two were a comedy platformer.
        So the honest pool is the games IGDB itself calls cyberpunk, and it is 137 deep. */
-    note: "IGDB's cyberpunk keyword, on its own. Three wider rungs were tried and removed — " +
-          "each of them let in games that merely contain a cyborg or a bad government.",
+    note: "IGDB's cyberpunk keyword, on its own. Three wider rules were tried and dropped, " +
+          "because each let in games that merely contain a cyborg or a bad government.",
     match: (r) => thmKw(r).includes("cyberpunk"),
     skin: "--ev-disp:'Orbitron',var(--display);--ev-size:40px;--ev-dw:900;--ev-ls:.06em;" +
           "--ev-deco:#f472b6;--ev-fg:#fde7f6;--ev-fg-2:#c9a8c6;--ev-edge:rgba(244,114,182,.34);" +
@@ -616,7 +616,7 @@ const THEMES = [
     blurb: "the headset games, which the shelf hides",
     icon: "i-vr",
     n: 4,
-    note: "IGDB's Virtual Reality perspective — a real field it has always had — plus any " +
+    note: "IGDB's Virtual Reality perspective, plus any " +
           "row whose platform names a headset. Four rather than five: VR is an evening's " +
           "commitment even when the game is short.",
     match: (r) => thmPersp(r).includes("virtual reality")
@@ -641,9 +641,8 @@ const THEMES = [
     blurb: "games nobody wrote about",
     icon: "i-nosignal",
     n: 5,
-    note: "Two or fewer IGDB user ratings AND two or fewer critic scores. This is a claim " +
-          "about the ABSENCE of data, so it only counts games IGDB actually matched — " +
-          "otherwise every row the enricher failed on would look like a lost classic.",
+    note: "Two or fewer IGDB user ratings AND two or fewer critic scores. Only games found " +
+          "on IGDB count, because a game it couldn't match would look like a lost classic.",
     match: (r) => {
       const e = thmEn(r);
       if (!e.igdbId) return false;
@@ -669,7 +668,7 @@ const THEMES = [
     blurb: "the era that ended when the Wii arrived",
     icon: "i-crt",
     n: 5,
-    note: "IGDB's first release date, not the sheet's — so a Virtual Console or Mini " +
+    note: "IGDB's first release date, not the sheet's, so a Virtual Console or Mini " +
           "purchase is dated by the game (1986) rather than by the copy you own (2014). " +
           "2006 because that is where your shelf's generation line actually falls.",
     match: (r) => { const y = thmYear(r); return y != null && y < 2006; },
@@ -763,10 +762,9 @@ const THEMES = [
     blurb: "somebody is in charge and it isn't you",
     icon: "i-ban",
     n: 5,
-    note: "IGDB's dystopian keyword on its own — the rung Cyberpunk threw out, which is " +
-          "exactly right here: Orwell, NORCO, Black the Fall, the Oddworlds, the Syndicates, " +
-          "Half-Life 2. A theme that was a false positive somewhere else is not a bad " +
-          "predicate, it was a predicate in the wrong place.",
+    note: "IGDB's dystopian keyword on its own: Orwell, NORCO, Black the Fall, " +
+          "the Oddworlds, the Syndicates, Half-Life 2. It was too broad for Cyberpunk and is " +
+          "exactly right here.",
     match: (r) => thmKw(r).includes("dystopian"),
     skin: "--ev-disp:'Saira Stencil One',var(--display);--ev-size:42px;--ev-dw:400;--ev-ls:.02em;" +
           "--ev-deco:#f87171;--ev-fg:#f6eaea;--ev-fg-2:#b9a4a4;--ev-edge:rgba(248,113,113,.3);" +
@@ -813,7 +811,7 @@ const THEMES = [
        "bad games" pool, means 14,000 games you own are bad. */
     note: "Metacritic 54 or below; failing that, IGDB's critics under 55% with at least five " +
           "of them, or its players under 55% with at least thirty. A metascore of 70+ vetoes " +
-          "all of that — one small crowd's dislike does not outvote a real consensus.",
+          "all of that: one small crowd's dislike does not outvote a real consensus.",
     match: (r) => {
       const e = thmEn(r);
       if (!e.igdbId) return false;
@@ -860,7 +858,7 @@ const THEMES = [
 
        Three rather than five: 66 games deep and every one of them is a headliner. A slate of
        five Essentials is not a shortlist, it is a year. */
-    note: "Metacritic 90 or better — their line for universal acclaim, not a softer one — on " +
+    note: "Metacritic 90 or better, their line for universal acclaim, on " +
           "a game you marked Must Play or Will Play. IGDB's critics stand in at 90% only for " +
           "games Metacritic never scored, never to overrule a score it did give.",
     match: (r) => {
@@ -928,8 +926,8 @@ const THEMES = [
 
        And DLC is out, which is five games and the easiest call in the file: a two-hour
        expansion is short because it is an add-on, not because it is a small whole game. */
-    note: "Three hours or less — the same line Under Three draws, from the same playtime " +
-          "(HLTB, then VNDB, then the sheet) — on a game whose critic score is 85 or better, " +
+    note: "Three hours or less, the same limit Under Three uses, with the same playtime " +
+          "(HLTB, then VNDB, then the sheet), on a game whose critic score is 85 or better, " +
           "or failing any critic score, IGDB's players at 85% with thirty votes behind them. " +
           "Not DLC, and not fighting, racing or sports games: HLTB's main story for those " +
           "times one arcade ladder, which is why Tekken 3 looks like a two-hour game.",
@@ -967,7 +965,7 @@ const THEMES = [
     blurb: "you will be asked to try again",
     icon: "i-flame",
     n: 3,
-    note: "IGDB spells it soulslike, one word — the hyphenated and spaced variants match " +
+    note: "IGDB spells it soulslike, one word. The hyphenated and spaced variants match " +
           "nothing, and soulsborne matches nothing either. Three rather than five, because " +
           "the shortest game in this pool is still forty hours of dying.",
     match: (r) => thmKw(r).includes("soulslike"),
@@ -1030,7 +1028,7 @@ const THEMES = [
        Requiring BOTH was tried (84 games) and is worse, not better — it drops Baldi's
        Basics, despelote and Thirsty Suitors for the crime of not also carrying a theme tag.
        One good signal beats two signals ANDed together when the second one is noise. */
-    note: "IGDB's humour keywords — humor, comedy, parody, satire, slapstick. Deliberately " +
+    note: "IGDB's humour keywords: humor, comedy, parody, satire, slapstick. Deliberately " +
           "not its comedy THEME, which is 759 games on this shelf and includes Super Meat Boy: " +
           "that tag means a game has jokes in it, not that a game is a comedy.",
     match: (r) => thmAny(thmKw(r), "humor", "humour", "comedy", "parody", "satire", "funny", "slapstick"),
@@ -1060,7 +1058,7 @@ const THEMES = [
        narrow thing. `scrolling shooter` and `vertical scrolling` add five each and bring
        Metal Slug Anthology, which is a run-and-gun. `danmaku` matches nothing at all. */
     note: "IGDB's bullet hell keyword, alone. shmup would add 23 more (Gradius, Truxton, " +
-          "CYGNI) but a shmup is the family, not the thing — say the word and they can join.",
+          "CYGNI) but a shmup is the wider family, so those stay out.",
     match: (r) => thmKw(r).includes("bullet hell"),
     skin: "--ev-size:44px;--ev-dw:800;--ev-ls:.04em;" +
           "--ev-deco:#e879f9;--ev-fg:#fbeafe;--ev-fg-2:#bb9ac4;--ev-edge:rgba(232,121,249,.32);" +
@@ -1095,7 +1093,7 @@ const THEMES = [
        Indiana Jones) is deliberately not in the pattern; those are the engine's descendants,
        not the style's. */
     note: "IGDB's boomer shooter keyword, plus any shooter built on GZDoom, id Tech 1-3, " +
-          "Build or Quake — the engines are the tell. id Tech 4 and up are excluded on " +
+          "Build or Quake. The engine gives it away. id Tech 4 and up are excluded on " +
           "purpose: Doom Eternal is the engine's descendant, not the style's.",
     match: (r) => {
       if (thmKw(r).includes("boomer shooter")) return true;
@@ -1124,7 +1122,7 @@ const THEMES = [
     blurb: "it ends when you lose, not when you win",
     icon: "i-coin",
     n: 5,
-    note: "IGDB's high score keyword — games built around a number going up rather than a " +
+    note: "IGDB's high score keyword: games built around a number going up rather than a " +
           "story running out. There is nothing to finish here, which makes the slate's own " +
           "idea of finished a bit funny: the sheet decides, same as everywhere else.",
     match: (r) => thmKw(r).includes("high score"),
@@ -1160,7 +1158,7 @@ const THEMES = [
                               the game being an adaptation of something. GT's cars are
                               licensed; Gran Turismo is not a licensed game.
          unlicensed game      literally the inverse, and it would be a fine theme of its own. */
-    note: "IGDB's licensed game keyword plus its \"based on\" family — movie, anime, comics, " +
+    note: "IGDB's licensed game keyword plus its \"based on\" family: movie, anime, comics, " +
           "TV, book, manga, toy, brand, tabletop. Not public-domain works (nobody signed " +
           "anything for Dracula) and not licensed soundtracks, which are an asset, not an " +
           "adaptation.",
@@ -1203,10 +1201,10 @@ const THEMES = [
        Vengeance DLC get in, both correctly.
 
        Three to a slate: there are twenty of these in the entire collection. */
-    note: "Three rungs, and one of them breaks this file's own rule: IGDB's typing keyword, " +
+    note: "Any of three ways in: IGDB's typing keyword, " +
           "a hand-list of four that never say it (Textorcist, Cryptmaster, Type:Rider, Icarus " +
-          "Proudbottom), and \"typing\" in the title — which across 14,916 rows catches eleven " +
-          "games and all eleven are typing games.",
+          "Proudbottom), and \"typing\" in the title, which " +
+          "has only ever caught real typing games.",
     match: (r) => {
       const k = thmKw(r);
       if (k.includes("typing") || k.includes("keyboard game")) return true;
@@ -1247,7 +1245,7 @@ const THEMES = [
        compilation can mean finishing a game inside it, but that is not another version of
        the game and would turn this into a broader replay theme. */
     note: "An unfinished port, remaster, remake, expanded edition or original whose version " +
-          "family contains a game you already finished. The link can run either way — beat " +
+          "family contains a game you already finished. The link can run either way: beat " +
           "the remake and the original counts too. Games only played inside a compilation " +
           "are excluded: that is a bundle, not another version.",
     match: (r) => {
@@ -1575,9 +1573,9 @@ const THEMES = [
     blurb: "the phone in one hand, one thumb on the glass",
     icon: "i-phone",
     n: 5,
-    note: "Games this phone can actually run — native iOS, a Browser game, a system Delta " +
-          "emulates, or a RomM folder EmulatorJS plays in Safari (its streaming-only folders, " +
-          "PC, Switch and the modern consoles are out) — crossed with input one thumb can " +
+    note: "Games this phone can actually run (native iOS, a Browser game, a system Delta " +
+          "emulates, or a RomM folder EmulatorJS plays in Safari, but not its streaming-only folders, " +
+          "PC, Switch or the modern consoles) that also take input one thumb can " +
           "reach: the sheet's untimed genres (turn-based and tactics RPGs, visual novels, card " +
           "and board games, text adventures, point-and-click, hidden object), IGDB's equivalents " +
           "with no real-time genre beside them, runners, match-3 and idlers, and selected " +
@@ -1605,8 +1603,8 @@ const THEMES = [
     blurb: "nobody saw a thing",
     icon: "i-eye",
     n: 5,
-    note: "The sheet's Stealth Action genre — Metal Gear, Splinter Cell, Hitman, Thief, Tenchu " +
-          "— plus tactics games IGDB files under stealth (Commandos, Shadow Tactics) and selected " +
+    note: "The sheet's Stealth Action genre (Metal Gear, Splinter Cell, Hitman, Thief, Tenchu) " +
+          "plus tactics games IGDB files under stealth (Commandos, Shadow Tactics) and selected " +
           "sneaking games filed elsewhere, like Mark of the Ninja, Invisible, Inc. and Gunpoint. " +
           "IGDB's stealth theme alone does not qualify: it marks any game with a sneaking level.",
     match: thmStealth,
@@ -1631,8 +1629,8 @@ const THEMES = [
     blurb: "run the place, grow the numbers",
     icon: "i-trend",
     n: 5,
-    note: "Simulation games about running something — a city, a colony, a shop, a studio, a " +
-          "dungeon: Cities: Skylines, Two Point, Kairosoft, Prison Architect and more. Needs the " +
+    note: "Simulation games about running something, be it a city, a colony, a shop, a studio, a " +
+          "dungeon. Think Cities: Skylines, Two Point, Kairosoft, Prison Architect and more. Needs the " +
           "sheet's Simulation genre plus an IGDB management, city-builder, tycoon or colony tag or " +
           "business theme. Farm and village life sims (Harvest Moon, Story of Seasons, Rune " +
           "Factory, Animal Crossing, Stardew) are left out: their shop is backdrop, not the game.",
@@ -1790,7 +1788,7 @@ const THEMES = [
           "Counts the full Gamedex list, including finished, unowned and unplayable games, " +
           "not every release ever published. Platforms need at least 100 distinct games; " +
           "developers and franchises need at least 10 distinct games across the list. " +
-          "Uses known sheet and enrichment categories; missing metadata can affect uniqueness.",
+          "Uses the genres and tags we know about; missing details can affect uniqueness.",
     match: (r) => thmOnlyReasons().has(r._k),
     reason: (r) => (thmOnlyReasons().get(r._k) || []).join(" · "),
     skin: "--ev-disp:var(--display);--ev-size:44px;--ev-dw:800;--ev-ls:.01em;" +
@@ -2028,7 +2026,7 @@ function thmResize(t, n) {
   if (n === run.n) return;
   if (n < run.slate.length) {
     const keep = run.slate.filter((k) => k && (thmPinned(run, k) || thmIsDone(run, k)));
-    if (keep.length > n) { showToast(`${keep.length} are pinned or finished — unpin one first`); return; }
+    if (keep.length > n) { showToast(`${keep.length} are pinned or finished. Unpin one first`); return; }
     const rest = run.slate.filter((k) => k && !keep.includes(k));
     run.slate = keep.concat(rest).slice(0, n);
   }
@@ -2184,7 +2182,7 @@ evRegister({
     // Not "on your shelf" any more — the pool is every playable one you haven't finished,
     // and some of them you don't own (thmEligible).
     if (!filled) return `${thmPool(t).length.toLocaleString()} ${thmNoun(t)} you could play, unfinished. Roll ${run.n} of them.`;
-    if (thmComplete(run)) return `${t.blurb} — and the whole slate is finished. Roll it again for the next ${run.n}.`;
+    if (thmComplete(run)) return `${t.blurb.charAt(0).toUpperCase()}${t.blurb.slice(1)}, and the whole slate is finished. Roll it again for the next ${run.n}.`;
     if (!done) return `${evPlural(filled, "game", "games")} on the slate: ${t.blurb}. Nothing finished yet, and nothing is asking you to hurry.`;
     // Against run.n, not against `filled`, and the meter agrees: the slate size is the
     // commitment, so an empty slot is a slot still to play rather than one that doesn't count.

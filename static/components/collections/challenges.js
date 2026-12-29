@@ -20,15 +20,11 @@ function chCardHtml(res) {
   return `<button class="ch-card${done ? " ch-done" : ""}" data-ch="${c.id}">
     <div class="ch-card-top">
       <span class="ch-icon">${glyph(c.icon, 20)}</span>
-      ${chRing(res.pct)}
+      <span class="muted">${escapeHtml(chPathLabel(res))}</span>
     </div>
     <h3>${escapeHtml(c.name)}</h3>
     <div class="ch-count"><b>${cleared.size}</b> of ${total} cleared</div>
     <div class="ch-bar"><span style="width:${(res.pct * 100).toFixed(1)}%"></span></div>
-    <div class="ch-foot">
-      <span>${remaining.size ? `${remaining.size} to go` : "Complete!"}</span>
-      <span class="muted">${escapeHtml(chPathLabel(res))}</span>
-    </div>
     ${times}</button>`;
 }
 
@@ -62,7 +58,7 @@ function chTimelineHtml(cleared) {
     // beaten in that bucket since) ran the note to three lines and swallowed the cover it was
     // sitting on, for a number nobody came here to read. It lives in the tooltip.
     const tip = `${row.title} · cleared ${key} on ${chWhenLong(row)}`
-      + (also ? ` (${also} more completed in this bucket since)` : "");
+      + (also ? ` (${also} more completed in this group since)` : "");
     const card = posterCardHtml(row, {
       cls: "chtl-card",
       note: `<b>${escapeHtml(String(key))}</b> · ${escapeHtml(chWhen(row))}`,
@@ -98,18 +94,18 @@ function chPathsHtml(res) {
     // would be the one chSpanText already printed on the end of the span.
     return `<details class="ch-path">
       <summary>
-        <span class="ch-path-n">Path ${i + 1}</span>
+        <span class="ch-path-n">Round ${i + 1}</span>
         <span class="ch-path-span">${escapeHtml(chSpanText(firsts))}</span>
-        <span class="muted">${p.cleared.size} bucket${p.cleared.size !== 1 ? "s" : ""} ·
+        <span class="muted">${p.cleared.size} group${p.cleared.size !== 1 ? "s" : ""} ·
           ${p.games.toLocaleString()} game${p.games !== 1 ? "s" : ""} completed</span>
         <span class="ch-path-done">✓ cleared</span>
       </summary>
       ${chTimelineHtml(p.cleared)}
     </details>`;
   }).reverse().join("");   // most recent first — Path 1 is the deepest history
-  return `<h2 class="ch-sec">Paths already walked <span class="muted">${res.paths.length}</span></h2>
-    <p class="ch-hint">Every time the last bucket fell the slate wiped and a new path opened.
-      These are the routes you took — open one for the games that cleared it.</p>
+  return `<h2 class="ch-sec">Finished rounds <span class="muted">${res.paths.length}</span></h2>
+    <p class="ch-hint">Clearing the last group finishes a round and starts the next. Open a round
+      to see the games that cleared it.</p>
     <div class="ch-paths">${html}</div>`;
 }
 
@@ -172,7 +168,7 @@ function chLedgerHtml(results) {
   }).join("");
   return `<div class="chled-wrap">
     <h2 class="ch-sec">Recently cleared <span class="muted">last ${items.length}</span></h2>
-    <p class="ch-hint">The last games to knock a group out, newest first — one game often
+    <p class="ch-hint">The last games to knock a group out, newest first. One game often
       clears several at once. Tap a game for its details, or a group for its challenge.</p>
     <ol class="chled">${rows}</ol>
   </div>`;
@@ -195,9 +191,9 @@ function chDrawerHtml(row) {
       ? `${rivals} other candidate${rivals !== 1 ? "s" : ""}`
       : "nothing else left";
     const tip = `${c.name}: "${key}" is still to clear`
-      + (rivals ? ` — ${rivals} other unplayed game${rivals !== 1 ? "s" : ""} could clear it too`
-                : " — no other unplayed game in the collection can clear it")
-      + (est ? ". Bucketed on the estimated playtime; the real completion time decides it." : "");
+      + (rivals ? `, and ${rivals} other unplayed game${rivals !== 1 ? "s" : ""} could clear it too`
+                : ", and no other unplayed game in the collection can clear it")
+      + (est ? ". Grouped by the estimated playtime; the real completion time decides it." : "");
     return `<li><button class="chd-row${rivals ? "" : " chd-only"}" data-chgo="${escapeHtml(String(c.id))}"
       title="${escapeHtml(tip)}">
       <span class="ch-icon">${glyph(c.icon, 18)}</span>
@@ -208,7 +204,7 @@ function chDrawerHtml(row) {
 
   return `<div class="mine-sect chd-sect">
     <h3>${icon("i-target", 15)} Beating this would clear
-      <span class="muted">${hits.length} bucket${hits.length !== 1 ? "s" : ""} across ${chals} challenge${chals !== 1 ? "s" : ""}</span></h3>
+      <span class="muted">${hits.length} group${hits.length !== 1 ? "s" : ""} across ${chals} challenge${chals !== 1 ? "s" : ""}</span></h3>
     <ol class="chd-list">${items}</ol>
   </div>`;
 }
@@ -251,13 +247,13 @@ function renderChallenges() {
     host.innerHTML =
       `<div class="ch-hero">
          <h1>Challenges</h1>
-         <p>One game per platform, per genre, per year, per letter… Progress is read straight from the sheet, over everything you've ever completed: a bucket clears the day you beat something in it, and clearing the last one you can reach starts the whole challenge over.</p>
+         <p>One game per platform, per genre, per year, per letter… Everything you've ever completed counts. Clear every group you can reach and the challenge starts a new round.</p>
          <div class="ch-hero-stats">
            <span><b>${all.length}</b> challenges</span>
-           <span><b>${totalCleared.toLocaleString()}</b> buckets cleared</span>
+           <span><b>${totalCleared.toLocaleString()}</b> groups cleared</span>
            <span><b>${(totalBuckets - totalCleared).toLocaleString()}</b> to go</span>
            ${finished ? `<span><b>${finished}</b> completed</span>` : ""}
-           ${walked ? `<span><b>${walked.toLocaleString()}</b> paths walked</span>` : ""}
+           ${walked ? `<span><b>${walked.toLocaleString()}</b> round${walked !== 1 ? "s" : ""} finished</span>` : ""}
          </div>
        </div>
        <div class="ch-grid">${results.map(chCardHtml).join("")}
@@ -297,7 +293,7 @@ function renderChallenges() {
   // A fixed vocabulary means the bucket depends on the completion rather than the game, so
   // there is no shortlist to rank and promising one would be a lie.
   const todoHint = res.fixed
-    ? "The buckets nothing has landed in yet. Any game clears any of them, so there's nothing to shortlist: it's the day you finish on that counts."
+    ? "The groups you haven't cleared yet. Any game can clear any of them, because it's the day you finish on that counts."
     : "Top-rated candidates for each, five shown. Tap any game for details.";
   host.innerHTML =
     `<div class="ch-detail">
@@ -319,14 +315,14 @@ function renderChallenges() {
          <div><b>${res.cleared.size}</b><span>cleared</span></div>
          <div><b>${res.remaining.size}</b><span>remaining</span></div>
          <div><b>${res.total}</b><span>total</span></div>
-         <div><b>${escapeHtml(from)}</b><span>${res.paths.length ? "path opened" : "counting from"}</span></div>
-         <div><b>${res.completedThisPath.toLocaleString()}</b><span>games completed ${res.paths.length ? "this path" : "overall"}</span></div>
+         <div><b>${escapeHtml(from)}</b><span>${res.paths.length ? "round started" : "counting from"}</span></div>
+         <div><b>${res.completedThisPath.toLocaleString()}</b><span>games completed ${res.paths.length ? "this round" : "overall"}</span></div>
        </div>
        <h2 class="ch-sec">Still to do <span class="muted">${res.remaining.size}</span></h2>
        <p class="ch-hint">${todoHint}</p>
        ${rollable.length > 1 ? `<button class="btn ch-pickall" id="chPickAll"
-         title="Roll one game from any of the ${rollable.length} buckets still to do">
-         ${icon("i-dice", 15)} Pick me one from any bucket</button>` : ""}
+         title="Roll one game from any of the ${rollable.length} groups still to do">
+         ${icon("i-dice", 15)} Pick me one from any group</button>` : ""}
        <div class="ch-buckets">${chBucketList(res, res.remaining)}</div>
        <h2 class="ch-sec">Cleared <span class="muted">${res.cleared.size}</span></h2>
        ${chClearedTimeline(res)}
@@ -389,13 +385,13 @@ function chEditorHtml() {
   const tab = (v, label) => `<button type="button" class="ce-opt${chEditor.which === v ? " on" : ""}"
     role="tab" aria-selected="${chEditor.which === v}" aria-controls="chbBuilder" data-chb-tree="${v}">${escapeHtml(label)}</button>`;
   const hint = pool
-    ? `The games it offers you to clear a bucket. It starts as the rule every built-in uses:
+    ? `The games it offers you to clear a group. It starts as the rule every built-in uses:
         not completed, a priority of Might Play or higher (a game with no priority isn't
         offered), playable, readable if it's a text-heavy genre, and already out. Widen or
         narrow it here.${chDraftPool()
           ? ` <button type="button" class="btn ghost chb-reset" id="chbPoolReset">Use the default</button>` : ""}`
     : `Leave it empty and every game is in play. Same criteria builder as
-        the Pick tab — so it nests, and any criterion can be negated.`;
+        the Pick tab, so it nests and any criterion can be negated.`;
   return `<div class="chb">
     <div class="chb-head">
       <h2>${d._editing ? "Edit" : "New"} challenge</h2>
@@ -411,10 +407,10 @@ function chEditorHtml() {
       <div class="chb-group">
         ${parts.map(partHtml).join("")}
         ${parts.length < CH_COMBINE_MAX ? `<button type="button" class="btn ghost chb-gadd" id="chbGroupAdd"
-          title="One bucket per combination, like Platform × Release Region">${icon("i-plus", 12)} Combine with another field</button>` : ""}
+          title="One group per combination, like Platform × Release Region">${icon("i-plus", 12)} Combine with another field</button>` : ""}
         ${usesSub ? `<button type="button" class="linkbtn" id="chbSubRules">Edit the subplatform rules</button>` : ""}
         <em>Every game you've ever completed counts, the same rule the built-ins use.
-          Clear the last bucket you can reach and the challenge starts over.</em>
+          Clear the last group you can reach and the challenge starts over.</em>
       </div>
     </div>
     <div class="chb-row chb-filters">
@@ -445,11 +441,11 @@ function chPreview() {
     const draft = { ...chDraftDef(), name: chEditor.def.name };
     const res = computeChallenge(chFromCustom(draft));
     const walked = res.paths.length
-      ? ` · <b>${res.paths.length}</b> path${res.paths.length !== 1 ? "s" : ""} you've already walked`
+      ? ` · <b>${res.paths.length}</b> round${res.paths.length !== 1 ? "s" : ""} already finished`
       : "";
     host.innerHTML = res.total
-      ? `<b>${res.total}</b> buckets · <b>${res.cleared.size}</b> already cleared by past completions · <b>${res.remaining.size}</b> to go${walked}`
-      : `<span class="muted">No buckets. That combination of facet and filters matches nothing.</span>`;
+      ? `<b>${res.total}</b> groups · <b>${res.cleared.size}</b> already cleared by past completions · <b>${res.remaining.size}</b> to go${walked}`
+      : `<span class="muted">No groups. That combination of field and filters matches nothing.</span>`;
   } catch (e) {
     host.innerHTML = `<span class="muted">Can't evaluate that yet.</span>`;
   }

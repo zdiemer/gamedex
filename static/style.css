@@ -93,8 +93,6 @@
     /* Solid by the time it reaches the stat strip — numbers on top of a bright
        patch of artwork are unreadable, however pretty the artwork is. */
     linear-gradient(0deg, var(--surface) 24%, rgba(21, 25, 34, .55) 52%, transparent 82%);
-  --glow-1: rgba(124, 92, 255, .10);
-  --glow-2: rgba(34, 211, 238, .06);
 
   --r: 12px;
   --r-sm: 8px;
@@ -160,8 +158,6 @@
   --on-glass: #101420;
   --matte: #0c0f16;
   /* The scrim stays dark in both themes — it sits on box art, not on the page. */
-  --glow-1: rgba(99, 56, 245, .07);
-  --glow-2: rgba(14, 139, 168, .05);
   --hero-scrim:
     linear-gradient(100deg, var(--surface) 4%, rgba(255, 255, 255, .94) 34%,
                     rgba(255, 255, 255, .66) 66%, rgba(255, 255, 255, .34) 100%),
@@ -185,11 +181,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background:
-    radial-gradient(1100px 560px at 82% -12%, var(--glow-1), transparent 62%),
-    radial-gradient(820px 460px at -5% 2%, var(--glow-2), transparent 58%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3, .display { font-family: var(--display); letter-spacing: -.01em; }
@@ -199,7 +191,7 @@ h1, h2, h3, .display { font-family: var(--display); letter-spacing: -.01em; }
    is listed. The font shorthand doesn't reset word-spacing, so later rules can't undo it. */
 h1, h2, h3, .display,
 .nav-here, #tabs button, .facet-head, .scan-verdict, thead th, .card-title, .drawer-back,
-.hltb-head, .raw-data summary, .map-menu summary, .stats-nav-pill, .stats-navcard-t, .stat-sec,
+.hltb-head, .raw-data summary, .map-menu summary, .stats-nav-pill, .stat-sec,
 .pick-btn, .pick-shgo, .pick-shhead b, .pk-pop-grp, .roll-word, .plan-title, .plan-roll-word,
 .h-eyebrow, .h-chal-top b, .fr-fav-b > b, .view-chip, .view-save, .ch-sec, .kbdbtn,
 .sh-blank b, .px-home-b > b, .dx-practice-h b, .hl-card-b > b, .dl-card-b > b, .jb-titles > b,
@@ -387,7 +379,7 @@ button .ico, a .ico { pointer-events: none; }
 .progress { height: 2px; background: var(--border-soft); position: sticky; top: 62px; z-index: 19; }
 .progress-bar {
   height: 100%; width: 0;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   transition: width .6s var(--ease);
   box-shadow: 0 0 10px rgba(124, 92, 255, .6);
 }
@@ -458,7 +450,7 @@ button .ico, a .ico { pointer-events: none; }
 .avatar:active { transform: translateY(0); box-shadow: none; }
 .avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .avatar.signed-in {
-  border: 0; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), #4f2fe0);
+  border: 0; color: var(--on-accent); background: var(--accent);
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent-line);
 }
 .avatar.signed-in:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent-line), 0 4px 12px rgba(0, 0, 0, .2); }
@@ -1662,37 +1654,13 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .stats-nav-pill:hover { color: var(--text); border-color: var(--accent-line); }
 .stats-nav-pill.active {
-  color: #fff; border-color: transparent;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  /* Clip the gradient to the padding box: with a transparent border and the
-     default border-box clip, the accent stop bled a 1px ring past the rounded
-     edge — a blue sliver on the left. */
-  background-clip: padding-box;
+  color: var(--on-accent); border-color: var(--accent); background: var(--accent);
 }
 /* First section header sits right under the pills, so it doesn't need the big
    top gap the between-section rules carry. */
 .stats-body > .stat-sec:first-child { margin-top: 8px; }
 
 /* Overview landing: a card into each sub-page. */
-.stats-navgrid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px; margin-bottom: 10px;
-}
-.stats-navcard {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
-  text-align: left; cursor: pointer;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
-  padding: 18px 44px 18px 18px; position: relative;
-  transition: transform .16s var(--ease), border-color .16s var(--ease);
-}
-.stats-navcard:hover { transform: translateY(-2px); border-color: var(--accent-line); }
-.stats-navcard-t { font: 700 15px/1.2 var(--display); letter-spacing: -.01em; color: var(--text); }
-.stats-navcard-d { color: var(--dim); font-size: 12.5px; line-height: 1.45; }
-.stats-navcard-c {
-  position: absolute; top: 50%; right: 18px; transform: translateY(-50%);
-  color: var(--dim); font-size: 22px; font-weight: 400; line-height: 1;
-}
-.stats-navcard:hover .stats-navcard-c { color: var(--accent); }
 
 .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin-bottom: 12px; }
 
@@ -1875,8 +1843,8 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 .pick-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 26px; justify-content: center; }
 .pick-controls label { color: var(--muted); font-size: 13.5px; }
 .pick-btn {
-  background: linear-gradient(92deg, var(--accent), #9b7bff);
-  color: #fff; border: none; border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent); border: none; border-radius: 999px;
   padding: 11px 24px; font: 700 14.5px/1 var(--display); cursor: pointer;
   box-shadow: 0 8px 24px rgba(124, 92, 255, .3);
   transition: transform .14s var(--ease), box-shadow .14s;
@@ -2514,7 +2482,7 @@ html.modal-open body { position: fixed; left: 0; right: 0; width: 100%; }
 .h-prog { height: 6px; max-width: 340px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .h-prog span {
   display: block; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--accent);
 }
 .h-prog-txt { color: var(--muted); font-size: 12px; margin: 7px 0 16px; font-variant-numeric: tabular-nums; }
 .h-open { padding: 9px 18px; }
@@ -3273,8 +3241,8 @@ tr.kb { background: var(--accent-soft); }
 .hero-actions { margin-top: 6px; padding-bottom: 6px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btn.launch {
-  background: linear-gradient(92deg, var(--accent), var(--accent-2));
-  color: #fff; border: none; font-weight: 600;
+  background: var(--accent);
+  color: var(--on-accent); border: none; font-weight: 600;
   box-shadow: 0 6px 18px rgba(124, 92, 255, .28);
 }
 .btn.launch:hover { filter: brightness(1.08); transform: translateY(-1px); }
@@ -3327,6 +3295,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   padding: 16px 16px 14px; overflow: hidden;
   transition: transform .16s var(--ease), border-color .16s, box-shadow .16s;
 }
+/* A button centres its content; in a row with a taller card that left the icons ragged. */
+.ch-card:not(.ch-new) { display: flex; flex-direction: column; }
 .ch-card:hover { transform: translateY(-3px); border-color: var(--accent-line); box-shadow: var(--sh-2); }
 .ch-card.ch-done { border-color: rgba(52, 211, 153, .5); }
 .ch-card.ch-done::after {
@@ -3334,7 +3304,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   background: rgba(52, 211, 153, .16); color: var(--good); font-size: 12px;
   border-bottom-left-radius: var(--r-sm);
 }
-.ch-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ch-card-top { font-size: 12px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .ch-icon { font-size: 26px; line-height: 1; }
 .ch-icon.big { font-size: 40px; }
 .ch-card h3 { font-family: var(--display); font-size: 15.5px; margin-bottom: 5px; }
@@ -3343,13 +3313,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ch-bar { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .ch-bar span {
   display: block; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   transition: width .5s var(--ease);
 }
 .ch-bar.big { height: 8px; max-width: 1180px; margin: 0 auto 22px; }
-.ch-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: 12px; }
 .ch-badge {
-  display: inline-block; margin-top: 10px; padding: 3px 9px; border-radius: 999px;
+  display: inline-block; align-self: flex-start; margin-top: 10px; padding: 3px 9px; border-radius: 999px;
   background: rgba(52, 211, 153, .12); color: var(--good); font-size: 11.5px; font-weight: 600;
 }
 
@@ -3875,7 +3844,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .ch-buckets { grid-template-columns: minmax(0, 1fr); }
   .ch-detail-head { flex-wrap: wrap; gap: 12px; }
   .ch-detail-head h1 { font-size: 21px; }
-  .ch-foot { flex-wrap: wrap; gap: 2px 8px; }   /* narrow cards: let the two labels stack */
   .ch-card h3 { font-size: 14px; }
   .ch-hero h1 { font-size: 24px; }
 
@@ -3975,8 +3943,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .pick-shclose { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 4px 8px; }
   .pick-shgo {
     display: block; width: 100%; margin-top: 12px; padding: 14px; border: none;
-    border-radius: 13px; cursor: pointer; font: 700 14.5px/1 var(--display); color: #fff;
-    background: linear-gradient(92deg, var(--accent), #9b7bff);
+    border-radius: 13px; cursor: pointer; font: 700 14.5px/1 var(--display); color: var(--on-accent);
+    background: var(--accent);
     box-shadow: 0 8px 24px rgba(124, 92, 255, .3);
   }
   .pick-shgo[disabled] { filter: saturate(.4) brightness(.75); cursor: default; }
@@ -4683,7 +4651,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rl-prog { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; text-transform: none; letter-spacing: 0; }
 .rl-prog-bar { width: 84px; height: 5px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .rl-prog-bar span { display: block; height: 100%; border-radius: 99px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  background: var(--accent); }
 .rl-prog-txt { font: 500 11px var(--font); color: var(--dim); font-variant-numeric: tabular-nums; }
 
 /* ================= the daily Picross ================= */
@@ -5784,7 +5752,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Countdown to the next game, along the very top edge. */
 .attract-progress { position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 6; background: rgba(255,255,255,.14); }
-.attract-progress > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 8px rgba(124,92,255,.6); }
+.attract-progress > i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 8px rgba(124,92,255,.6); }
 
 .attract-controls { position: absolute; top: 16px; right: 18px; z-index: 6; display: flex; gap: 8px; }
 .attract-btn {
@@ -5840,8 +5808,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .h-attract {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 8px 15px; border-radius: 999px; cursor: pointer;
-  font: 600 13px/1 var(--display); color: #fff;
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  font: 600 13px/1 var(--display); color: var(--on-accent);
+  background: var(--accent);
   border: none; transition: filter .14s, transform .14s;
 }
 .h-attract:hover { filter: brightness(1.08); transform: translateY(-1px); }
@@ -5881,7 +5849,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 }
 .mine-ach-bar i {
   display: block; height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--accent);
 }
 .mine-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 .mine-ach-it {
@@ -7367,18 +7335,14 @@ button.ag-prov { cursor: pointer; }
    The card becomes two columns when it has room, so desktop uses its width. */
 .swipe {
   flex: 1; min-height: 0; overflow: auto; padding: 26px 28px 44px;
-  background: radial-gradient(circle at 18% 12%, var(--accent-soft), transparent 30%),
-    radial-gradient(circle at 88% 82%, rgba(236, 72, 153, .07), transparent 28%);
 }
 .sw-shell { width: min(100%, 1040px); margin: 0 auto; }
 .sw-head {
   display: flex; align-items: end; justify-content: space-between; gap: 28px;
   margin: 0 auto 18px; width: min(100%, 920px);
 }
-.sw-head h2 { margin: 3px 0 4px; font: 750 clamp(24px, 3vw, 36px)/1.08 var(--display); letter-spacing: -.025em; }
+.sw-head h2 { margin: 0 0 4px; font: 750 clamp(24px, 3vw, 36px)/1.08 var(--display); letter-spacing: -.025em; }
 .sw-head p { margin: 0; color: var(--dim); font-size: 13px; }
-.sw-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--accent);
-  font: 700 10px/1 var(--font); letter-spacing: .14em; }
 .sw-progress { text-align: right; display: grid; grid-template-columns: auto auto;
   align-items: baseline; gap: 0 6px; flex: 0 0 auto; }
 .sw-progress b { font: 750 23px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
@@ -7451,9 +7415,8 @@ button.ag-prov { cursor: pointer; }
 
 .sw-info { position: relative; z-index: 2; min-width: 0; padding: 38px 38px 28px;
   display: flex; flex-direction: column; background: var(--surface); }
-.sw-kicker { display: flex; justify-content: space-between; gap: 12px; color: var(--dim);
+.sw-kicker { color: var(--dim);
   font: 700 9.5px/1 var(--font); letter-spacing: .11em; text-transform: uppercase; }
-.sw-kicker span:first-child { color: var(--accent); }
 .sw-info h1 { margin: 14px 0 8px; font: 760 clamp(28px, 3.3vw, 43px)/1.02 var(--display);
   letter-spacing: -.035em; text-wrap: balance; }
 .sw-meta { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 11.5px; }

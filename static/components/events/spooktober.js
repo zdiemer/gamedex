@@ -11,7 +11,7 @@ function spookBannerHtml() {
   const filled = spookFilled();
   const pct = Math.round((filled / SPOOK_NIGHTS) * 100);
   return `<section class="spk-banner" id="spookBanner" role="button" tabindex="0"
-      aria-label="Spooktober — build your October horror calendar">
+      aria-label="Spooktober: build your October horror calendar">
     <div class="spk-banner-deco">${spookDecoHtml()}</div>
     <div class="spk-banner-inner">
       <span class="h-eyebrow spk-eyebrow">Seasonal event</span>
@@ -91,9 +91,9 @@ function spookNightHtml(day, run) {
   /* A finished game has nothing to pin — the dice already leave it alone — so the pin's
      corner becomes the check instead of a toggle that would claim to be doing something. */
   const corner = done
-    ? `<span class="spk-pin spk-check" title="Finished — the dice will leave ${range} alone">${icon("i-check", 13)}</span>`
+    ? `<span class="spk-pin spk-check" title="Finished, so the dice will leave ${range} alone">${icon("i-check", 13)}</span>`
     : `<button class="spk-pin" data-pin="${day}" aria-pressed="${pinned}"
-      title="${pinned ? `${range} is pinned — the dice will leave it alone` : `Pin ${range} so a re-roll keeps it`}">${icon("i-pin", 13)}</button>`;
+      title="${pinned ? `${range} is pinned, so the dice will leave it alone` : `Pin ${range} so a re-roll keeps it`}">${icon("i-pin", 13)}</button>`;
   return `<div class="${cls}"${delay}>${num}
     ${corner}
     <button class="spk-slot" data-open="${k}" title="Open ${escapeHtml(String(row.title))}">
@@ -161,8 +161,8 @@ function spookResultsHtml() {
   if (!pool.length) {
     const none = SPOOK.all
       ? "Nothing on the sheet by that name."
-      : (q ? "No horror game here by that name — tick “any game” to search the whole collection."
-           : "No horror games found in the collection yet — enrichment may still be loading.");
+      : (q ? "No horror game here by that name. Tick “any game” to search the whole collection."
+           : "No horror games found in the collection yet. Game details may still be loading.");
     return `<p class="spk-none">${none}</p>`;
   }
   // Best-rated first when you haven't typed anything: the top of a 1,400-game list should be
@@ -194,7 +194,7 @@ function spookResultsHtml() {
   }).join("");
   const more = sorted.length - shown.length;
   return `<div class="spk-cands grid">${cards}</div>` +
-    (more > 0 ? `<p class="spk-more">${more.toLocaleString()} more — keep typing to narrow it down.</p>` : "");
+    (more > 0 ? `<p class="spk-more">${more.toLocaleString()} more. Keep typing to narrow it down.</p>` : "");
 }
 
 function spookPickerHtml() {
@@ -241,7 +241,7 @@ function renderSpooktober() {
   // Off-season the page still opens (a link has to work), it just says so instead of
   // pretending the event is running.
   const offSeason = !spookInSeason()
-    ? `<p class="spk-off">Spooktober runs September 9 through the first week of November. You're early — or late — but the calendar is yours to keep.</p>` : "";
+    ? `<p class="spk-off">Spooktober runs September 9 through the first week of November. You're early, or late, but the calendar is yours to keep.</p>` : "";
 
   host.innerHTML = `
     <section class="spk-hero">
@@ -265,12 +265,12 @@ function renderSpooktober() {
           <label for="spookHpd">How long is a night?</label>
           <select id="spookHpd" class="spk-pace-sel">${paceSel}</select>
           <span class="spk-pace-note">${hpd
-            ? `A game books as many nights as it needs — ${SPOOK_NIGHTS} nights is ${fmtHours(hpd * SPOOK_NIGHTS)} of horror.`
+            ? `A game books as many nights as it needs, and ${SPOOK_NIGHTS} nights is ${fmtHours(hpd * SPOOK_NIGHTS)} of horror.`
             : "A game takes one night, however long it is."}</span>
         </div>
-        ${misfit ? `<p class="spk-pinnote">${icon("i-clock", 12)} ${misfit} game${misfit === 1 ? "" : "s"} still laid out to a different pace — re-pack to spread ${misfit === 1 ? "it" : "them"} out.</p>` : ""}
+        ${misfit ? `<p class="spk-pinnote">${icon("i-clock", 12)} ${misfit} game${misfit === 1 ? "" : "s"} still laid out to a different pace. Re-pack to spread ${misfit === 1 ? "it" : "them"} out.</p>` : ""}
         ${pinned || finished ? `<p class="spk-pinnote">${icon("i-pin", 12)} ${[
-          pinned ? `${pinned} pinned` : "", finished ? `${finished} finished` : ""].filter(Boolean).join(", ")} — a re-roll leaves ${pinned + finished === 1 ? "it" : "them"} alone.</p>` : ""}
+          pinned ? `${pinned} pinned` : "", finished ? `${finished} finished` : ""].filter(Boolean).join(", ")}. A re-roll leaves ${pinned + finished === 1 ? "it" : "them"} alone.</p>` : ""}
       </div>
     </section>
     <div class="spk-wrap">
