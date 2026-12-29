@@ -148,7 +148,7 @@ function pickPoolSettles(node) {
 // The Pick tab's builder context. What a context is: "builder context" in criteria.js.
 const PICK_TAB_BUILDER = {
   sel: "#pickBuilder",
-  emptyHint: "every game in the backlog is in play",
+  emptyHint: "Every game in the backlog is in play",
   root: () => pickState.filter,
   // What the value counts in the popover are counted over.
   pool: () => pickEligible(),

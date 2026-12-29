@@ -180,7 +180,7 @@ async function openPlatformsDialog() {
   } catch (_) { /* rendered below as unreachable */ }
   const host = openAuthModal(`
       <h3>Linked platforms</h3>
-      <div class="ce-sub">Personal libraries, synced in the background</div>
+      <div class="ce-note">Personal libraries, synced in the background</div>
       <div class="plat-cards" id="platCards">${state ? platCardsHtml(state) : "<p class='auth-err'>Couldn't reach the server.</p>"}</div>`);
   host.classList.add("plat-wide");     // a roomier modal — seven providers need it
   wirePlatCards(host);

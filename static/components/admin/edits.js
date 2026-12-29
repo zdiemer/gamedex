@@ -589,14 +589,14 @@ function openPendingEdits() {
     };
 
     const section = (title, hint, html) => !html ? "" :
-      `<h4 class="ed-h">${esc(title)}</h4><p class="ce-sub">${hint}</p>${html}`;
+      `<h4 class="ed-h">${esc(title)}</h4><p class="ce-note">${hint}</p>${html}`;
 
     m.body.innerHTML =
       (body.fields.length || body.added.length
-        ? `<p class="ce-sub">Nothing here has been written to the workbook. Type it into the
+        ? `<p class="ce-note">Nothing here has been written to the workbook. Type it into the
              spreadsheet when you’re next in it — each edit retires itself on the poll after
              the sheet agrees, so this list empties on its own.</p>`
-        : `<p class="ce-sub">Nothing staged. Everything on the site matches the spreadsheet.</p>`)
+        : `<p class="ce-note">Nothing staged. Everything on the site matches the spreadsheet.</p>`)
       + section("Conflicts", "The spreadsheet changed under these after you edited them here, so the sheet is winning. Keep yours to re-apply it over the new value.", conflicts.map(fieldRow).join(""))
       + section("Edits", "Staged cell changes, newest first.", plain.map(fieldRow).join(""))
       + section("Orphans", "The row these belonged to is no longer in the sheet — renamed, re-platformed or deleted.", orphans.map(fieldRow).join(""))

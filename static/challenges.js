@@ -1282,7 +1282,7 @@ const CH_BUILDER = {
   sel: "#chbBuilder",
   // A challenge is over the whole library, not Pick's backlog — the same builder, but the
   // empty state can't say the same thing.
-  emptyHint: "every game in the collection counts",
+  emptyHint: "Every game in the collection counts",
   root: () => (chEditTree ||= pickGroup()),
   // A challenge is about the WHOLE library — games you've finished are what clear its
   // buckets — so the value counts come from every row, not Pick's backlog-only pool.
@@ -1296,7 +1296,7 @@ const CH_BUILDER = {
 const CH_POOL_BUILDER = {
   ...CH_BUILDER,
   hide: new Set(),
-  emptyHint: "it suggests every game in the collection, finished ones included",
+  emptyHint: "It suggests every game in the collection, finished ones included",
   root: () => (chEditPool ||= chCandidateTree()),
 };
 const chBuilderCtx = () => (chEditor.which === "pool" ? CH_POOL_BUILDER : CH_BUILDER);

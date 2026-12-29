@@ -80,8 +80,8 @@ function dxPracticeHtml() {
   }
   return `<div class="dx-practice">
     <div class="dx-practice-h"><b>Endless practice</b>
-      <span class="muted">${DX.done ? "Still warm? Keep going —" : "Done already, or just warming up?"}
-        a fresh game every round, no streak on the line.</span></div>
+      <span class="muted">${DX.done ? "Still warm? Keep going — a" : "Done already, or just warming up? A"}
+        fresh game every round, no streak on the line.</span></div>
     <div class="dx-chips">${chips}</div>
     <div class="px-guess"><button class="btn" id="dxPracticeGo">Start a round</button></div>
   </div>`;

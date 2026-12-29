@@ -286,7 +286,7 @@ const spNewId = () => "rule-" + Math.random().toString(36).slice(2, 9);
 
 const SP_BUILDER = {
   sel: "#spBuilder",
-  emptyHint: "every game reaching this rule matches it",
+  emptyHint: "Every game reaching this rule matches it",
   root: () => spEd.rules[spEd.sel].tree,
   // Counted over the whole library: a subplatform is a fact about every game, played or not.
   pool: () => chRows(),
