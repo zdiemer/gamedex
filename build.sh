@@ -15,6 +15,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(awk -F'"' '/^  repository:/{print $0}' "${HERE}/values.yaml" | awk '{print $2}')"
 TAG="$(awk -F'"' '/^  tag:/{print $2; exit}' "${HERE}/values.yaml")"
 IMAGE="${REPO}:${TAG}"
+images=("$IMAGE")
+python3 "$HERE/check-release.py" "$HERE" "${images[@]}" "$@"
 
 if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
   echo "==> Building ${IMAGE} (docker)"
