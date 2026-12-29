@@ -19,7 +19,7 @@ set -euo pipefail
 
 NAMESPACE="${NAMESPACE:-games}"
 RELEASE="${RELEASE:-gamedex}"
-IMAGE="${IMAGE:-litestream/litestream:0.5.20}"
+IMAGE="${IMAGE:-litestream/litestream:0.5.21}"
 POD="${RELEASE}-backup-drill-$(date +%s)"
 K=(kubectl -n "$NAMESPACE")
 

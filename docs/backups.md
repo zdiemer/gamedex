@@ -67,9 +67,9 @@ first, then swaps it in:
 
 ```bash
 kubectl -n games scale deploy/gamedex --replicas=0
-kubectl -n games run restore --rm -it --restart=Never --image=litestream/litestream:0.5.20 \
+kubectl -n games run restore --rm -it --restart=Never --image=litestream/litestream:0.5.21 \
   --overrides='{"spec":{"securityContext":{"runAsUser":1000,"runAsGroup":1000},
-    "containers":[{"name":"restore","image":"litestream/litestream:0.5.20","stdin":true,"tty":true,
+    "containers":[{"name":"restore","image":"litestream/litestream:0.5.21","stdin":true,"tty":true,
       "command":["/bin/sh"],
       "volumeMounts":[{"name":"data","mountPath":"/data"},{"name":"backup","mountPath":"/backup"}]}],
     "volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"gamedex-data"}},
