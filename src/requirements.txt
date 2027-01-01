@@ -5,7 +5,7 @@ openpyxl==3.1.5
 requests==2.34.2
 # IGDB title matching (ported from zdiemer/GamesMaster match_validator).
 Unidecode==1.4.0
-edit-distance==1.0.9
+edit-distance==2.0.0
 roman==4.2
 # HowLongToBeat scraping (repurposed HltbClient).
 beautifulsoup4==4.15.0
