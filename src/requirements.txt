@@ -20,4 +20,4 @@ Pillow==13.0.0
 PyMuPDF==1.28.2
 # Single-admin login: password hashing (salt embedded in the hash). manylinux
 # wheels, so the "no build toolchain" image promise holds.
-bcrypt==4.3.0
+bcrypt==5.1.0
