@@ -2,7 +2,7 @@ image:
   # Built + pushed to the in-cluster registry by build.sh, so every node
   # pulls it anonymously (the cluster is multi-node, so side-loading doesn't fit).
   repository: registry.zachd.duckdns.org/zdiemer/gamedex
-  tag: "v1.92.47"
+  tag: "v1.92.48"
   pullPolicy: IfNotPresent
 
 service:
@@ -192,7 +192,7 @@ backup:
     enabled: true
     image:
       repository: litestream/litestream
-      tag: "0.5.21"
+      tag: "0.5.22"
       pullPolicy: IfNotPresent
     # A full snapshot of every database once a night; the writes in between are kept
     # as Litestream's incremental files, so a restore can land on any point in time
