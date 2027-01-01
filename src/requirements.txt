@@ -6,7 +6,7 @@ requests==2.34.2
 # IGDB title matching (ported from zdiemer/GamesMaster match_validator).
 Unidecode==1.4.0
 edit-distance==1.0.9
-roman==4.2
+roman==5.3.post0
 # HowLongToBeat scraping (repurposed HltbClient).
 beautifulsoup4==4.15.0
 # StrategyWiki sits behind a TLS-fingerprint (JA3) block: plain `requests` gets a
