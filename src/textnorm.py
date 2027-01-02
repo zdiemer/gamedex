@@ -38,8 +38,9 @@ replaced, on awkward titles and on every title the baked data files carry.
 ROMAN NUMERALS (#62). The "match" level folds a whitespace token to its number when the
 token, reduced to its letters and digits, parses as a strict Roman numeral (the `roman`
 package) worth at most 20: "VII" -> "7", "II:" -> "2", and a lone "I", "V" or "X" too
-("Mega Man X" -> "megaman10"). The package also reads "N" as 0, so "N" becomes "0". Those
-quirks are in stored keys and stay. The browser shares ONE rule between search and Health
+("Mega Man X" -> "megaman10"). The package also reads "N" as 0, so "N" becomes "0" (since
+roman 5.1 only with special_case=True, which roman_numeralize passes). Those quirks are in
+stored keys and stay. The browser shares ONE rule between search and Health
 (static/textnorm.js, numeralValue): the same strict spellings and the same ceiling of 20,
 but among single letters only V and X, so a lone "I" stays a word there, and no "N". Nothing
 in the browser compares a folded numeral against a key computed here, so that difference is
@@ -140,7 +141,8 @@ def roman_numeralize(text: str, _max: int = 20) -> str:
 
     def one(token: str) -> str:
         try:
-            num = roman.fromRoman("".join(filter(str.isalnum, token)).upper())
+            # special_case=True keeps "N" -> 0 (roman >= 5.1 gates it behind this flag).
+            num = roman.fromRoman("".join(filter(str.isalnum, token)).upper(), special_case=True)
         except roman.InvalidRomanNumeralError:
             return token
         return token if num > _max else str(num)
