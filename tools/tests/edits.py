@@ -45,7 +45,7 @@ def _stub(name, **attrs):
 _stub("openpyxl", load_workbook=lambda *a, **k: None)
 _stub("unidecode", unidecode=lambda s: s)
 _stub("edit_distance", SequenceMatcher=object)
-_stub("roman", fromRoman=lambda s: 0, InvalidRomanNumeralError=ValueError)
+_stub("roman", fromRoman=lambda s, **_: 0, InvalidRomanNumeralError=ValueError)
 print("deps:", "real" if "unidecode" not in sys.modules else "stubbed normalizer")
 
 import edits as edits_mod                                   # noqa: E402
